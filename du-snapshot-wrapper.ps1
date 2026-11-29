@@ -153,6 +153,12 @@ if (-not $DryRun) {
     } else {
         Invoke-HistGit commit -q -m ("DU snapshot {0}" -f (Get-Date -Format 'yyyy-MM-dd')) -- du-snapshots
         if ($LASTEXITCODE -ne 0) { Write-Host '[du-snapshot] git commit FAILED.'; exit 4 }
+        # Rebase onto origin first: a push from another PC leaves this clone
+        # behind and the push is rejected (git-sync-lib.ps1).
+        . (Join-Path $ScriptDir 'git-sync-lib.ps1')
+        $sync = Sync-GitBeforePush $HistRepo
+        & { $ErrorActionPreference = 'Continue'; $sync.Output | Tee-Object -FilePath $LogFile -Append | Out-Null }   # as Invoke-HistGit: a locked log must not kill the run
+        if (-not $sync.Ok) { Write-Host ("[du-snapshot] NOT pushed (committed locally): {0}" -f $sync.Reason); exit 4 }
         Invoke-HistGit push -q origin main
         if ($LASTEXITCODE -ne 0) { Write-Host '[du-snapshot] git push FAILED (committed locally).'; exit 4 }
         Write-Host '[du-snapshot] committed and pushed du-snapshots/.'

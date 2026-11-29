@@ -43,6 +43,14 @@ param([switch]$TestAlert)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'alert-lib.ps1')
+. (Join-Path $root 'git-sync-lib.ps1')
+# Rebase onto origin before each push: PR merges / other PCs leave main behind
+# and the push is rejected (2026-11-29). See git-sync-lib.ps1.
+function Sync-BeforePush([string]$repo, [string]$what) {
+  $s = Sync-GitBeforePush $repo
+  $s.Output | ForEach-Object { Add-Content -Path $log -Value $_ }
+  if (-not $s.Ok) { Die "$what sync" $s.Reason }
+}
 $NtfyTopic = 'mbps-semiannual-archive-jks'
 
 # --- repo + path config (env-overridable, matches r/config.R defaults) ---
@@ -139,6 +147,7 @@ Log '== commit + push mb-parcel-history =='
 $dirty = & git -C $HistRepo status --porcelain
 if ($dirty) {
   & git -C $HistRepo commit -m "Add $stamp snapshot + rebuilt lineage" 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
+  Sync-BeforePush $HistRepo 'mb-parcel-history'
   & git -C $HistRepo push 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
   if ($LASTEXITCODE -ne 0) { Die 'mb-parcel-history push' 'git push failed for the data repo (see log).' }
 } else {
@@ -196,6 +205,7 @@ if ($pinChanged -or $wbChanged) {
   if ($pinChanged) { $parts += "repoint historical CDN to mb-parcel-history@$($sha.Substring(0,7)) ($stamp snapshot)" }
   if ($wbChanged)  { $parts += 'refresh Esri Wayback MB imagery dates' }
   & git -C $AppRepo commit -m ("Semiannual: " + ($parts -join '; ')) 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
+  Sync-BeforePush $AppRepo 'app'
   & git -C $AppRepo push 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
   if ($LASTEXITCODE -ne 0) { Die 'app push' 'git push failed for the app repo (pin / Wayback) -- see log.' }
   Log "app changes pushed -- Vercel will redeploy"

@@ -33,6 +33,7 @@ $PSNativeCommandUseErrorActionPreference = $false   # PS 7 equivalent; no-op on 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'alert-lib.ps1')
 . (Join-Path $root 'history-pin-lib.ps1')
+. (Join-Path $root 'git-sync-lib.ps1')
 # Same topic as the semiannual publish: both put parcel history on the site.
 $NtfyTopic = 'mbps-semiannual-archive-jks'
 
@@ -68,24 +69,12 @@ function Invoke-Git([string]$repo, [string[]]$gitArgs) {
   $out | ForEach-Object { Add-Content -Path $log -Value $_ }
   return $out
 }
-# Rebase the local commit onto origin/main before pushing. PRs merged on GitHub
-# (or a push from another PC) leave the local main behind, and a plain push is
-# then rejected (seen 2026-11-29). On a rebase failure, abort and report.
+# Rebase onto origin before pushing: PRs merged on GitHub leave the local main
+# behind and a plain push is rejected (2026-11-29). See git-sync-lib.ps1.
 function Sync-BeforePush([string]$repo, [string]$what) {
-  Invoke-Git $repo @('pull', '--rebase', '--autostash', 'origin', 'main') | Out-Null
-  if ($script:GitCode -ne 0) {
-    Invoke-Git $repo @('rebase', '--abort') | Out-Null
-    Die "$what pull" "git pull --rebase failed in $repo before push -- local commit kept; resolve by hand, then push. See log."
-  }
-  # git exits 0 even when re-applying the autostash conflicts: the rebase is
-  # done but uncommitted edits come back with conflict markers (stash kept).
-  # Stop before pushing so that state is reported rather than left silently.
-  $unmerged = Invoke-Git $repo @('diff', '--name-only', '--diff-filter=U')
-  if ($unmerged) {
-    Die "$what uncommitted edits" ("Rebase onto origin/main worked, but uncommitted edits in $repo conflicted when put back: " +
-      "$(@($unmerged) -join ', '). Not pushed. Fix the conflict markers in those files (the edits are also kept " +
-      "in 'git stash list'), then run 'git push origin HEAD' there.")
-  }
+  $s = Sync-GitBeforePush $repo
+  $s.Output | ForEach-Object { Add-Content -Path $log -Value $_ }
+  if (-not $s.Ok) { Die "$what sync" $s.Reason }
 }
 
 try {
