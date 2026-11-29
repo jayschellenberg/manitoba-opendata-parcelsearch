@@ -77,6 +77,15 @@ function Sync-BeforePush([string]$repo, [string]$what) {
     Invoke-Git $repo @('rebase', '--abort') | Out-Null
     Die "$what pull" "git pull --rebase failed in $repo before push -- local commit kept; resolve by hand, then push. See log."
   }
+  # git exits 0 even when re-applying the autostash conflicts: the rebase is
+  # done but uncommitted edits come back with conflict markers (stash kept).
+  # Stop before pushing so that state is reported rather than left silently.
+  $unmerged = Invoke-Git $repo @('diff', '--name-only', '--diff-filter=U')
+  if ($unmerged) {
+    Die "$what uncommitted edits" ("Rebase onto origin/main worked, but uncommitted edits in $repo conflicted when put back: " +
+      "$(@($unmerged) -join ', '). Not pushed. Fix the conflict markers in those files (the edits are also kept " +
+      "in 'git stash list'), then run 'git push origin HEAD' there.")
+  }
 }
 
 try {
