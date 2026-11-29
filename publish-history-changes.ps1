@@ -68,6 +68,16 @@ function Invoke-Git([string]$repo, [string[]]$gitArgs) {
   $out | ForEach-Object { Add-Content -Path $log -Value $_ }
   return $out
 }
+# Rebase the local commit onto origin/main before pushing. PRs merged on GitHub
+# (or a push from another PC) leave the local main behind, and a plain push is
+# then rejected (seen 2026-11-29). On a rebase failure, abort and report.
+function Sync-BeforePush([string]$repo, [string]$what) {
+  Invoke-Git $repo @('pull', '--rebase', '--autostash', 'origin', 'main') | Out-Null
+  if ($script:GitCode -ne 0) {
+    Invoke-Git $repo @('rebase', '--abort') | Out-Null
+    Die "$what pull" "git pull --rebase failed in $repo before push -- local commit kept; resolve by hand, then push. See log."
+  }
+}
 
 try {
   Log "=== publish-history-changes (DryRun=$DryRun) ==="
@@ -102,6 +112,7 @@ try {
   Log "mb-parcel-history: committing $(@($staged).Count) file(s) under changes/"
   Invoke-Git $HistRepo @('commit', '-m', "Weekly parcel change history ($ts)", '--', 'changes') | Out-Null
   if ($script:GitCode -ne 0) { Die 'history commit' 'git commit failed in mb-parcel-history -- see log.' }
+  Sync-BeforePush $HistRepo 'history'
   Invoke-Git $HistRepo @('push', 'origin', 'HEAD') | Out-Null
   if ($script:GitCode -ne 0) { Die 'history push' 'git push failed in mb-parcel-history -- see log.' }
   $sha = (& git -C $HistRepo rev-parse HEAD).Trim()
@@ -113,6 +124,7 @@ try {
   Invoke-Git $AppRepo @('add', '--', 'web/src/arcgis.js') | Out-Null
   Invoke-Git $AppRepo @('commit', '-m', "Weekly: repoint historical CDN to mb-parcel-history@$($sha.Substring(0,7)) (parcel change history)", '--', 'web/src/arcgis.js') | Out-Null
   if ($script:GitCode -ne 0) { Die 'app commit' 'git commit of the re-pin failed -- see log.' }
+  Sync-BeforePush $AppRepo 'app'
   Invoke-Git $AppRepo @('push', 'origin', 'HEAD') | Out-Null
   if ($script:GitCode -ne 0) { Die 'app push' 'git push of the re-pin failed -- see log.' }
   Log 'app re-pinned and pushed -- Vercel will redeploy'
