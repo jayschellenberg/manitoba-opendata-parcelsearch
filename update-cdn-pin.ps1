@@ -47,6 +47,7 @@ if (-not $DataRepo) {
 if (-not (Test-Path $DataRepo)) { throw "mb-parcel-data clone not found at $DataRepo (override with -DataRepo)" }
 if (-not (Test-Path (Join-Path $DataRepo '.git'))) { throw "$DataRepo is not a git repo" }
 
+. (Join-Path $root 'git-sync-lib.ps1')
 Push-Location $DataRepo
 try {
   Write-Host "Checking $DataRepo for changes ..."
@@ -86,6 +87,11 @@ try {
       & git commit -m $Message
     }
     if ($LASTEXITCODE -ne 0) { throw 'git commit failed' }
+    # Rebase onto origin first: a push from another PC leaves this clone behind
+    # and the push is rejected (git-sync-lib.ps1).
+    $sync = Sync-GitBeforePush $DataRepo
+    $sync.Output | ForEach-Object { Write-Host $_ }
+    if (-not $sync.Ok) { throw "not pushed: $($sync.Reason)" }
     Write-Host 'Pushing to origin ...'
     & git push origin HEAD
     if ($LASTEXITCODE -ne 0) { throw 'git push failed' }

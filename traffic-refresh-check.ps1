@@ -57,6 +57,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'alert-lib.ps1')
+. (Join-Path $root 'git-sync-lib.ps1')
 
 $NtfyTopic   = 'mbps-traffic-refresh-jks'
 $HistoryJson = Join-Path $root 'web\public\data\traffic-history.json'
@@ -261,6 +262,14 @@ try {
   if ($NoPush) {
     Log 'committed; -NoPush given, leaving the push to a human'
   } else {
+    # Rebase onto origin first: PR merges leave main behind and the push is rejected (git-sync-lib.ps1).
+    $sync = Sync-GitBeforePush $root
+    $sync.Output | Add-Content -Path $LogFile
+    if (-not $sync.Ok) {
+      Log "!! not pushed: $($sync.Reason)"
+      Send-FailureAlert $root $NtfyTopic 'Traffic rebuild: push blocked' "The rebuild is committed locally but not deployed: $($sync.Reason) Log: $LogFile" | Out-Null
+      exit 1
+    }
     & git push origin HEAD *>> $LogFile
     if ($LASTEXITCODE -ne 0) {
       Log "!! git push failed (exit $LASTEXITCODE)"
