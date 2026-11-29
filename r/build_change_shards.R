@@ -173,12 +173,23 @@ stale <- setdiff(sub("\\.json$", "", list.files(OUT, pattern = "^\\d+\\.json$"))
 unlink(file.path(OUT, paste0(stale, ".json")))
 
 quarantined <- sort(format(as.Date(catalog$snapshot_date[catalog$status == "quarantined"])))
-jsonlite::write_json(
-  list(schema = 1, generated = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+# `generated` is the time the index content last changed. When everything
+# else matches the existing index, keep its stamp and leave the file alone,
+# so a rerun with no data change commits and redeploys nothing (2026-11-29).
+index_text <- function(gen) as.character(jsonlite::toJSON(
+  list(schema = 1, generated = gen,
        first_snapshot = format(first_snap), last_snapshot = format(last_snap),
        snapshots = I(format(accepted)), quarantined = I(quarantined),
        disclaimer = DISCLAIMER, munis = idx),
-  file.path(OUT, "_index.json"), auto_unbox = TRUE, pretty = TRUE)
+  auto_unbox = TRUE, pretty = TRUE))
+idx_fp <- file.path(OUT, "_index.json")
+old_idx <- if (file.exists(idx_fp)) paste(readLines(idx_fp, warn = FALSE, encoding = "UTF-8"), collapse = "\n") else ""
+old_gen <- tryCatch(jsonlite::fromJSON(old_idx)$generated, error = function(e) NULL)
+if (is.character(old_gen) && length(old_gen) == 1 && identical(index_text(old_gen), old_idx)) {
+  cat("_index.json: content unchanged, keeping generated =", old_gen, "\n")
+} else {
+  writeLines(index_text(format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")), idx_fp, useBytes = TRUE)
+}
 
 cat(sprintf("change shards: %d munis (%d rewritten, %d removed), %d rolls, %d outlines -> %s\n",
             length(munis), written, length(stale), sum(vapply(idx, `[[`, 0L, "rolls")),
