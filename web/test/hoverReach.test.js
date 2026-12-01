@@ -3,7 +3,7 @@
 // Plain-node runner; run with `npm test` or `node test/hoverReach.test.js`.
 
 import assert from 'node:assert/strict';
-import { rectDistance, growRect, inTriangle, reachZone } from '../src/lib/hoverReach.js';
+import { rectDistance, growRect, inTriangle, reachZone, reachHold } from '../src/lib/hoverReach.js';
 
 let passed = 0;
 let failed = 0;
@@ -72,6 +72,18 @@ test('corner-at-cursor popup: the margin alone decides', () => {
 test('no origin: no funnel, margin still counts', () => {
   assert.equal(reachZone({ x: 103, y: 106 }, rect, null), 'out');
   assert.equal(reachZone({ x: 120, y: 250 }, rect, null), 'near');
+});
+
+test('reachHold: held only while closing on the popup', () => {
+  // Popup placed 12 px clear of the origin, to its lower right.
+  const r = { left: 112, top: 112, right: 352, bottom: 312 };
+  const o = { x: 100, y: 100 };
+  assert.equal(reachHold({ x: 100, y: 100 }, r, o), 'out');          // has not moved
+  assert.equal(reachHold({ x: 98, y: 103 }, r, o), 'out');           // wobble, no progress
+  assert.notEqual(reachHold({ x: 107, y: 107 }, r, o), 'out');       // closing in
+  assert.notEqual(reachHold({ x: 113, y: 113 }, r, o), 'out');       // touching it
+  assert.equal(reachHold({ x: 60, y: 60 }, r, o), 'out');            // moving away
+  assert.equal(reachHold({ x: 105, y: 105 }, r, null), 'out');       // no origin, not touching
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -18,6 +18,7 @@ import { expandHistory, historySvg, historySummary, valueInYear, rollYear } from
 import { initParcelListImport } from './lib/parcelListImport.js';
 import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { initSalesDbPanel } from './lib/salesDbPanel.js';
+import { initSalesHistory, openSalesHistory } from './salesHistoryDialog.js';
 import { createStreetSuggest, exactStreetPick } from './lib/streetSuggest.js';
 import { addressOnStreet } from './lib/streetIndex.js';
 import { initSalesProvincePanel } from './lib/salesProvincePanel.js';
@@ -6917,6 +6918,7 @@ async function runSearch() {
   // dropdown's single-muni value for non-CSV searches.
   csvFullRows = null;
   lastSalesSource = null;
+  loadedSalesRecords = null;
   csvFullBaseMsg = '';
   csvMatchedMunis = null;
   lastSalesWaterfall = null;
@@ -7450,6 +7452,12 @@ const $resultsTable = document.getElementById('results');
  * don't match anything in ROLL_ENTRY get reported in the count line
  * so the user sees what was lost.
  */
+// The parseSalesCsv records behind the set on the Sales tab, kept for the
+// Sales history dialog (salesHistoryDialog.js) to fall back on.
+let loadedSalesRecords = null;
+initSalesHistory({ getLoadedSales: () => loadedSalesRecords });
+document.getElementById('sales-history-open')?.addEventListener('click', () => openSalesHistory());
+
 async function handleSalesUpload(file) {
   lastSalesLookupWarning = '';
   // Same rule as runSearch: parcels on the map disarm the muni picker.
@@ -7491,6 +7499,8 @@ async function handleSalesUpload(file) {
     // text actually parsed to records (failed parses skip the cache
     // entirely so a malformed file doesn't pollute the history).
     const records = parseSalesCsv(text);
+    // The fallback source for the Sales history dialog (no database imported).
+    loadedSalesRecords = records;
     if (records.length === 0) {
       setCount('No usable rows in CSV. Expecting Roll Number + Municipality columns.');
       return;
@@ -15667,6 +15677,7 @@ function clearTable() {
 function clearSalesResults() {
   clearTable();
   csvFullRows = null;
+  loadedSalesRecords = null;
   csvFullBaseMsg = '';
   csvMatchedMunis = null;
   lastSalesWaterfall = null;

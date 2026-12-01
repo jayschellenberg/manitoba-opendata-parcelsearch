@@ -24,7 +24,7 @@
  * and height cap so a tall popup scrolls inside the map instead of
  * running past its edge with the links out of reach.
  */
-import { reachZone } from './hoverReach.js';
+import { reachHold } from './hoverReach.js';
 
 export const HOVER_LINGER_MS = 1000;
 export const HOVER_REACH_PX = 32;
@@ -121,7 +121,10 @@ export function createReachableHover(map, popup, {
         if (next) place(next, pt);
         return;
       }
-      const zone = reachZone(pt, popupRect(), origin, reachPx);
+      // Held only while the pointer is closing on the popup (reachHold,
+      // Winnipeg 2026-12-01); hovering back onto the parcel you wanted
+      // lets go at once.
+      const zone = reachHold(pt, popupRect(), origin, { margin: reachPx });
       if (next && shown && next.key === shown.key) {
         // Same parcel: refresh content if it changed, and follow the
         // cursor unless it is on its way over.
@@ -173,7 +176,7 @@ export function createReachableHover(map, popup, {
     holds(pt) {
       if (!popup.isOpen()) return false;
       if (overPopup) return true;
-      return reachZone(pt, popupRect(), origin, reachPx) !== 'out';
+      return reachHold(pt, popupRect(), origin, { margin: reachPx }) !== 'out';
     },
     /** The target on screen, or null. */
     current() {

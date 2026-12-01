@@ -8449,3 +8449,28 @@ body.phone .topbar-title .app-build { display: none; }
 /* Parcel summary card: assessment History row (compact chart + trend). */
 .parcel-summary #ps-asmt-hist svg { display: block; margin-top: 2px; }
 .parcel-summary .ps-hist-note { font-size: 11px; color: #5b6670; line-height: 1.3; }
+
+/* Sales history for one property (salesHistoryDialog.js) — Winnipeg's, 2026-12-01. */
+.sales-history-modal { width: min(1080px, 96vw); }
+.sales-history-lookup { display: flex; gap: 6px; margin-bottom: 8px; }
+.sales-history-lookup input {
+  flex: 1 1 0;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+.sales-history-lookup button { flex: 0 0 auto; }
+.sales-history-table td:nth-child(4),
+.sales-history-table td:nth-child(9) { white-space: normal; min-width: 160px; }
+#sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
+#sales-history-choices[hidden] { display: none; }
+#sales-history-mao { white-space: nowrap; }
+/* The map popup's Sales history line: hidden until wireSalesHistory finds
+   sales to read, ruled off above and below, and the <br> the popup's
+   line-join puts after it dropped so the block leaves no blank line. */
+.parcel-sales-history-wrap { display: none; margin: 6px 0; padding: 6px 0; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+.parcel-sales-history-wrap.is-on { display: block; }
+.parcel-sales-history-wrap + br { display: none; }

@@ -70,6 +70,10 @@ import { WAYBACK_VERSIONS, waybackTileUrl } from './lib/wayback.js';
 import {
   currentAadt, currentAadtYear, withAnnualizedChange,
 } from './arcgis.js';
+import { openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
+
+/** The subject parcel's colour: outline, marker, radius ring, popup tag. */
+export const SUBJECT_RED = '#d32f2f';
 import {
   MASC_PALETTE,
   MASC_RATING_LABEL_MIN_ZOOM,
@@ -1350,12 +1354,33 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           'fill-outline-color': '#444',
         },
       });
+      // Zone boundaries (Winnipeg's, Jason 2026-12-01). A thin grey line
+      // used to sit UNDER the Assessment Parcels lines and looked just like
+      // them, so where one zone met the next nothing on the map said so.
+      // Now a heavier violet line, a colour no parcel, result or subject
+      // layer uses, on a white casing so it also reads over the aerials.
+      // setZoningVisible lifts both above the fabric's lot lines.
+      map.addLayer({
+        id: 'zoning-line-casing',
+        type: 'line',
+        source: 'zoning',
+        layout: { visibility: 'none', 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 14, 4, 17, 6],
+          'line-opacity': 0.7,
+        },
+      });
       map.addLayer({
         id: 'zoning-line',
         type: 'line',
         source: 'zoning',
-        layout: { visibility: 'none' },
-        paint: { 'line-color': '#333', 'line-width': 0.6, 'line-opacity': 0.7 },
+        layout: { visibility: 'none', 'line-join': 'round' },
+        paint: {
+          'line-color': '#6d28d9',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 14, 2.2, 17, 3.5],
+          'line-opacity': 0.95,
+        },
       });
       map.addLayer({
         id: 'zoning-label',
@@ -3300,30 +3325,82 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       });
 
       // Subject parcel — separate source/layers from the result set so
-      // the blue highlight stands out against the yellow sale parcels.
-      // Stacked AFTER parcel-line so the blue outline reads on top
+      // the highlight stands out against the yellow sale parcels.
+      // Stacked AFTER parcel-line so the outline reads on top
       // even when the subject is also one of the sales (rare but
       // possible — the subject may legitimately be a recent comp).
+      // RED, not blue (Winnipeg's, Jason 2026-12-01): red is the usual
+      // subject colour in an appraisal exhibit and the Addenda Pack already
+      // draws the subject's perimeter in it. A light wash, a white halo
+      // under the line so it holds on the aerials, and a marker
+      // (subject-point, below) because at regional zoom the outline is a
+      // sliver.
       map.addSource('subject', { type: 'geojson', data: emptyFc() });
       map.addLayer({
         id: 'subject-fill',
         type: 'fill',
         source: 'subject',
         paint: {
-          'fill-color': '#1e6fd9',
-          'fill-opacity': 0.32,
+          'fill-color': SUBJECT_RED,
+          'fill-opacity': 0.14,
+        },
+      });
+      map.addLayer({
+        id: 'subject-line-halo',
+        type: 'line',
+        source: 'subject',
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 6.5,
+          'line-opacity': 0.9,
         },
       });
       map.addLayer({
         id: 'subject-line',
         type: 'line',
         source: 'subject',
+        layout: { 'line-join': 'round' },
         paint: {
-          'line-color': '#0c3a78',
+          'line-color': SUBJECT_RED,
           'line-width': 3.5,
         },
       });
-      // Subject-distance ring — a dashed blue circle of the user-typed
+      // Subject marker: a red dot and a "Subject" tag at the parcel's
+      // middle, visible at every zoom. Fed by setSubjectData, which also
+      // lifts it to the top of the stack so sale pins never cover it.
+      map.addSource('subject-point', { type: 'geojson', data: emptyFc() });
+      map.addLayer({
+        id: 'subject-point-circle',
+        type: 'circle',
+        source: 'subject-point',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': SUBJECT_RED,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+        },
+      });
+      map.addLayer({
+        id: 'subject-point-label',
+        type: 'symbol',
+        source: 'subject-point',
+        layout: {
+          'text-field': 'Subject',
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 13,
+          'text-anchor': 'bottom',
+          'text-offset': [0, -0.9],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': SUBJECT_RED,
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 2,
+        },
+      });
+      // Subject-distance ring — a dashed red circle of the user-typed
       // Max Distance value, centered on the subject's centroid. Gives
       // the radius filter a visual reference so it's obvious why a
       // sale near the edge of the filter passed or failed. The fill is
@@ -3334,14 +3411,14 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         id: 'subject-radius-fill',
         type: 'fill',
         source: 'subject-radius',
-        paint: { 'fill-color': '#1e6fd9', 'fill-opacity': 0.05 },
+        paint: { 'fill-color': SUBJECT_RED, 'fill-opacity': 0.04 },
       });
       map.addLayer({
         id: 'subject-radius-line',
         type: 'line',
         source: 'subject-radius',
         paint: {
-          'line-color': '#1e6fd9',
+          'line-color': SUBJECT_RED,
           'line-width': 2,
           'line-dasharray': [4, 3],
           'line-opacity': 0.75,
@@ -3429,17 +3506,20 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // The subject's perimeter on the Addenda Pack zoning map
       // (setSubjectPerimeter): red over a white halo so it reads on every
       // zone colour, with the Locator pin above it (Jason, 2026-11-17).
+      // Inserted under the number callouts, so a numbered parcel's badge
+      // and leader sit on top of the red line (Winnipeg's, 2026-11-30).
+      const perimeterBefore = map.getLayer('parcel-num-leader-casing') ? 'parcel-num-leader-casing' : undefined;
       map.addSource('subject-perimeter', { type: 'geojson', data: emptyFc() });
       map.addLayer({
         id: 'subject-perimeter-halo', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.95 },
-      });
+      }, perimeterBefore);
       map.addLayer({
         id: 'subject-perimeter-line', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#d32f2f', 'line-width': 1.5 },
-      });
+        paint: { 'line-color': SUBJECT_RED, 'line-width': 1.5 },
+      }, perimeterBefore);
       map.addImage('result-pin', resultPinImage(), { pixelRatio: 2 });
       map.addSource('result-pin', { type: 'geojson', data: emptyFc() });
       map.addLayer({
@@ -3588,7 +3668,10 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // wrapping the per-soil "Land features" sub-lines (slope / stones
       // / salinity / etc.) — see parcelHtml + .parcel-popup-2col CSS.
       // Single-column popups still constrain via CSS.
-      const popup = new maplibregl.Popup({ className: 'hover-popup', closeButton: false, closeOnClick: false, maxWidth: '760px' });
+      // offset: a little clear of the pointer, so the pointer is not already
+      // inside the reach margin the moment the popup appears (which is what
+      // let it cling to the wrong parcel; see reachHold).
+      const popup = new maplibregl.Popup({ className: 'hover-popup', closeButton: false, closeOnClick: false, maxWidth: '760px', offset: 12 });
       // Soil-under-cursor hover popup, anchored to open BELOW the
       // cursor (anchor='top' = top edge of the popup at lngLat). The
       // main hover popup above (for parcels / subject / zoning /
@@ -3658,6 +3741,53 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // can be clicked. muniHover is the Assessment Parcels layer's popup,
       // created below; the two hand over to each other further down.
       const mainHover = createReachableHover(map, popup);
+      // Search-result (and subject) parcels within RESULT_SNAP_PX of a
+      // canvas point — "under the pointer" for hover purposes.
+      const RESULT_SNAP_PX = 6;
+      const NON_RESULT_DWELL_MS = 300;
+      const resultHitsNear = (pt) => {
+        const layers = parcelHitLayers(map);
+        if (map.getLayer('subject-fill')) layers.push('subject-fill');
+        if (!layers.length) return [];
+        return map.queryRenderedFeatures(
+          [[pt.x - RESULT_SNAP_PX, pt.y - RESULT_SNAP_PX], [pt.x + RESULT_SNAP_PX, pt.y + RESULT_SNAP_PX]],
+          { layers },
+        );
+      };
+      // Results first (Winnipeg's, Jason 2026-12-01): while a search
+      // result's popup is up, whatever else the pointer lands on (a fabric
+      // parcel, a bare zoning polygon) has to stay under it for
+      // NON_RESULT_DWELL_MS before it takes the popup's place, so brushing
+      // a neighbour's edge no longer swaps the parcel you were reading.
+      // Result-to-result and anything-to-result stay instant. One slot per
+      // handler ('main' = this popup's zoning / dev-plan block, 'muni' =
+      // the Assessment Parcels popup): both see every move, with different
+      // keys, and must not restart each other's clock. When a dwell runs
+      // out the result's popup goes and the move is replayed, so both
+      // handlers then take their ordinary path.
+      const dwell = { main: { timer: null, key: null }, muni: { timer: null, key: null } };
+      const clearDwell = (slot) => {
+        const d = dwell[slot];
+        if (d.timer) clearTimeout(d.timer);
+        d.timer = null;
+        d.key = null;
+      };
+      /** True while `key` still has to wait out the dwell. */
+      const awaitDwell = (slot, key, e) => {
+        if (!mainHover.current()?.fit) { clearDwell(slot); return false; }
+        const d = dwell[slot];
+        if (d.key !== key) {
+          clearDwell(slot);
+          d.key = key;
+          d.timer = setTimeout(() => {
+            clearDwell('main');
+            clearDwell('muni');
+            mainHover.hide();
+            map.fire('mousemove', { point: e.point, lngLat: e.lngLat, originalEvent: e.originalEvent });
+          }, NON_RESULT_DWELL_MS);
+        }
+        return true;
+      };
       // Everything a hover leaves behind, undone in one place: the
       // tooltips, the pointer cursor and the sale-group highlight. For
       // the measurement / drawing tools taking over the pointer.
@@ -3670,6 +3800,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // An empty hit-test: the cursor and highlight go at once, the
       // parcel popup lingers (or holds, if the pointer is on its way).
       const releaseHover = (pt) => {
+        clearDwell('main');
         mainHover.hoverTo(null, pt);
         cliHoverPopup.remove();
         setHoverCursor('');
@@ -3703,7 +3834,14 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
             map.getLayoutProperty('cli-agr-fill', 'visibility') === 'visible') {
           visibleLayers.push('cli-agr-fill');
         }
-        const hits = map.queryRenderedFeatures(e.point, { layers: visibleLayers });
+        let hits = map.queryRenderedFeatures(e.point, { layers: visibleLayers });
+        // Snap: no search result right under the pointer, but one within
+        // RESULT_SNAP_PX: that one wins over whatever background parcel the
+        // pointer has just strayed onto.
+        if (!hits.some((h) => isParcelHit(h) || h.layer.id === 'subject-fill')) {
+          const near = resultHitsNear(e.point);
+          if (near.length) hits = [near[0], ...hits];
+        }
         if (!hits.length) {
           releaseHover(e.point);
           return;
@@ -3738,7 +3876,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         // Parcel info, then a separator line per overlay hit (deduped by layer).
         // Subject takes precedence over parcel-fill — when the subject
         // overlaps a sale parcel (legitimate when the subject is also
-        // a comp), the blue subject header should win the header.
+        // a comp), the red subject header should win the header.
         const blocks = [];
         const subject = hits.find((h) => h.layer.id === 'subject-fill');
         const parcel = hits.find(isParcelHit);
@@ -3757,7 +3895,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           ?? [e.lngLat.lng, e.lngLat.lat];
         const hoverOpts = { hoverSoil: true, showJumpToList: canJump, point: center };
         if (subject) {
-          blocks.push(`<div><strong style="color:#1e6fd9">Subject</strong><br>${parcelHtml(subject.properties, hoverOpts)}</div>`);
+          blocks.push(`<div><strong style="color:${SUBJECT_RED}">Subject</strong><br>${parcelHtml(subject.properties, hoverOpts)}</div>`);
         }
         if (parcel && !subject) blocks.push(`<div><strong style="color:#7a5c00">Parcel</strong><br>${parcelHtml(parcel.properties, hoverOpts)}</div>`);
         const zone = hits.find((h) => h.layer.id === 'zoning-fill');
@@ -3772,8 +3910,12 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         // the pointer is on its way to that one (crossing a result to
         // reach it), and closes it otherwise: the two never showed a
         // parcel each at once. A zoning / dev-plan-only popup leaves it be.
-        if (blocks.length && !(resultHit && muniHover.holds(e.point))) {
-          const html = blocks.join('<hr style="margin:6px 0;border:none;border-top:1px solid #ddd">');
+        if (resultHit || !blocks.length) clearDwell('main');
+        const html = blocks.join('<hr style="margin:6px 0;border:none;border-top:1px solid #ddd">');
+        if (blocks.length && !resultHit && !mainHover.holds(e.point) && awaitDwell('main', html, e)) {
+          // A zoning / dev-plan block waiting out the dwell: the result's
+          // popup stays as it is meanwhile.
+        } else if (blocks.length && !(resultHit && muniHover.holds(e.point))) {
           mainHover.hoverTo({
             key: html,
             html,
@@ -3903,7 +4045,9 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         maxWidth: '760px',
         closeButton: false,
         closeOnClick: false,
+        offset: 12,
       });
+      const clearMuniDwell = () => clearDwell('muni');
       const muniHover = createReachableHover(map, muniHoverPopup);
       // Rest-triggered soil composition for the hover tooltip. One timer and
       // one key: moving to another parcel cancels the pending timer, and a
@@ -3960,14 +4104,17 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         // popup (handled by the global mousemove above): ours holds if the
         // pointer is on its way to it, and the result's popup closes it
         // otherwise.
-        const overSearchResult = map.queryRenderedFeatures(e.point, { layers: parcelHitLayers(map) }).length > 0;
-        if (overSearchResult) { muniHover.hoverTo(null, e.point); return; }
+        const overSearchResult = resultHitsNear(e.point).length > 0;
+        if (overSearchResult) { clearMuniDwell(); muniHover.hoverTo(null, e.point); return; }
         // While the search-result popup is held for the pointer, don't
         // open this one across its path.
-        if (mainHover.current()?.fit && mainHover.holds(e.point)) { muniHover.hoverTo(null, e.point); return; }
+        if (mainHover.current()?.fit && mainHover.holds(e.point)) { clearMuniDwell(); muniHover.hoverTo(null, e.point); return; }
         const feature = e.features?.[0];
         const p = feature?.properties;
         if (!p) return;
+        // A search result's popup is up: this parcel waits out the dwell.
+        // The timer replays this move, by which time the dwell has passed.
+        if (awaitDwell('muni', hoverSoilKeyOf(p), e)) return;
         // Pull zoning + dev-plan info from whatever overlay layers are
         // currently visible at the cursor so the muni-parcel popup is
         // as informative as the search-result popup. Without this, hover
@@ -4030,6 +4177,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         // Off the canvas is the map-wide mouseout's (leave(), above);
         // onto bare map or another layer lingers / holds like any other
         // empty hit.
+        clearMuniDwell();
         if (e.originalEvent?.type === 'mouseout') muniHover.leave(e.originalEvent.relatedTarget);
         else muniHover.hoverTo(null, e.point);
         setHoverCursor('');
@@ -5044,7 +5192,7 @@ function stampAmended(fc, bylawText) {
 }
 
 const CHANGES_ONLY_OVERLAY_LAYERS = [
-  'zoning-fill', 'zoning-line', 'zoning-label',
+  'zoning-fill', 'zoning-line-casing', 'zoning-line', 'zoning-label',
   'devplan-fill', 'devplan-line', 'devplan-label',
   'historical-zoning-fill', 'historical-devplan-fill',
 ];
@@ -5072,8 +5220,15 @@ export function setChangesHighlightVisible(map, on) {
 
 export function setZoningVisible(map, visible) {
   const v = visible ? 'visible' : 'none';
-  for (const id of ['zoning-fill', 'zoning-line', 'zoning-label']) {
+  for (const id of ['zoning-fill', 'zoning-line-casing', 'zoning-line', 'zoning-label']) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
+  }
+  // Above the Assessment Parcels lot lines (which would otherwise hide the
+  // zone edge under every lot line), below the results and the subject.
+  if (visible && map.getLayer('parcel-fill')) {
+    for (const id of ['zoning-line-casing', 'zoning-line']) {
+      if (map.getLayer(id)) map.moveLayer(id, 'parcel-fill');
+    }
   }
 }
 export function setDevPlanVisible(map, visible) {
@@ -5149,8 +5304,23 @@ export function setMbHighwaysVisible(map, visible) {
 /** Push the subject parcel onto its dedicated map layer. Pass an
  *  empty FC (or null) to clear the highlight. */
 export function setSubjectData(map, fc) {
+  const empty = { type: 'FeatureCollection', features: [] };
   const src = map.getSource('subject');
-  if (src) src.setData(fc || { type: 'FeatureCollection', features: [] });
+  if (src) src.setData(fc || empty);
+  // The marker at each subject polygon's middle (bbox midpoint, as the
+  // popups use), so the subject is findable at a zoom where its outline
+  // is a sliver.
+  const pts = (fc?.features || [])
+    .map((f) => polygonBboxMidpoint(f.geometry))
+    .filter(Boolean)
+    .map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }));
+  const ptSrc = map.getSource('subject-point');
+  if (ptSrc) ptSrc.setData(pts.length ? { type: 'FeatureCollection', features: pts } : empty);
+  if (pts.length) {
+    for (const id of ['subject-point-circle', 'subject-point-label']) {
+      if (map.getLayer(id)) map.moveLayer(id);
+    }
+  }
 }
 
 /**
@@ -5661,6 +5831,50 @@ function wireRollCopy(popup) {
   for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-roll-copy') || []) {
     wireCopyAnchor(anchor, anchor.dataset.roll || '');
   }
+  // Rides along here because every popup that wires Copy Roll draws the
+  // Sales history link under it.
+  wireSalesHistory(popup);
+}
+
+/** Show and wire the popup's Sales history link where there are sales. */
+function wireSalesHistory(popup) {
+  for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-sales-history') || []) {
+    anchor.addEventListener('click', (e) => {
+      e.preventDefault();
+      const { roll, muni, address, mao } = anchor.dataset;
+      if (!roll || !muni) return;
+      openSalesHistory({
+        municipality: muni,
+        roll,
+        label: address || `Roll ${roll}`,
+        maoUrl: mao || null,
+      });
+    });
+    salesHistoryAvailable().then((ok) => {
+      const wrap = anchor.closest('.parcel-sales-history-wrap');
+      if (wrap && anchor.isConnected) wrap.classList.toggle('is-on', !!ok);
+    });
+  }
+}
+
+/**
+ * The Sales history link for a parcel (Winnipeg's, 2026-12-01): its own
+ * line under Copy Roll / GPS, ruled off above and below. Drawn hidden —
+ * wireSalesHistory shows it only where this browser has sales to read (an
+ * imported MAO sales database or loaded sales), so the rules hide with it
+ * for everyone else. Appended to the Copy Roll line rather than pushed as
+ * its own, so no <br> lands between them (style.css drops the one after).
+ */
+function salesHistoryHtml(p) {
+  const roll = rollDisplayFor(p);
+  const muni = p?.Muni_Name_With_Typ;
+  if (!roll || !muni) return '';
+  const mao = currentMaoUrl(p.Roll_No_Txt) || safeExternalUrl(p.Asmt_Rpt_Url) || '';
+  const address = p.Property_Address || p._address || '';
+  return '<span class="parcel-sales-history-wrap"><a href="#" class="parcel-sales-history" role="button"'
+    + ` data-roll="${escapeHtml(roll)}" data-muni="${escapeHtml(muni)}"`
+    + ` data-address="${escapeHtml(String(address))}" data-mao="${escapeHtml(mao)}"`
+    + ' title="Every sale of this property in your MAO sales database, unfiltered (read locally)">Sales history</a></span>';
 }
 
 /**
@@ -5681,7 +5895,7 @@ function rollCopyLink(p) {
 function copyActionsLine(p) {
   const gps = '<a href="#" class="parcel-coords-copy" role="button" style="white-space:nowrap" title="Copy parcel centroid (lat, lng) to clipboard">GPS Coordinates</a>';
   const roll = rollCopyLink(p);
-  return roll ? `${roll} &nbsp;·&nbsp; ${gps}` : gps;
+  return (roll ? `${roll} &nbsp;·&nbsp; ${gps}` : gps) + salesHistoryHtml(p);
 }
 
 /**
@@ -6194,13 +6408,13 @@ function mlsAreaLineHtml(point) {
 
 export function parcelHtml(p, { showJumpToList = false, hoverSoil = false, point = null } = {}) {
   const lines = [];
-  // Subject parcel gets a distinctive blue header above the standard
+  // Subject parcel gets a distinctive red header above the standard
   // identity block. _isSubject is stamped onto the subject feature by
   // main.js's applySubjectFromInput so subjectHtml() (the dedicated
   // builder for the subject popup) and this fallback share a single
   // signal for "render this as the subject."
   if (p._isSubject) {
-    lines.push('<strong style="color:#1e6fd9">Subject parcel</strong>');
+    lines.push(`<strong style="color:${SUBJECT_RED}">Subject parcel</strong>`);
   }
   if (p.Roll_No_Txt) {
     // Roll # is hyperlinked to the Manitoba Assessment Online report

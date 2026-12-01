@@ -1524,6 +1524,41 @@ than half-applied (`JOB_VERSION`).
   browser or device starts empty, and clearing site data loses them — save a
   job file to carry or keep them.
 
+### 10.0.2a Sales history for one property (Dec 2026)
+
+Ported from the Winnipeg app on 2026-12-01. A **Sales history** link on the
+parcel hover and click popups (its own ruled line under Copy Roll / GPS
+Coordinates) and a **Sales history…** button in the sales-database panel open
+a dialog listing every sale of that property, newest first, one row per
+transaction. It deliberately bypasses the grid: a comp search's filters
+(dates, price, sale type, nominal sales, distance) would silently trim a
+property's history, and every grid load resets shapes and picks, so a lookup
+would cost the user their search. Nothing is filtered, so $1 transfers show,
+and a multi-parcel deal says so (its consideration is the whole deal's).
+
+- **Source.** The imported MAO sales database first: the parcel's
+  municipality shard is parsed once and cached until the archive is
+  re-imported. With no database it reads the sales loaded on the Sales tab and
+  says so. The popup link stays hidden where there is neither, so public
+  visitors never see it. Nothing leaves the browser.
+- **MAO link.** Opened from a parcel, the dialog also links the roll's
+  Manitoba Assessment Online report, because the archive only reaches as far
+  as the scrape has.
+- **Lookup form.** Municipality (a roll number repeats across municipalities)
+  plus a roll number or part of a street address; an address matching several
+  sold parcels offers a pick list.
+- Rows: [`lib/salesHistory.js`](web/src/lib/salesHistory.js) (tested); dialog:
+  [`salesHistoryDialog.js`](web/src/salesHistoryDialog.js).
+
+The same port brought over, from Winnipeg's 2026-11-30 and 2026-12-01 changes:
+the **subject in red** (outline on a white halo, light wash, a Subject marker
+at every zoom, red radius ring); **results-first hover** (a result within 6 px
+of the pointer wins, anything else waits 300 ms before replacing a result's
+popup, and a popup holds only while the pointer is closing on it,
+`reachHold` in `lib/hoverReach.js`); **zone boundaries** as a violet line on a
+white casing above the Assessment Parcels lot lines; and the Addenda Pack's
+red subject perimeter drawn under the parcel-number callouts.
+
 ### 10.0.3 Sales Analysis panel layout (`#tab-panel-sales`)
 
 Regrouped 2026-11-23 so the panel reads top to bottom in working order. The

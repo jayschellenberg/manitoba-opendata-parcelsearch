@@ -705,6 +705,11 @@
                 <button type="button" id="sales-db-forget" class="parcel-list-modal-btn danger" title="Disconnect the imported sales database from this browser">🔌 Disconnect</button>
                 <button type="button" id="sales-db-coverage" class="parcel-list-modal-btn"
                         title="When each municipality was last scraped for sales">📅 Coverage</button>
+                <!-- One-property lookup: opens the Sales history dialog
+                     (salesHistoryDialog.js). It reads the archive directly
+                     and leaves the grid and the current comp search alone. -->
+                <button type="button" id="sales-history-open" class="parcel-list-modal-btn"
+                        title="Every sale of one property in the sales database, unfiltered. Leaves your current search alone.">🕘 Sales history…</button>
               </div>
               <!-- "N municipalities have newer data — click Reload." -->
               <p class="sales-db-update" id="sales-db-newer" hidden></p>
@@ -2619,6 +2624,43 @@
          fixed — parseSalesCsv auto-detects the header aliases. On Load
          the driver hands { name, text } straight to handleSalesUpload,
          the same pipeline the dropzone uses. -->
+    <!-- Sales history for one property: every sale in the local MAO sales
+         database (or the loaded set), no comp-search filter. Driver:
+         salesHistoryDialog.js; nothing here leaves the browser. -->
+    <dialog id="sales-history-modal" class="parcel-list-modal sales-history-modal" aria-labelledby="sales-history-title">
+      <div class="parcel-list-modal-inner">
+        <header class="parcel-list-modal-header">
+          <h2 class="parcel-list-modal-title" id="sales-history-title">Sales history</h2>
+          <button type="button" id="sales-history-close" class="parcel-list-modal-close" aria-label="Close sales history">×</button>
+        </header>
+        <div class="parcel-list-modal-step">
+          <form id="sales-history-form" class="sales-history-lookup">
+            <input id="sales-history-muni" type="text" list="sales-history-munis" autocomplete="off"
+                   placeholder="Municipality" aria-label="Municipality" />
+            <datalist id="sales-history-munis"></datalist>
+            <input id="sales-history-query" type="text" autocomplete="off"
+                   placeholder="Roll # or street address"
+                   aria-label="Roll number or part of a street address" />
+            <button type="submit" class="parcel-list-modal-btn primary">Look up</button>
+          </form>
+          <p class="parcel-list-modal-help" id="sales-history-status" aria-live="polite"></p>
+          <div id="sales-history-choices" hidden></div>
+          <div class="sales-coverage-scroll">
+            <table class="sales-coverage-table sales-history-table">
+              <thead>
+                <tr><th>Sale date</th><th>Consideration</th><th>Sale type</th><th>Address</th><th>Roll</th><th>Deal</th><th>Size at sale</th><th>Boundary</th><th>Primary property</th><th>N1 ID</th></tr>
+              </thead>
+              <tbody id="sales-history-rows"></tbody>
+            </table>
+          </div>
+          <p class="data-status-hint">Every sale the database holds for the property, nominal transfers
+            included. A multi-parcel deal shows the consideration for the whole deal. The database only
+            reaches as far as the scrape has; the assessment report carries MAO's own record.
+            <a id="sales-history-mao" target="_blank" rel="noreferrer" hidden></a></p>
+        </div>
+      </div>
+    </dialog>
+
     <dialog id="sales-import-modal" class="parcel-list-modal" data-step="paste">
       <div class="parcel-list-modal-inner">
         <header class="parcel-list-modal-header">

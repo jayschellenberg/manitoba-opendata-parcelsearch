@@ -106,7 +106,7 @@ const PER_RESULT = [
   'currentRows', 'currentPage',
   'lastResultFc', 'lastZoningFc', 'lastDevPlanFc',
   'lastAsOfHighlight', 'lastWithheldGeometry', 'pinPoints', 'pinFeatureCount',
-  'csvFullRows', 'lastSalesSource', 'csvFullBaseMsg', 'csvMatchedMunis', 'lastSalesWaterfall', 'lastAdfRows',
+  'csvFullRows', 'lastSalesSource', 'loadedSalesRecords', 'csvFullBaseMsg', 'csvMatchedMunis', 'lastSalesWaterfall', 'lastAdfRows',
   'lastSalesLookupWarning',
   'basicFullRows', 'basicFullMsg',
   'enteredRollOrder', 'salesMuniLoaded',
