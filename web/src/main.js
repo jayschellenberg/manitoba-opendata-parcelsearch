@@ -49,6 +49,7 @@ import {
   applyPreset,
   listAllColumns,
   isColumnVisible,
+  setSalesView,
 } from './lib/columns.js';
 import {
   addRecentJob, listRecentJobs, getRecentJob, clearRecentJobs, recentJobsAvailable,
@@ -548,6 +549,7 @@ $sizeUom?.addEventListener('change', () => {
 // missing assessment data satisfy neither, so they drop out of both
 // narrowed modes rather than being guessed into one.
 const $vacantImproved = document.getElementById('vacant-improved');
+$vacantImproved?.addEventListener('change', () => setSalesView($vacantImproved.value));
 const $saleAsmtMax   = document.getElementById('sale-asmt-max');
 // Sales-CSV sale-date range. Both inputs accept HTML5 date strings
 // (YYYY-MM-DD); empty values are interpreted as "no minimum"/"no
@@ -6859,6 +6861,7 @@ async function runSearch() {
   // regular Search reuses the page — explicit reset matches existing
   // pattern.
   if ($vacantImproved) $vacantImproved.value = 'all';
+  setSalesView('all');
   clearMapShapes();
   invalidateBasicShapeSnapshot();
   if ($saleDateFrom)  $saleDateFrom.value = '';
@@ -9438,6 +9441,10 @@ function refilterBasicByShapes() {
 }
 
 function filterCsvRowsByOtherSearches(rows) {
+  // Vacant Land Only brings its own column set (lib/columns.js). Synced
+  // here as well as on the picker's change event, because a job file or a
+  // saved search sets the picker without firing one.
+  setSalesView($vacantImproved?.value);
   // Drawn area shapes (radius/rectangle/polygon, include/exclude) —
   // read once per pass; the per-row test is a centroid point-in-shape.
   const drawnShapes = getMapShapes();

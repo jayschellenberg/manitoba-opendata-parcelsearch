@@ -25,6 +25,13 @@ import { dateLabel } from './dataStatus.js';
 import { formatMuniWithNumber, muniMatchesFilter } from './muniLabel.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
+/** "Nov 30, 10:39" — a file save or import time, local, 24-hour. */
+const fmtStamp = (ms) => {
+  const d = new Date(ms);
+  return Number.isFinite(d.getTime())
+    ? d.toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    : '';
+};
 
 /**
  * @param {Object} opts
@@ -162,7 +169,14 @@ export function initSalesDbPanel({
     $status.textContent =
       `${fmt(info.municipalities)} municipalities · ${fmt(info.sales)} sales` +
       (info.newest_sale ? ` · MAO posted through ${info.newest_sale}` : '') +
-      (gen ? ` · exported ${gen}` : '');
+      (gen ? ` · exported ${gen}` : '') +
+      (info.newestFileMs ? ` · file saved ${fmtStamp(info.newestFileMs)}` : '');
+    // The browser's own read time, for the question a Reload raises.
+    const loaded = info.imported_at ? fmtStamp(Date.parse(info.imported_at)) : '';
+    $status.title = [
+      info.newestFileMs ? `Newest file saved ${fmtStamp(info.newestFileMs)}.` : '',
+      loaded ? `Read into this browser ${loaded}.` : '',
+      'Open Coverage for each municipality.'].filter(Boolean).join(' ');
     $empty.hidden = true;
     $ready.hidden = false;
     dbPresent = true;
@@ -521,8 +535,20 @@ export function initSalesDbPanel({
   }
 
   // ---- import -------------------------------------------------------------
+  // The busy/done/failed state of an import is shown INSIDE the panel,
+  // beside the button that started it (Winnipeg's, 2026-11-30). It used to
+  // go only to the page status line, which sits elsewhere, so a Reload
+  // that worked looked like a button that did nothing.
+  const setNote = (msg, { stale = false } = {}) => {
+    if (!$newer) return;
+    $newer.textContent = msg || '';
+    $newer.hidden = !msg;
+    $newer.classList.toggle('is-stale', !!stale);
+  };
+
   async function runImport(dirHandle, { force = false } = {}) {
     const t0 = Date.now();
+    setNote('Reading the export folder…');
     const summary = await importFromDirectory(dirHandle, {
       force,
       onProgress: ({ done, total, label }) => {
@@ -532,7 +558,13 @@ export function initSalesDbPanel({
     // Ask for durable storage only after a successful import: by then the user
     // has clearly engaged with the feature, which is when browsers grant it.
     const p = await requestPersistence();
-    await render();
+    const info = await render();
+    const saved = info?.newestFileMs ? ` from the file saved ${fmtStamp(info.newestFileMs)}` : '';
+    // The grid is not re-run here: Search does that, with the filters the
+    // user has set. Said out loud, or a Reload that worked still looks
+    // like one that didn't.
+    setNote(`✓ Updated at ${fmtStamp(Date.now())} — ${fmt(summary.rows)} sales${saved}. `
+      + 'Click Search to see the updated sales.');
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     say(`Sales database ready — ${fmt(summary.rows)} sales across ` +
         `${fmt(summary.municipalities)} municipalities in ${secs}s` +
@@ -550,8 +582,9 @@ export function initSalesDbPanel({
         $folder.click();                                // fallback picker
       }
     } catch (err) {
-      if (err?.name === 'AbortError') return;           // user cancelled
+      if (err?.name === 'AbortError') { setNote(''); return; }   // user cancelled
       say(`Import failed: ${err.message}`);
+      setNote(`Import failed: ${err.message}`, { stale: true });
     }
   }
 
@@ -727,15 +760,28 @@ export function initSalesDbPanel({
 
   // ---- reload / disconnect ------------------------------------------------
   $refresh?.addEventListener('click', async () => {
+    const label = $refresh.textContent;
     try {
       const handle = await getSavedDirectory();
       if (!handle) { say('No folder remembered — choose the export folder again.'); await onChooseFolder(); return; }
       // Re-granting is one click and does NOT re-pick the folder.
       const perm = await directoryPermission(handle, { request: true });
-      if (perm !== 'granted') { say('Folder access was not granted.'); return; }
+      if (perm !== 'granted') {
+        const msg = 'Folder access was not granted — Reload needs permission to re-read the export folder.';
+        say(msg);
+        setNote(msg, { stale: true });
+        return;
+      }
+      $refresh.disabled = true;
+      $refresh.textContent = '⏳ Reading…';
       await runImport(handle, { force: true });
-      if ($newer) $newer.hidden = true;
-    } catch (err) { say(`Reload failed: ${err.message}`); }
+    } catch (err) {
+      say(`Reload failed: ${err.message}`);
+      setNote(`Reload failed: ${err.message}`, { stale: true });
+    } finally {
+      $refresh.disabled = false;
+      $refresh.textContent = label;
+    }
   });
 
   // Destructive enough for a confirm since 2026-08-17: the button is styled
@@ -763,13 +809,9 @@ export function initSalesDbPanel({
       if (!handle) return;
       const upd = await checkForUpdates(handle);      // null when not granted
       if (!upd || !upd.count) return;
-      if ($newer) {
-        // The notice sits with Reload on the database tab. Someone who
-        // chose Upload / Paste is not using the archive, so the tab stays.
-        $newer.hidden = false;
-        $newer.textContent =
-          `${upd.count} municipalit${upd.count === 1 ? 'y has' : 'ies have'} newer data — click Reload.`;
-      }
+      // The notice sits with Reload on the database tab. Someone who
+      // chose Upload / Paste is not using the archive, so the tab stays.
+      setNote(`${upd.count} municipalit${upd.count === 1 ? 'y has' : 'ies have'} newer data — click Reload.`);
     } catch { /* never block the tab on this */ }
   }
 

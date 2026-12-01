@@ -1559,6 +1559,25 @@ popup, and a popup holds only while the pointer is closing on it,
 white casing above the Assessment Parcels lot lines; and the Addenda Pack's
 red subject perimeter drawn under the parcel-number callouts.
 
+Two more from the same sync:
+
+- **Vacant Land Only brings its own columns.** Picking it in the Vacant /
+  improved picker switches the grid to the Land Sales columns in the Land
+  Sales order ($/Acre beside Address, each rate followed by its denominator)
+  without choosing the preset. It is its own remembered set
+  (`mbps_table_columns_sales_land`), so gear tweaks made there survive, and
+  switching back restores the general set exactly as it was
+  (`setSalesView` in [`lib/columns.js`](web/src/lib/columns.js)).
+- **The sales-database panel says what Reload did.** The button reads
+  "Reading…" while it works, then the panel shows "Updated at … N sales from
+  the file saved … Click Search to see the updated sales"; failures and a
+  refused folder permission show there too. The summary line ends with the
+  newest file's saved time. These went only to the page status line, so a
+  working Reload looked like a dead button.
+
+Not ported: Winnipeg's "Filter Sales grid to this property" button, because
+MB's Sales grid has no list filter for it to set.
+
 ### 10.0.3 Sales Analysis panel layout (`#tab-panel-sales`)
 
 Regrouped 2026-11-23 so the panel reads top to bottom in working order. The

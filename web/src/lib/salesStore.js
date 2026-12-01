@@ -490,7 +490,18 @@ export async function describeImport() {
   const manifest = await getManifest();
   if (!manifest) return { present: false };
   const keys = await listShardKeys();
+  // When the newest imported FILE was saved on disk: "has my browser got
+  // this morning's publish?" is answered by this, not by the sale dates
+  // inside it, which barely move between publishes (Winnipeg's, 2026-11-30).
+  // Absent after a file-picker import, which keeps no per-file times.
+  const state = await getMeta('importState').catch(() => null);
+  let newestFileMs = null;
+  for (const v of Object.values(state?.mtimes || {})) {
+    const mt = Number(v);
+    if (Number.isFinite(mt) && mt > 0 && (newestFileMs == null || mt > newestFileMs)) newestFileMs = mt;
+  }
   return {
+    newestFileMs,
     present: keys.length > 0,
     municipalities: keys.length,
     sales: manifest.rows || manifest.sales || 0,

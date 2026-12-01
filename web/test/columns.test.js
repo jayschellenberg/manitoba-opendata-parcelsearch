@@ -253,4 +253,22 @@ assert.equal(activeOrder('Sales analysis', true), SALES_DEFAULT_ORDER,
   assert.ok(perm.slice(0, 4).every((n, i) => n === i), 'leading columns keep their positions');
 }
 
+// The land view: Vacant Land Only swaps in its own remembered set and
+// puts the general one back untouched.
+{
+  const { setSalesView, getSalesView } = await import('../src/lib/columns.js');
+  const before = ['sides', 'du', 'grouppriceac', 'primaryprop'].map((k) => isColumnVisible(k));
+  setSalesView('vacant');
+  assert.equal(getSalesView(), 'land');
+  assert.equal(isColumnVisible('grouppriceac'), true, 'land view shows $/Acre');
+  setColumnVisible('legal', false);
+  setSalesView('all');
+  assert.equal(getSalesView(), 'general');
+  assert.deepEqual(['sides', 'du', 'grouppriceac', 'primaryprop'].map((k) => isColumnVisible(k)), before,
+    'the general set comes back as it was');
+  setSalesView('vacant');
+  assert.equal(isColumnVisible('legal'), false, 'a gear tweak in the land view is remembered');
+  setSalesView('improved');
+}
+
 console.log('column preset tests passed');

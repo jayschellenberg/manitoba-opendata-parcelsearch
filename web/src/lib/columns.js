@@ -500,9 +500,51 @@ function readStored() {
 
 function writeStored() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...visible]));
+    localStorage.setItem(salesView === 'land' ? LAND_KEY : STORAGE_KEY, JSON.stringify([...visible]));
   } catch {}
 }
+
+/*
+ * The land view (Winnipeg's, Jason 2026-12-01). While the Sales tab's
+ * Vacant / improved picker says Vacant Land Only the grid takes the Land
+ * Sales columns in the Land Sales order ($/Acre beside Address, each rate
+ * followed by its denominator) without the user having to pick the preset:
+ * a land comp search wants the rates up front and has no use for the
+ * building columns. It is its own remembered set, so switching the picker
+ * back and forth costs neither view the user's gear tweaks: the general
+ * set is held in memory while the land view is up and put back as it was,
+ * Full detail included.
+ */
+const LAND_KEY = 'mbps_table_columns_sales_land';
+let salesView = 'general';
+let generalState = null;
+
+/**
+ * Pick the column set from the Vacant / improved picker's value: 'vacant'
+ * gives the land view, anything else the general one. Idempotent.
+ */
+export function setSalesView(vacantMode) {
+  const view = vacantMode === 'vacant' ? 'land' : 'general';
+  if (view === salesView) return;
+  if (view === 'land') {
+    generalState = { visible, orderName };
+    let stored = null;
+    try {
+      const arr = JSON.parse(localStorage.getItem(LAND_KEY) || 'null');
+      if (Array.isArray(arr)) stored = new Set(arr);
+    } catch { /* storage unavailable: the preset's own set */ }
+    visible = stored || new Set(PRESETS['Land Sales']);
+    orderName = 'Land Sales';
+  } else if (generalState) {
+    ({ visible, orderName } = generalState);
+    generalState = null;
+  }
+  salesView = view;
+  applyVisibility();
+  emit();
+}
+
+export function getSalesView() { return salesView; }
 
 function emit() {
   for (const fn of listeners) {
@@ -579,10 +621,14 @@ export function applyPreset(name) {
   // rather than inheriting the last preset's — switching from Land Sales
   // to Agricultural must not leave the ag view leading with $/Acre.
   orderName = PRESET_ORDER[name] ? name : null;
-  try {
-    if (orderName) localStorage.setItem(ORDER_KEY, orderName);
-    else localStorage.removeItem(ORDER_KEY);
-  } catch { /* storage unavailable — order just doesn't survive a reload */ }
+  // The stored order belongs to the general view; a preset picked while
+  // the land view is up changes that view only.
+  if (salesView !== 'land') {
+    try {
+      if (orderName) localStorage.setItem(ORDER_KEY, orderName);
+      else localStorage.removeItem(ORDER_KEY);
+    } catch { /* storage unavailable — order just doesn't survive a reload */ }
+  }
   writeStored();
   applyVisibility();
   emit();
