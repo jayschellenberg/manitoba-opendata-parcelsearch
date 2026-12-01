@@ -26,6 +26,7 @@ import {
   centreOf, nearby, clean, fmtDistance, fmtMoney, fmtInt, zoningText, bylawText,
   CENSUS_FIELDS, censusColumns, nearbyTraffic,
 } from '../lib/reportData.js';
+import { searchBox, zoningChangesNear } from '../lib/zoningChangesNear.js';
 import { renderAssessmentHistory } from './assessmentHistory.js';
 
 const CENSUS_SUMMARY_URL = import.meta.env?.VITE_CENSUS_SUMMARY_URL
@@ -99,10 +100,13 @@ async function main() {
     ['MAO report', p.Asmt_Rpt_Url ? `<a href="${esc(p.Asmt_Rpt_Url)}" target="_blank" rel="noreferrer">Open on Manitoba Assessment Online</a>` : null],
   ]));
 
-  const [asmt, asmtMeta, zoningFc, devFc, flood, water, masc, landfacts, mfnb, contam, stations, traffic, census] = await Promise.all([
+  const [asmt, asmtMeta, zoningFc, zoningNearFc, devFc, flood, water, masc, landfacts, mfnb, contam, stations, traffic, census] = await Promise.all([
     settle(lookupAssessment({ muni_no: muniNo, roll_no_txt: roll })),
     settle(fetch(`${MB_PARCEL_DATA_CDN}/assessment/_index.json`).then((r) => r.json()).then((j) => j.metadata)),
     settle(fetchZoningOverlap(subjectFc)),
+    // Every zoning polygon reaching into a 1 km box around the parcel, for
+    // the zoning-changes table under Nearby.
+    settle(at ? fetchZoningOverlap({ type: 'FeatureCollection', features: [searchBox(at, 1000)] }) : null),
     settle(fetchDevPlanOverlap(subjectFc)),
     settle(fetchFloodForMuni(muni)),
     settle(fetchWaterForMuni(muni)),
@@ -171,8 +175,14 @@ async function main() {
     cite('Land', 'MASC SearchLand ratings; AAFC Annual Crop Inventory, NRCan MRDEM-30 (OGL - Canada).');
   }
 
-  // Nearby: contaminated sites, new multi-family, traffic
+  // Nearby: zoning changes, contaminated sites, new multi-family, traffic
   const nearHtml = [];
+  if (zoningNearFc?.features) {
+    const hits = zoningChangesNear(zoningNearFc.features, at, 1000, 10);
+    nearHtml.push(`<h3>Zoning changes within 1 km</h3>${hits.length
+      ? `<table class="rp-table"><thead><tr><th>Zone</th><th>Change</th><th>Municipality</th><th>Distance</th></tr></thead><tbody>${hits.map((h) => `<tr><td>${esc([h.zone, h.zoneName && h.zoneName !== h.zone ? h.zoneName : ''].filter(Boolean).join(' '))}</td><td>${esc(h.change)}</td><td>${esc(h.municipality)}</td><td>${h.m < 1 ? 'On the parcel' : fmtDistance(h.m)}</td></tr>`).join('')}</tbody></table>`
+      : '<p>No amended zoning polygon within 1 km.</p>'}<p class="rp-note">Zoning polygons the province's layer records as amended since the parent by-law, measured from the parcel's centre to the polygon's edge. The layer publishes no dates, and there is no province-wide feed of open applications; ask the municipality or planning district about anything pending.</p>`);
+  }
   if (contam?.features) {
     const hits = nearby(contam.features, at, 1000, 8);
     nearHtml.push(`<h3>Contaminated and impacted sites within 1 km</h3>${hits.length

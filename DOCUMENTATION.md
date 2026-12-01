@@ -1587,6 +1587,17 @@ Two more from the same sync:
   are unchanged. Colours and rows:
   [`lib/saleCategoryColors.js`](web/src/lib/saleCategoryColors.js) (tested).
 
+- **Preliminary Report: zoning changes within 1 km.** Under Nearby, a table
+  of the zoning polygons the province's layer records as amended (zone,
+  amending by-law and its from-to description, municipality, distance from
+  the parcel's centre to the polygon's edge, "On the parcel" when it covers
+  it). This stands in for Winnipeg's open-notices table: outside Winnipeg
+  there is no notices feed and the layer publishes no dates, and the note
+  under the table says so. One extra envelope query (a 1 km box) on the live
+  zoning layer. Rows: [`lib/zoningChangesNear.js`](web/src/lib/zoningChangesNear.js)
+  (tested), kept out of `lib/reportData.js` because that file is shared
+  byte-for-byte with the Winnipeg app.
+
 Not ported: Winnipeg's "Filter Sales grid to this property" button, because
 MB's Sales grid has no list filter for it to set.
 
