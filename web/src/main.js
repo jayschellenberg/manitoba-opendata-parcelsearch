@@ -19,6 +19,7 @@ import { initParcelListImport } from './lib/parcelListImport.js';
 import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { initSalesDbPanel } from './lib/salesDbPanel.js';
 import { initSalesHistory, openSalesHistory } from './salesHistoryDialog.js';
+import { saleCategoryOf, colorForCategory, categoryLegendRows } from './lib/saleCategoryColors.js';
 import { createStreetSuggest, exactStreetPick } from './lib/streetSuggest.js';
 import { addressOnStreet } from './lib/streetIndex.js';
 import { initSalesProvincePanel } from './lib/salesProvincePanel.js';
@@ -291,6 +292,7 @@ import {
   setParcelDimensionsVisible,
   setResultPin,
   setSubjectPerimeter,
+  SUBJECT_RED,
   setCommunityMask,
   LANDCOVER_TILES_URL,
 } from './map.js';
@@ -6243,6 +6245,38 @@ function updateMapOptionsRow() {
  * that can be taller than the map, so it is the one that must absorb the
  * stack's height rather than push the others off the top.
  */
+/**
+ * The Sales-by-category legend: one row per category among the sales on
+ * screen, then the subject when one is set, so a capture says which outline
+ * is the subject. Hidden outside sales mode and when there is nothing to
+ * list: an empty legend box is worse than none. Standard legend markup
+ * (strong + ul/li + .swatch), so Generate Map captures it like the rest.
+ */
+function renderSalesCategoryLegend() {
+  const box = document.getElementById('sales-category-legend');
+  const ul = box?.querySelector('ul');
+  if (!box || !ul) return;
+  const sales = document.body.classList.contains('sales-mode');
+  const rows = sales
+    ? categoryLegendRows(currentRows
+      .map((r) => r?.parcel?.properties)
+      .filter((p) => p && p._catColor)
+      .map((p) => p._saleCategory))
+    : [];
+  if (sales && subjectFeature) rows.push({ label: 'Subject', color: SUBJECT_RED, subject: true });
+  ul.textContent = '';
+  for (const r of rows) {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = r.subject ? 'swatch swatch-subject' : 'swatch';
+    sw.style.background = r.color;
+    li.append(sw, document.createTextNode(r.label));
+    ul.appendChild(li);
+  }
+  box.hidden = rows.length === 0;
+  restackMapLegends();
+}
+
 function restackMapLegends() {
   if (!$mapEl) return;
   const GAP = 6;
@@ -6854,6 +6888,7 @@ async function runSearch() {
   if ($resultsTable) $resultsTable.classList.remove('sales-mode');
   // Hide the size-range + vacant-only filter rows since they're CSV-only.
   document.body.classList.remove('sales-mode');
+  renderSalesCategoryLegend();
   // The at-sale outlines belong to the sales that were on screen.
   mapReady.then(() => setSalePriorOutlinesData(map, null));
   // Reset the sales-only filter inputs so the next upload starts
@@ -7632,6 +7667,10 @@ async function handleSalesUpload(file) {
           // primaryProperty.js infers the family from the descriptor when
           // it is missing.
           p._saleTypeGroup   = sale.saleTypeGroup || null;
+          // The sale's category (its family) and the colour the map fills
+          // it with; the legend is built from the same pair.
+          p._saleCategory    = saleCategoryOf(p);
+          p._catColor        = colorForCategory(p._saleCategory);
           // N1 comp-database ID from the crosswalk column. Null (not '')
           // when absent so the N1 filter's truthiness test reads clean.
           p._n1Id            = sale.n1Id || null;
@@ -10735,6 +10774,7 @@ function setMapData(parcelFc, zoningFc, devPlanFc, opts = {}) {
     : clusterPinPoints(pinFeats);
   if ($pinLabel) $pinLabel.hidden = !pinPoints.length;
   updateMapOptionsRow();
+  renderSalesCategoryLegend();
   mapReady.then(() => {
     showResults(map, highlightFc, opts);
     setParcelDimensionData(map, highlightFc.features || []);
@@ -12356,6 +12396,7 @@ function refreshAsOfHighlight() {
   const withheld = withholdChangedGeometry(asOfFc, { centroid: parcelCentrePoint });
   lastWithheldGeometry = withheld;
   const pushFc = withheld.withheld ? withheld.fc : asOfFc;
+  renderSalesCategoryLegend();
   mapReady.then(() => {
     showResults(map, pushFc, { fit: !!asOf?.swapped });
     setParcelNumberData(map, pushFc.features || []);
@@ -19151,6 +19192,7 @@ async function applySubjectFromInput() {
     subjectFeature = feat;
     subjectCentroid = computeCentroid(feat);
     setSubjectData(map, { type: 'FeatureCollection', features: [feat] });
+    renderSalesCategoryLegend();
     updateSubjectRadiusRing();
     document.querySelector('.subject-row')?.classList.add('has-subject');
     // A Max km typed earlier just became a live radius; say so in the
@@ -19203,6 +19245,7 @@ function clearSubjectParcel() {
   if ($subjectRoll) $subjectRoll.value = '';
   document.querySelector('.subject-row')?.classList.remove('has-subject');
   renderSalesFiltersBadge();
+  renderSalesCategoryLegend();
   mapReady.then(() => {
     setSubjectData(map, { type: 'FeatureCollection', features: [] });
     setSubjectRadius(map, null, 0);

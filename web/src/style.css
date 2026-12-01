@@ -8474,3 +8474,11 @@ body.phone .topbar-title .app-build { display: none; }
 .parcel-sales-history-wrap { display: none; margin: 6px 0; padding: 6px 0; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
 .parcel-sales-history-wrap.is-on { display: block; }
 .parcel-sales-history-wrap + br { display: none; }
+
+/* Sales-by-category legend (lib/saleCategoryColors.js). The subject's row
+   wears the parcel's own look: a red outline on a light wash. */
+.map-legend.sales-category-legend .swatch.swatch-subject {
+  box-shadow: inset 0 0 0 2px #fff;
+  border-radius: 50%;
+  width: 11px;
+}

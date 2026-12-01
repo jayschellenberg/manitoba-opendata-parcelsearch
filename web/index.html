@@ -1746,6 +1746,13 @@
 
     <div id="map" class="map-pane">
       <div id="historical-banner" class="historical-banner" role="status" aria-live="polite" hidden></div>
+      <!-- Sale-category colours (lib/saleCategoryColors.js). Rebuilt on
+           every push of sales to the map, listing only the categories on
+           screen, plus the subject when one is set. -->
+      <div id="sales-category-legend" class="map-legend sales-category-legend" hidden>
+        <strong>Sales by category</strong>
+        <ul></ul>
+      </div>
       <div id="zoning-legend" class="map-legend zoning-legend" hidden>
         <strong>Zoning category</strong>
         <ul></ul>

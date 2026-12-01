@@ -1575,6 +1575,18 @@ Two more from the same sync:
   newest file's saved time. These went only to the page status line, so a
   working Reload looked like a dead button.
 
+- **Sales coloured by category on the main map** (2026-12-01). A sale's
+  fill is its family's colour: Residential blue, ICI orange, Farm teal,
+  Uncategorized grey (the family is MAO's Sale Type Group, or the Primary
+  Property descriptor on a pasted set, as in the Primary Property filter).
+  Each family owns its colour outright, so the same family is the same
+  colour on every map. A **Sales by category** legend lists the categories
+  on screen plus a Subject row when a subject is set, and Generate Map
+  captures it. Property Search results keep the yellow fill; the dashed
+  yellow outline, the dark-red starred fill and Zoning Selection colouring
+  are unchanged. Colours and rows:
+  [`lib/saleCategoryColors.js`](web/src/lib/saleCategoryColors.js) (tested).
+
 Not ported: Winnipeg's "Filter Sales grid to this property" button, because
 MB's Sales grid has no list filter for it to set.
 

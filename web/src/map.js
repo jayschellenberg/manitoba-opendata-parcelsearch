@@ -855,6 +855,15 @@ function parcelLayerOwnsPoint(map, point) {
   return false;
 }
 
+/** The result fill: dark red when starred, a sale's category colour when it
+ *  has one, else the selection yellow. */
+const PARCEL_FILL_COLOR = [
+  'case',
+  ['boolean', ['feature-state', 'starred'], false],
+  '#8b0000',
+  ['coalesce', ['get', '_catColor'], '#ffea00'],
+];
+
 const PARCEL_FILL_OPACITY = [
   'case',
   ['boolean', ['feature-state', 'starred'], false],
@@ -2821,12 +2830,16 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           // shift ended up looking like an artefact of the imagery rather
           // than a signal. The group cue lives entirely on the outline
           // below, which draws at 75% and stays true.
-          'fill-color': [
-            'case',
-            ['boolean', ['feature-state', 'starred'], false],
-            '#8b0000',
-            '#ffea00',
-          ],
+          //
+          // Category colour on a sale, the yellow on everything else
+          // (Winnipeg's, 2026-12-01). `coalesce` rather than a mode flag:
+          // only sale features carry `_catColor`
+          // (lib/saleCategoryColors.js), so a Property Search result keeps
+          // the yellow it has always had with no state to keep in sync.
+          // The note above still stands for sale GROUPS; the categories are
+          // not a subtle cue: three hues measured to separate, with a
+          // legend and the popup's Sale Type line naming them.
+          'fill-color': PARCEL_FILL_COLOR,
           'fill-opacity': PARCEL_FILL_OPACITY,
         },
       });
@@ -5142,7 +5155,7 @@ export function setParcelZoneColoring(map, pairs) {
     (pairs && pairs.length)
       ? ['case', starred, '#8b0000',
          ['match', ['coalesce', ['get', '_zoneCode'], ''], ...pairs, '#cccccc']]
-      : ['case', starred, '#8b0000', '#ffea00']);
+      : PARCEL_FILL_COLOR);
   // Zone fills need more body than the highlight yellow: they carry meaning
   // rather than just marking a selection. Written through the applier so a
   // themed overlay's stand-down survives this call.
