@@ -499,25 +499,18 @@ git add <snapshot_id> index.json && git commit -m "Add <snapshot_id>" && git pus
 (`--require` hard-fails if zoning/dev-plan is missing for a snapshot — drop it
 only when deliberately processing an old archive that predates a layer.)
 
-**Find-box lookup (since 2026-12-02).** The same run writes
+**Snapshot lookup (unused since 2026-12-02).** The same run writes
 `<snapshot_id>/search.json.gz` beside the manifest: every parcel's roll,
-address, municipality and a point inside it, about 4.5 MB. The app's
-Historical find box (`web/src/lib/historicalSearch.js`) reads it to locate a
-roll or address as of that date, in any municipality. It publishes with the
-snapshot folder: the scheduled wrapper stages with `git add -A` and the manual
-`git add <snapshot_id>` above takes the whole folder, so there is no extra
-step. A snapshot published without it still works; its find box says no search
-list is published. Notes:
-- A `--muni` test build skips the lookup, so it cannot replace the
-  province-wide file with one municipality.
+address, municipality and a point inside it, about 4.5 MB. It was built for
+a Historical find box that was removed the day it shipped; the main Search
+now finds as-of parcels from the municipality's own shard, so nothing in the
+app reads this file. It still publishes with the snapshot folder (the
+scheduled wrapper stages with `git add -A`) and does no harm. Notes:
+- A `--muni` test build skips the lookup.
 - `Rscript r/build_historical_shards.R --search-only` (optionally with
-  `--year <yyyy>`) rebuilds the lookups alone from the shards already in
-  mb-parcel-history, a few minutes per snapshot. It leaves each manifest
-  untouched, so the app's shard cache is not invalidated. Commit, push and
-  repin afterwards as for any republish.
-- `npm run dev` serves the lookup from the local mb-parcel-history clone when
-  the file is on disk, ahead of the pinned commit, so a rebuilt lookup can be
-  tried before it is pushed (`LOCAL_HISTORY_DIR=off` turns that off).
+  `--year <yyyy>`) rebuilds the lookups alone from the published shards and
+  leaves each manifest untouched.
+
 **Then update the pinned commit in the app** (REQUIRED): the app fetches
 history from a pinned `mb-parcel-history` commit, not a branch ref — the pin
 guarantees every client sees one coherent tree (back on jsDelivr, `@main`

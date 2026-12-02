@@ -51,35 +51,6 @@ function localChangesPlugin() {
   };
 }
 
-// Dev only: serve a snapshot's find-box lookup (<snapshot>/search.json.gz,
-// written by r/build_historical_shards.R) from the local mb-parcel-history
-// clone when the file is there, so a freshly built lookup can be tried before
-// it is committed and the app re-pinned. Anything not on disk falls through
-// to the /gh-data proxy. LOCAL_HISTORY_DIR overrides the sibling-folder
-// default; set it to "off" to always use the pinned commit.
-function localHistorySearchPlugin() {
-  const dir = process.env.LOCAL_HISTORY_DIR
-    || fileURLToPath(new URL('../../mb-parcel-history', import.meta.url));
-  return {
-    name: 'local-history-search',
-    apply: 'serve',
-    configureServer(server) {
-      if (dir === 'off') return;
-      server.middlewares.use(async (req, res, next) => {
-        const m = /^\/gh-data\/mb-parcel-history\/[0-9a-f]+\/(\d{4}-\d{2}-\d{2})\/search\.json\.gz$/.exec(req.url || '');
-        if (!m) return next();
-        const { readFile } = await import('node:fs/promises');
-        const { join } = await import('node:path');
-        try {
-          const body = await readFile(join(dir, m[1], 'search.json.gz'));
-          res.setHeader('Content-Type', 'application/octet-stream');
-          res.end(body);
-        } catch { next(); }
-      });
-    },
-  };
-}
-
 // Dev only: Vite doesn't run Vercel functions, so serve the Route
 // Optimizer's Google pass-through (api/route-google.js) from the same
 // handler the edge function uses. Production goes straight to Vercel.
@@ -143,7 +114,7 @@ export default defineConfig({
   // Vite integration, which scans source files for utility classes
   // and emits the generated stylesheet for the `tailwind.css` entry.
   // localChangesPlugin is a no-op unless LOCAL_CHANGES_DIR is set (dev only).
-  plugins: [tailwindcss(), localChangesPlugin(), localHistorySearchPlugin(), routeGoogleDevPlugin(), agentsIndexPlugin()],
+  plugins: [tailwindcss(), localChangesPlugin(), routeGoogleDevPlugin(), agentsIndexPlugin()],
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   // Escape hatch: VITE_SKIP_PUBLIC=1 disables the public/ → dist/ asset copy.
   // Useful for a code-only compile check on Windows/Dropbox, where copying the

@@ -94,7 +94,6 @@ import { priorOutlineHtml, saleHistoryHtml } from './lib/parcelHistory.js';
 const N1_EDIT_URL_BASE = 'https://reportwriter.lightboxre.com/Parcel/Edit/General/';
 import { createMuniPicker, muniBackdropInert, hoverDefersToContent } from './lib/muniPicker.js';
 import { PlaceSearchControl, muniLabel } from './lib/placeSearch.js';
-import { geometryBbox } from './lib/geometryText.js';
 import {
   INLINE_SLOT,
   badgeRadius,
@@ -2588,19 +2587,6 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           'line-dasharray': [3, 2],
         },
       });
-      // The parcel the Historical find box went to (focusHistoricalParcel):
-      // a solid teal outline of its as-of boundary. Its own source, so it
-      // draws whether or not the muni-wide Parcels context layer is on.
-      map.addSource('historical-found', { type: 'geojson', data: emptyFc() });
-      map.addLayer({
-        id: 'historical-found-line', type: 'line', source: 'historical-found',
-        layout: { 'line-join': 'round' },
-        paint: {
-          'line-color': '#0891b2',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 16, 4.5],
-          'line-opacity': 0.95,
-        },
-      });
       // ----- PRIOR OUTLINES (parcel change history, weekly) -----
       // Superseded outlines from mb-parcel-history/changes/ (see
       // lib/parcelHistory.js). Two sources, one look:
@@ -4470,8 +4456,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         if (!p || isMeasuring() || isShapeDrawing()) { asOfHover.hide(); return; }
         histHoverPopup.remove();
         // A pinned popup for this same parcel already says all of it.
-        if (histClickPopup.isOpen()
-            || (historicalFoundPopup?.isOpen() && historicalFoundRoll === p.Roll_No_Txt)) {
+        if (histClickPopup.isOpen()) {
           asOfHover.hide();
           return;
         }
@@ -6306,8 +6291,7 @@ let historicalCurrentUrls = null;
  * `currentUrls` (roll → today's MAO URL). main.js fetches these for the muni.
  */
 export function setHistoricalData(map, data = {}) {
-  // A found parcel belongs to the snapshot and municipality it was found in.
-  clearHistoricalFound(map);
+  hideAsOfHover?.();
   historicalYear = data.year ?? historicalYear;
   if ('lineage' in data) historicalLineage = data.lineage;
   if ('currentUrls' in data) historicalCurrentUrls = data.currentUrls;
@@ -6449,55 +6433,13 @@ export function setHistoricalVisible(map, on) {
     setHistoricalLayerVisible(map, key, on);
   }
   if (!on) {
-    clearHistoricalFound(map);
+    hideAsOfHover?.();
     if (map.getLayer('historical-parcels-hit')) map.setLayoutProperty('historical-parcels-hit', 'visibility', 'none');
   }
 }
 
-let historicalFoundPopup = null;
-// Roll the find box last went to; the hover skips a parcel whose pinned
-// popup is already open.
-let historicalFoundRoll = null;
 // Closes the as-of hover box; set where that hover is wired (map load).
 let hideAsOfHover = null;
-
-/** Drop the find box's outline and popup. */
-export function clearHistoricalFound(map) {
-  map.getSource('historical-found')?.setData(emptyFc());
-  historicalFoundPopup?.remove();
-  historicalFoundRoll = null;
-  hideAsOfHover?.();
-}
-
-/**
- * Go to one parcel of the loaded snapshot (the Historical find box): outline
- * its as-of boundary, frame it, and open its as-of popup.
- *
- * `feature` is the parcel from the snapshot shard main.js has just loaded
- * (so it carries the size-change and assessment stamps the popup reads);
- * `hit` is the lib/historicalSearch.js match { roll, address, muni, lon, lat }
- * whose point anchors the popup. With no feature (the shard and the lookup
- * disagree) it still flies to the point and says what the lookup knows.
- */
-export function focusHistoricalParcel(map, feature, hit) {
-  if (!hit || !map.getSource('historical-found')) return;
-  map.getSource('historical-found').setData(
-    feature ? { type: 'FeatureCollection', features: [feature] } : emptyFc());
-  const lngLat = [hit.lon, hit.lat];
-  historicalFoundRoll = String(hit.roll);
-  hideAsOfHover?.();
-  const p = feature?.properties
-    || { Roll_No_Txt: hit.roll, Property_Address: hit.address, Muni_Name_With_Typ: hit.muni };
-  if (!historicalFoundPopup) historicalFoundPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
-  historicalFoundPopup.setLngLat(lngLat).setHTML(historicalParcelHtml(p, historicalYear ?? '', lngLat)).addTo(map);
-  const b = feature ? geometryBbox(feature.geometry) : null;
-  if (b) {
-    // A quarter section and a town lot need very different zooms.
-    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 90, maxZoom: 17, duration: 900 });
-  } else {
-    map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 15), duration: 900 });
-  }
-}
 
 function historicalParcelHtml(p, year, point = null) {
   const lines = [`<strong style="color:#b45309">Historical parcel${year ? ` (${escapeHtml(year)})` : ''}</strong>`];
