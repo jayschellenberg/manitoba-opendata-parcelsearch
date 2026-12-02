@@ -499,18 +499,6 @@ git add <snapshot_id> index.json && git commit -m "Add <snapshot_id>" && git pus
 (`--require` hard-fails if zoning/dev-plan is missing for a snapshot — drop it
 only when deliberately processing an old archive that predates a layer.)
 
-**Snapshot lookup (unused since 2026-12-02).** The same run writes
-`<snapshot_id>/search.json.gz` beside the manifest: every parcel's roll,
-address, municipality and a point inside it, about 4.5 MB. It was built for
-a Historical find box that was removed the day it shipped; the main Search
-now finds as-of parcels from the municipality's own shard, so nothing in the
-app reads this file. It still publishes with the snapshot folder (the
-scheduled wrapper stages with `git add -A`) and does no harm. Notes:
-- A `--muni` test build skips the lookup.
-- `Rscript r/build_historical_shards.R --search-only` (optionally with
-  `--year <yyyy>`) rebuilds the lookups alone from the published shards and
-  leaves each manifest untouched.
-
 **Then update the pinned commit in the app** (REQUIRED): the app fetches
 history from a pinned `mb-parcel-history` commit, not a branch ref — the pin
 guarantees every client sees one coherent tree (back on jsDelivr, `@main`
