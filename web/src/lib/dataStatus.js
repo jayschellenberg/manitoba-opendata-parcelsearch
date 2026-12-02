@@ -132,10 +132,12 @@ export const LAND_COVER_SOURCE = {
  * @param {string} [opts.revision]  pinned mb-parcel-data commit SHA
  * @param {Object} [opts.mascMeta]  masc/_index.json `_meta` entry
  * @param {Object} [opts.waterMeta] water/_index.json `_meta` entry
+ * @param {Object} [opts.newPlansMeta] /new-plans.geojson `_meta` entry
  * @param {Date}   [opts.now]       injectable clock for the schedule rules
  */
 export function publishedRows({ manifest, rollSnap, histIndex, revision, mascMeta,
                                 waterMeta, floodMeta, landfactsMeta, mfnbMeta, condoMeta,
+                                newPlansMeta,
                                 now = new Date() } = {}) {
   const rows = [];
   const ds = manifest?.datasets || {};
@@ -271,6 +273,23 @@ export function publishedRows({ manifest, rollSnap, histIndex, revision, mascMet
       ? `${condoMeta.development_count} developments / ${condoMeta.unit_count} units first assessed ${condoMeta.window?.[0]}+ — ${t.row} row housing, ${t.apt} apartment, ${t.mixed} mixed, ${t.unknown} not typed`
       : 'New condo developments, reassembled by condo plan',
     next: null,
+  });
+
+  // New Plans (web/scripts/build-new-plans.mjs, public/new-plans.geojson):
+  // when the file last changed, how many plans are new since the first
+  // archived parcel snapshot, and the two grey kinds beside them. The
+  // Winnipeg app's Data Status carries the same row for its survey-plan diff.
+  const np = newPlansMeta || null;
+  const npCount = (n, one, many) => `${Number(n).toLocaleString()} ${Number(n) === 1 ? one : many}`;
+  rows.push({
+    label: 'New Plans (parcel change history)',
+    vintage: dateLabel(datePart(np?.generated_at)),
+    detail: np?.plans != null
+      ? `${npCount(np.plans, 'plan', 'plans')} new since the ${np.first_snapshot || '?'} parcel snapshot, compared to ${np.last_snapshot || '?'}`
+        + (np.older_plans ? `; ${npCount(np.older_plans, 'new roll', 'new rolls')} on older plans` : '')
+        + (np.no_plan ? `; ${npCount(np.no_plan, 'new parcel', 'new parcels')} with no plan number` : '')
+      : 'not built — run npm run refresh:new-plans',
+    next: 'weekly, with the change-history publish',
   });
 
   return rows;

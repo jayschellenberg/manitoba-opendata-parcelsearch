@@ -208,6 +208,23 @@ assert.equal(serviceEditDate({ editingInfo: { dataLastEditDate: 0 } }), null);
   assert.ok(empty.every((r) => r.label.startsWith('Land cover') || r.vintage == null));
 }
 
+// ---- New Plans row ---------------------------------------------------------
+{
+  const row = (meta) => publishedRows({ newPlansMeta: meta }).find((r) => r.label.startsWith('New Plans'));
+  const built = row({ generated_at: '2026-12-01', first_snapshot: '2025-02-12', last_snapshot: '2026-11-29',
+                      plans: 652, older_plans: 166, no_plan: 518 });
+  assert.equal(built.vintage, 'Dec 1, 2026');
+  assert.equal(built.detail, '652 plans new since the 2025-02-12 parcel snapshot, compared to 2026-11-29; '
+    + '166 new rolls on older plans; 518 new parcels with no plan number');
+  assert.match(built.next, /weekly/);
+  const lone = row({ generated_at: '2026-12-01', first_snapshot: '2025-02-12', last_snapshot: '2026-11-29',
+                     plans: 1, older_plans: 0, no_plan: 1 });
+  assert.equal(lone.detail, '1 plan new since the 2025-02-12 parcel snapshot, compared to 2026-11-29; 1 new parcel with no plan number');
+  const missing = row(null);
+  assert.equal(missing.vintage, null);
+  assert.match(missing.detail, /not built/);
+}
+
 // ---- mascRunDate -----------------------------------------------------------
 assert.equal(mascRunDate({ run: 'run_20260730_093059' }), '2026-07-30');
 assert.equal(mascRunDate({ generated_at: '2026-08-17T00:00:00Z' }), null);

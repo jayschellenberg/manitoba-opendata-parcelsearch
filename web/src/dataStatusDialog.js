@@ -135,7 +135,7 @@ export function initDataStatusDialog() {
   }
 
   async function load() {
-    const [vintage, manifest, rollSnap, histIndex, mascIdx, waterIdx, floodIdx, landfactsIdx, mfnbIdx, condoIdx] = await Promise.all([
+    const [vintage, manifest, rollSnap, histIndex, mascIdx, waterIdx, floodIdx, landfactsIdx, mfnbIdx, condoIdx, newPlans] = await Promise.all([
       fetchJson(`${BASE_URL}data/muni-vintage.json`),
       getManifest(),
       fetchJson(`${MB_PARCEL_DATA_CDN}/rollentry-snapshot/_index.json`),
@@ -146,6 +146,7 @@ export function initDataStatusDialog() {
       fetchLandfactsIndex().catch(() => null),
       fetchMfNewbuildIndex().catch(() => null),
       fetchCondoDevIndex().catch(() => null),
+      fetchJson(`${BASE_URL}new-plans.geojson`),
     ]);
 
     muniRows = vintageRows(vintage);
@@ -165,6 +166,7 @@ export function initDataStatusDialog() {
       landfactsMeta: landfactsIdx?._meta || null,
       mfnbMeta: mfnbIdx?._meta || null,
       condoMeta: condoIdx?._meta || null,
+      newPlansMeta: newPlans?._meta || null,
     }));
     renderServices();
   }

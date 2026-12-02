@@ -1637,6 +1637,11 @@ Two more from the same sync:
     runs it weekly as step 3b (non-fatal) and commits the file with the
     CDN re-pin. Grouping, filters, colours and popup text:
     [`lib/newPlans.js`](web/src/lib/newPlans.js) (tested).
+  - *Data Status.* The Property Data Status dialog's published-data table
+    has a **New Plans (parcel change history)** row, as the Winnipeg dialog
+    does: the date the file last changed, the three counts and the two
+    snapshot dates compared, read from the file's `_meta`
+    (`publishedRows` in [`lib/dataStatus.js`](web/src/lib/dataStatus.js), tested).
   - *Left out.* Winnipeg's "late plan" flag (a plan numbered below ones
     already in the data) has no meaning here: plan numbers are read per
     municipality and there is no single sequence to compare against.
