@@ -11,6 +11,7 @@ import {
   snapshotOnlyFeatures,
   existedAsOf,
   asOfLabelPoints,
+  applySnapshotRecord,
 } from '../src/lib/historicalHighlight.js';
 
 const results = [];
@@ -348,6 +349,61 @@ test('no address, no acreage, no geometry', () => {
   assert.equal(out.features[0].properties._civicAddress, '');
   assert.equal(out.features[0].properties._acres, 0.1);
   assert.deepEqual(asOfLabelPoints(null).features, []);
+});
+
+// ---- applySnapshotRecord: the grid answers for the as-of date ----
+
+test('a surviving roll takes the snapshot record and outline, link stays today’s', () => {
+  const live = { type: 'FeatureCollection', features: [{
+    type: 'Feature', geometry: sq(0, 0, 3),
+    properties: { OBJECTID: 7, Muni_Name_With_Typ: 'BRANDON (CITY)', Roll_No_Txt: '10686.000',
+      Property_Address: '338 10TH ST', Frontage_or_Area: '75 FEET', Dwelling_Units: 1,
+      Total_Value: '$74,900', Asmt_Roll: '2026 Tax Assessment Roll', Asmt_Rpt_Url: 'https://x/today' },
+  }] };
+  const shard = { features: [{
+    type: 'Feature', geometry: sq(0, 0, 1),
+    properties: { Muni_Name_With_Typ: 'BRANDON (CITY)', Roll_No_Txt: '10686.000',
+      Property_Address: '332 10TH ST', Frontage_or_Area: '25 FEET', Dwelling_Units: 1,
+      Total_Value: '$155,900', Asmt_Roll: '2025 Tax Assessment Roll', Asmt_Rpt_Url: 'https://x/2025' },
+  }] };
+  const { fc, applied } = applySnapshotRecord(live, shard, { snapshot: '2025-02-12', canonicalRoll });
+  assert.equal(applied, 1);
+  const p = fc.features[0].properties;
+  assert.equal(p.Property_Address, '332 10TH ST');
+  assert.equal(p.Frontage_or_Area, '25 FEET');
+  assert.equal(p.Total_Value, '$155,900');
+  assert.equal(p.Asmt_Rpt_Url, 'https://x/today');
+  assert.equal(p.OBJECTID, 7);
+  assert.equal(p._asOfRow, true);
+  assert.equal(p._asOfSnapshot, '2025-02-12');
+  assert.equal(p._asOfGeom, true);
+  assert.deepEqual(p._today, { Property_Address: '338 10TH ST', Frontage_or_Area: '75 FEET',
+    Total_Value: '$74,900', Asmt_Roll: '2026 Tax Assessment Roll' });
+  assert.deepEqual(fc.features[0].geometry, sq(0, 0, 1));
+  // The search result itself is not touched (it can be a cached object).
+  assert.equal(live.features[0].properties.Property_Address, '338 10TH ST');
+  assert.deepEqual(live.features[0].geometry, sq(0, 0, 3));
+});
+
+test('rows the snapshot does not hold, and its own rows, pass through', () => {
+  const other = parcel('WINKLER (CITY)', '5.000', sq(0, 0, 1));
+  const own = parcel('BRANDON (CITY)', '9.000', sq(0, 0, 1));
+  own.properties._asOfOnly = true;
+  const live = { type: 'FeatureCollection', features: [other, own] };
+  const shard = { features: [parcel('BRANDON (CITY)', '9.000', sq(5, 5, 1))] };
+  const r = applySnapshotRecord(live, shard, { snapshot: '2025-02-12', canonicalRoll });
+  assert.equal(r.applied, 0);
+  assert.equal(r.fc, live);
+  assert.equal(applySnapshotRecord(live, null).applied, 0);
+});
+
+test('a multi-part roll takes its merged outline from the index', () => {
+  const live = { type: 'FeatureCollection', features: [parcel('X (RM)', '1.000', sq(0, 0, 9))] };
+  const shard = { features: [parcel('X (RM)', '1.000', sq(0, 0, 1)), parcel('X (RM)', '1.000', sq(4, 4, 1))] };
+  const geomByKey = indexHistoricalGeometry(shard, { canonicalRoll });
+  const { fc } = applySnapshotRecord(live, shard, { canonicalRoll, geomByKey });
+  assert.equal(fc.features[0].geometry.type, 'MultiPolygon');
+  assert.equal(fc.features[0].properties._today, undefined);
 });
 
 const passed = results.reduce((a, b) => a + b, 0);

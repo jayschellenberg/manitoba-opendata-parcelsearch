@@ -253,6 +253,65 @@ export function existedAsOf(fc, geomByKey, { canonicalRoll = identityRoll } = {}
   return { features: kept, dropped };
 }
 
+// What a snapshot row says about a parcel on its date. The roll's link
+// (Asmt_Rpt_Url) is deliberately not here: it stays today's, because the
+// snapshot's own URL points at a report year MAO may no longer serve.
+const SNAPSHOT_RECORD_FIELDS = ['Property_Address', 'Frontage_or_Area', 'Dwelling_Units', 'Total_Value', 'Asmt_Roll'];
+
+/**
+ * Give each result parcel the snapshot's record in place of today's.
+ *
+ * With the Historical overlay on, the grid answers for the as-of date: a
+ * roll that still exists shows the address, frontage or area, dwelling units
+ * and assessed value the snapshot recorded, and its as-of outline, so the
+ * row, the map and every figure derived from the outline agree on one date.
+ *
+ * Matched features are copies (a search result can be a cached object), with:
+ *   `_asOfRow`       true: the record fields are the snapshot's
+ *   `_asOfSnapshot`  the snapshot_id
+ *   `_asOfGeom` / `_asOfDate`  as applyHistoricalGeometry stamps them
+ *   `_today`         today's values of the fields that differ, for the hover
+ * Rows the snapshot does not hold, rows of another municipality and rows
+ * that are already the snapshot's own (`_asOfOnly`) pass through untouched.
+ *
+ * @param {object} fc        result parcels (today's record)
+ * @param {object} shardFc   historical parcels FeatureCollection, one muni
+ * @param {{snapshot?: string|null, canonicalRoll?: Function,
+ *          geomByKey?: Map<string,object>|null}} opts
+ * @returns {{fc: object, applied: number}}
+ */
+export function applySnapshotRecord(fc, shardFc, {
+  snapshot = null, canonicalRoll = identityRoll, geomByKey = null,
+} = {}) {
+  const features = fc?.features || [];
+  if (!features.length || !(shardFc?.features?.length)) return { fc, applied: 0 };
+  const recByKey = new Map();
+  for (const f of shardFc.features) {
+    const p = f?.properties;
+    const key = p ? muniRollKey(p.Muni_Name_With_Typ, p.Roll_No_Txt, canonicalRoll) : '';
+    if (key && !recByKey.has(key)) recByKey.set(key, f);
+  }
+  let applied = 0;
+  const out = features.map((f) => {
+    const p = f?.properties;
+    if (!p || p._asOfOnly) return f;
+    const key = muniRollKey(p.Muni_Name_With_Typ, p.Roll_No_Txt, canonicalRoll);
+    const rec = key ? recByKey.get(key) : null;
+    if (!rec) return f;
+    applied++;
+    const props = { ...p, _asOfRow: true, _asOfSnapshot: snapshot || null, _asOfGeom: true, _asOfDate: snapshot || null };
+    const today = {};
+    for (const field of SNAPSHOT_RECORD_FIELDS) {
+      const then = rec.properties[field];
+      if (String(then ?? '') !== String(p[field] ?? '')) today[field] = p[field] ?? null;
+      props[field] = then ?? null;
+    }
+    if (Object.keys(today).length) props._today = today;
+    return { ...f, geometry: geomByKey?.get(key) || rec.geometry || f.geometry, properties: props };
+  });
+  return applied ? { fc: { ...fc, features: out }, applied } : { fc, applied: 0 };
+}
+
 /** [minX, minY, maxX, maxY] of one polygon's outer ring. */
 function ringBox(ring) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;

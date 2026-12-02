@@ -391,7 +391,9 @@ import {
   historyMuniNoForName, historicalRollFeatures,
 } from './lib/parcelHistory.js';
 import { computeSizeChanges } from './lib/sizeChange.js';
-import { indexHistoricalGeometry, applyHistoricalGeometry, snapshotOnlyFeatures, existedAsOf } from './lib/historicalHighlight.js';
+import {
+  indexHistoricalGeometry, applyHistoricalGeometry, snapshotOnlyFeatures, existedAsOf, applySnapshotRecord,
+} from './lib/historicalHighlight.js';
 import { withholdChangedGeometry, withheldNote } from './lib/withheldGeometry.js';
 import { clearAllCache as clearAllCacheModule } from './cache.js';
 import { getManifest, getManifestSync } from './manifest.js';
@@ -7044,6 +7046,9 @@ async function runSearch() {
   setBusy(true);
   setCount('Searching Roll Entry…');
   clearTable();
+  // After clearTable (which drops it): this result set is a Property Search,
+  // so Historical being switched on, off or to another date re-runs it.
+  propertySearchShown = true;
   setMapData(EMPTY_FC, EMPTY_FC, EMPTY_FC);
 
   // Resolve a ticked water-influence box into a roll list BEFORE the query
@@ -7210,6 +7215,17 @@ async function runSearch() {
       parcelFc.features = (parcelFc.features || []).filter(
         (f) => addressOnStreet(f?.properties?.Property_Address, inputs.addressStreetExact),
       );
+    }
+
+    // Under an as-of date the grid answers for that date: each roll the
+    // snapshot holds shows the snapshot's address, frontage or area, dwelling
+    // units, assessed value and outline. After the address filters, which
+    // matched on today's address: the row for the land that answers the
+    // search stays, reading as it did then.
+    if (historicalActive && historicalParcelsFc && historicalLoadedMuni === inputs.municipality) {
+      parcelFc = applySnapshotRecord(parcelFc, historicalParcelsFc, {
+        snapshot: historicalLoadedSnap, canonicalRoll, geomByKey: historicalGeomByKey,
+      }).fc;
     }
 
     // Property Search never groups parcels — not from Roll # punctuation
@@ -10565,6 +10581,16 @@ async function enrichOverlays(parcelFc, inputs, baseMsg, { skipDevPlan = false }
   // cheaper (tiling did that); it stops them blocking the UI. Each pair
   // runs concurrently since they're independent.
   if (!skipDevPlan) devPlanDeferred = false;
+  // Under an as-of date the rows' Zoning, Dev-Plan and Changes columns are
+  // joined against the snapshot's own layers, over the as-of outlines the
+  // rows already carry. The map's Zoning / Dev Plan layers above stay
+  // today's; the as-of ones are Historical > Layers.
+  const asOfJoin = !!(historicalActive && inputs.municipality
+    && historicalLoadedMuni === inputs.municipality);
+  if (asOfJoin) {
+    zoningFc = historicalZoningFc || EMPTY_FC;
+    devPlanFc = skipDevPlan ? EMPTY_FC : (historicalDevPlanFc || EMPTY_FC);
+  }
   const [zoningTop2, devPlanTop2] = await Promise.all([
     joinTopNByAreaAsync(parcelFc, zoningFc, 2),
     joinTopNByAreaAsync(parcelFc, devPlanFc, 2),
@@ -10629,6 +10655,7 @@ async function enrichOverlays(parcelFc, inputs, baseMsg, { skipDevPlan = false }
     const z = row.zoning[0]?.feature.properties;
     if (z) row.parcel.properties._zoneCode = z.ZONE || z.ZONE_NAME || null;
     row.parcel.properties._changesText = formatChanges(row);
+    if (asOfJoin && row.parcel.properties._asOfSnapshot) row.parcel.properties._asOfZoning = true;
   }
 
   stampOfficialRiskAreas(rows, riskAreaFc);
@@ -12435,6 +12462,15 @@ let historicalParcelsFc = null;
 // snapshot rolls have since been retired, for the rows Search takes from the
 // snapshot. Null when the change history did not load.
 let historicalChangeRolls = null;
+// The snapshot's zoning and development-plan layers for the loaded
+// municipality: what the grid's Zoning / Dev-Plan columns are joined
+// against under an as-of date (enrichOverlays). Null when the snapshot has
+// none for this municipality.
+let historicalZoningFc = null;
+let historicalDevPlanFc = null;
+// True while the grid holds a Property Search's results (set by runSearch,
+// dropped by clearTable, so a sales result set never counts).
+let propertySearchShown = false;
 let historicalIndexCache = null;
 // (muni|roll) → as-of geometry for the snapshot currently loaded, built from
 // the same shard the dashed-amber overlay draws. Non-null only while the
@@ -12705,16 +12741,33 @@ async function resolveHistoricalMuniNo(snap, muniName) {
 async function toggleHistoricalOverlay() {
   if (!$historicalToggle) return;
   await mapReady;
-  if (historicalActive) { deactivateHistorical(); return; }
+  if (historicalActive) { deactivateHistorical(); rerunSearchForAsOf(); return; }
   if (!$municipality.value) { setCount('Historical: select a municipality first.'); return; }
   const snap = $historicalYear?.value;
   if (!snap) { setCount('Historical: no snapshots available.'); return; }
   await loadHistorical(snap, $municipality.value);
+  rerunSearchForAsOf();
 }
 
 async function onHistoricalYearChange() {
   if (!historicalActive || !$municipality.value || !$historicalYear?.value) return;
   await loadHistorical($historicalYear.value, $municipality.value);
+  rerunSearchForAsOf();
+}
+
+/**
+ * Re-run the Property Search on screen after Historical was switched on,
+ * off or to another date. The rows are that date's record (which rolls
+ * existed, what they read, how they were zoned), so a result set left from
+ * the other state would mix two dates in one grid. Only a Property Search:
+ * a sales result set is not a search of the roll, and its outlines follow
+ * the date through refreshAsOfHighlight instead. Not called when a change
+ * of municipality drops the overlay, since that search is for another place.
+ */
+function rerunSearchForAsOf() {
+  if (!propertySearchShown) return;
+  if ($resultsTable?.classList.contains('sales-mode')) return;
+  runSearch();
 }
 
 // Match historical-snapshot parcels to today's parcels (same muni, by roll)
@@ -12855,6 +12908,8 @@ async function loadHistorical(snap, muniName) {
     historicalLoadedMuni = muniName;
     historicalLoadedSnap = snap;
     historicalParcelsFc = parcels;
+    historicalZoningFc = zoning || null;
+    historicalDevPlanFc = devplan || null;
     historicalChangeRolls = changeShard?.rolls || null;
     // Apply the remembered per-layer state rather than showing everything.
     // First activation = all three off, so an as-of date on its own draws only
@@ -12902,6 +12957,8 @@ function deactivateHistorical() {
   historicalLoadedMuni = null;
   historicalLoadedSnap = null;
   historicalParcelsFc = null;
+  historicalZoningFc = null;
+  historicalDevPlanFc = null;
   historicalChangeRolls = null;
   historicalGeomByKey = null;
   mapReady.then(() => setHistoricalVisible(map, false));
@@ -15508,8 +15565,8 @@ function populateSelectedParcel(row) {
 
   // A row Search took from the Historical snapshot says so in its title:
   // everything in the panel is that date's record.
-  const asOfTitle = p._asOfOnly
-    ? ` (as of ${p._asOfSnapshot || 'snapshot'}${p._asOfRetired ? ', roll since retired' : ''})` : '';
+  const asOfTitle = (p._asOfOnly || p._asOfRow)
+    ?` (as of ${p._asOfSnapshot || 'snapshot'}${p._asOfRetired ? ', roll since retired' : ''})` : '';
   if ($psRoll) $psRoll.textContent = p.Roll_No_Txt ? `Roll # ${p.Roll_No_Txt}${asOfTitle}` : 'Selected parcel';
   if ($psAddress) $psAddress.textContent = p.Property_Address || '—';
   if ($psMuni) $psMuni.textContent = p.Muni_Name_With_Typ || '—';
@@ -15946,6 +16003,7 @@ function clearTable() {
   // Whatever an overlay had put here is gone, so it no longer has a grid to
   // hand back when it is switched off (regrantResultsGrid).
   overlayGridOwner = null;
+  propertySearchShown = false;
   setExportEnabled(false);
 }
 
@@ -16302,11 +16360,11 @@ function renderTable(rows, { resetPage = true } = {}) {
     const yearCell = td(formatAsmtYear(p._asmtYear), 'num');
     yearCell.classList.add('sales-only');
     tr.appendChild(yearCell);
-    tr.appendChild(legalCell(p));
+    tr.appendChild(markTodayOnAsOfRow(legalCell(p), p));
     // Condo plan - unit. Positional: in step with the data-col="condo" <th>
     // between Legal and Title.
     tr.appendChild(td(condoUnitLabel(p._condoPlan, p._condoUnits) || null));
-    tr.appendChild(titleCell(p));
+    tr.appendChild(markTodayOnAsOfRow(titleCell(p), p));
     tr.appendChild(td(formatPercent(row.zoning[0]?.ratio), 'num'));
     tr.appendChild(td(z2Show ? badge(formatZoneCode(z2), 'badge-zone') : null));
     tr.appendChild(td(bylawCellText(z1, 'ZBL')));
@@ -18052,7 +18110,7 @@ function rollNumberCell(p) {
     a.target = '_blank';
     a.rel = 'noreferrer';
     a.textContent = display;
-    a.title = maoLinkTitle(p);
+    a.title = asOfLinkTitle(p) || maoLinkTitle(p);
     a.addEventListener('click', (e) => e.stopPropagation());
     cell.appendChild(a);
   }
@@ -18068,8 +18126,11 @@ function rollNumberCell(p) {
     tag.title = (p._asOfRetired
       ? `Roll since retired${p._asOfSuccessors ? `; its land is now roll ${p._asOfSuccessors.split(', ').map(displayRoll).join(', ')}` : ''}.`
       : 'Not in today\u2019s roll under this search.')
-      + ` Address, value and area are as recorded on ${p._asOfSnapshot || 'the snapshot date'}.`;
+      + ` Address, value and area are as recorded on ${p._asOfSnapshot || 'the snapshot date'}.`
+      + (safe ? ` ${asOfLinkTitle(p)}` : '');
     cell.appendChild(tag);
+  } else if (p._asOfRow) {
+    cell.appendChild(asOfRowTag(p, !!safe));
   }
   if (p._unmapped) {
     const tag = document.createElement('small');
@@ -18078,6 +18139,51 @@ function rollNumberCell(p) {
     tag.title = `Not on the parcel map yet. ${unmappedPlacementText(p)}`;
     cell.appendChild(tag);
   }
+  return cell;
+}
+
+/**
+ * What the roll's link opens under an as-of date, for its hover. '' when the
+ * row is today's. A roll that still exists links to today's assessment (the
+ * snapshot's own URL names a report year MAO may have dropped); a roll taken
+ * from the snapshot has only that archived address.
+ */
+function asOfLinkTitle(p) {
+  if (p._asOfRow) return 'The link opens TODAY\u2019S assessment on Manitoba Assessment Online, not the as-of record.';
+  if (p._asOfOnly) return 'The link is the snapshot\u2019s archived report address; Manitoba Assessment Online may no longer serve it.';
+  return '';
+}
+
+/** "(as of <date>)" beside a roll whose row shows the snapshot's record. */
+function asOfRowTag(p, hasLink) {
+  const tag = document.createElement('small');
+  tag.className = 'as-of-tag';
+  tag.textContent = ` (as of ${p._asOfSnapshot || 'snapshot'})`;
+  tag.style.color = '#b45309';
+  tag.style.cursor = 'help';
+  const t = p._today || {};
+  const then = [];
+  if ('Property_Address' in t) then.push(`address ${t.Property_Address || 'blank'}`);
+  if ('Frontage_or_Area' in t) then.push(`frontage/area ${t.Frontage_or_Area || 'blank'}`);
+  if ('Dwelling_Units' in t) then.push(`dwelling units ${t.Dwelling_Units ?? 'blank'}`);
+  if ('Total_Value' in t) then.push(`assessed ${t.Total_Value || 'blank'}`);
+  tag.title = `Address, frontage or area, dwelling units, assessed value and outline are as recorded on ${p._asOfSnapshot || 'the snapshot date'}.`
+    + (p._asOfZoning ? ' Zoning and development plan are from the snapshot\u2019s layers.' : '')
+    + ' Legal description and title are today\u2019s.'
+    + (then.length ? `\nToday: ${then.join('; ')}.` : '\nToday\u2019s roll reads the same.')
+    + (hasLink ? `\n${asOfLinkTitle(p)}` : '');
+  return tag;
+}
+
+/** Mark a Legal / Title cell as today's on a row that is otherwise as-of. */
+function markTodayOnAsOfRow(cell, p) {
+  if (!(p._asOfRow || p._asOfOnly) || !cell.textContent || cell.classList.contains('empty')) return cell;
+  const tag = document.createElement('small');
+  tag.textContent = ' (today)';
+  tag.style.color = '#b45309';
+  tag.style.cursor = 'help';
+  tag.title = `From today\u2019s legal index, not the ${p._asOfSnapshot || 'as-of'} record: the snapshot carries no legal description or title.`;
+  cell.appendChild(tag);
   return cell;
 }
 
@@ -18107,7 +18213,9 @@ function assessmentCell(p) {
   a.target = '_blank';
   a.rel = 'noreferrer';
   a.textContent = value;
-  a.title = 'Open this parcel on Manitoba Assessment Online';
+  a.title = (p._asOfRow || p._asOfOnly)
+    ? `Assessed value as of ${p._asOfSnapshot || 'the snapshot'}. ${asOfLinkTitle(p)}`
+    : 'Open this parcel on Manitoba Assessment Online';
   a.addEventListener('click', (e) => e.stopPropagation());
   cell.appendChild(a);
   return cell;
@@ -20000,9 +20108,14 @@ function exportCsv(explicitRows) {
   // spreadsheet's numbers line up with the numbered map the user just
   // generated. Omitted entirely when numbering is off.
   const withSeq = numberingOn;
+  const withAsOf = exportRows.some((r) => r.parcel?.properties?._asOfSnapshot);
   const header = [
     ...(withSeq ? ['Map #'] : []),
     'Roll #', 'Muni #', 'Municipality', 'Address',
+    // Blank on a row that is today's record. A date means the row's address,
+    // size, dwelling units, assessed value, outline (and zoning, when joined)
+    // are that snapshot's; legal and title are always today's.
+    ...(withAsOf ? ['Record As Of'] : []),
     'Legal Description', 'Legal Detail', 'Lot', 'Block', 'Plan',
     'Condo Plan', 'Condo Unit',
     'Certificates of Title', 'MAO Legal Source URL',
@@ -20144,6 +20257,7 @@ function exportCsv(explicitRows) {
     const cells = [
       ...(withSeq ? [p._seq ?? ''] : []),
       p.Roll_No_Txt, muniNoFromProps(p) ?? '', muniNameFromProps(p) ?? '', p.Property_Address,
+      ...(withAsOf ? [p._asOfSnapshot ?? ''] : []),
       p._legalDescription ?? '',
       p._legalDetail ?? '',
       p._lot ?? '',

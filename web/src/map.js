@@ -6122,26 +6122,26 @@ function wireJumpToList(popup, rowKey, onFeatureClick) {
 }
 
 export function setMuniParcelsVisible(map, visible) {
-  const v = visible ? 'visible' : 'none';
-  for (const id of ['muni-parcels-fill', 'muni-parcels-line']) {
-    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
-  }
   muniLabelsWanted = !!visible;
   applyParcelLabelVisibility(map);
 }
 
-// Which roll / address labels draw. Today's (the Assessment Parcels layer's)
-// and the as-of ones never show together: while a snapshot is loaded the
-// as-of labels take over, whenever today's would show or the snapshot's own
-// Parcels layer is drawing.
+// Which lot lines and roll / address labels draw. Today's (the Assessment
+// Parcels layer's) and the as-of ones never show together: while a snapshot
+// is loaded the as-of parcels take over, lines and labels alike, whenever
+// today's would show or the snapshot's own Parcels layer is switched on.
+// Assessment Parcels under an as-of date therefore draws that date's lot
+// lines, not today's grey ones under as-of labels.
 let muniLabelsWanted = false;      // Assessment Parcels is on
 let asOfLabelsLoaded = false;      // a snapshot's parcels are loaded
 let asOfParcelsLayerOn = false;    // Historical > Layers > Parcels is on
 function applyParcelLabelVisibility(map) {
   const today = muniLabelsWanted && !asOfLabelsLoaded;
   const asOf = asOfLabelsLoaded && (muniLabelsWanted || asOfParcelsLayerOn);
-  for (const [ids, on] of [[['muni-parcels-label', 'muni-parcels-civic-label'], today],
-    [['historical-parcels-label', 'historical-parcels-civic-label'], asOf]]) {
+  for (const [ids, on] of [
+    [['muni-parcels-fill', 'muni-parcels-line', 'muni-parcels-label', 'muni-parcels-civic-label'], today],
+    [['historical-parcels-fill', 'historical-parcels-line', 'historical-parcels-label', 'historical-parcels-civic-label'], asOf],
+  ]) {
     for (const id of ids) {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     }
@@ -6491,11 +6491,13 @@ export const HISTORICAL_LAYER_IDS = {
 
 /** Show/hide ONE historical context layer. `key` indexes HISTORICAL_LAYER_IDS. */
 export function setHistoricalLayerVisible(map, key, on) {
+  // The parcels layers also draw for Assessment Parcels under an as-of date,
+  // so their visibility is decided in one place.
+  if (key === 'parcels') { asOfParcelsLayerOn = !!on; applyParcelLabelVisibility(map); return; }
   const vis = on ? 'visible' : 'none';
   for (const id of HISTORICAL_LAYER_IDS[key] || []) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
   }
-  if (key === 'parcels') { asOfParcelsLayerOn = !!on; applyParcelLabelVisibility(map); }
 }
 
 /**
@@ -6696,6 +6698,14 @@ export function parcelHtml(p, { showJumpToList = false, hoverSoil = false, point
       + `<br><small style="color:#888">${p._asOfRetired ? `Roll since retired.${now}` : 'Not in today\u2019s roll under this search.'}`
       + ' Address, value and area below are that date\u2019s record. Display geometry simplified —'
       + ' verify against the archived source-of-record.</small>',
+    );
+  } else if (p._asOfRow) {
+    // A roll that still exists, shown as the snapshot recorded it.
+    lines.push(
+      `<strong style="color:#b45309">Parcel as of ${escapeHtml(p._asOfSnapshot || 'the selected snapshot')}</strong>`
+      + '<br><small style="color:#888">Address, value, area and boundary are that date’s record;'
+      + ' the roll link opens today’s assessment, and legal and title are today’s.'
+      + ' Display geometry simplified — verify against the archived source-of-record.</small>',
     );
   } else if (p._asOfGeom) {
     lines.push(

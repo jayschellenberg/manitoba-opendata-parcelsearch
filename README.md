@@ -1,6 +1,6 @@
 # Manitoba Open Data Parcel Search
 
-Status: Active | Next: with Show historical on, try the main Search on a retired roll from a real sale (as-of rows in Search added 2026-12-02; the separate find box, its search.json.gz lookup and the unread semiannual lineage/ JSON were removed the same day); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
+Status: Active | Next: with Show historical on, try the main Search on a retired roll from a real sale and check the grid reads as of that date (as-of rows in Search added 2026-12-02, with the snapshot's record, zoning and lot lines for surviving rolls and a re-run on Show / date change; the separate find box, its search.json.gz lookup and the unread semiannual lineage/ JSON were removed the same day); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
 
 A firm-facing web tool for researching Manitoba properties (excluding Winnipeg, which has its [own portal](https://winnipeg-opendata-parcelsearch.vercel.app/)) by **municipality + civic address + roll # + legal description**, with each result enriched from provincial open-data sources and rendered on an interactive map. Pulls together what would otherwise be a multi-tab workflow — Manitoba Assessment Online, the provincial Zoning By-Laws layer, the Development Plan Designations layer, the MHTIS traffic-flow layer, MASC soil ratings, Water Rights Licensing (tile drainage + irrigation), and the Contaminated Sites Registry — into one search window with a single CSV export.
 
@@ -201,7 +201,10 @@ in a second one. The roll and address labels follow the date too: while a
 snapshot is loaded, today's Assessment Parcels labels give way to the
 snapshot's own, in the overlay's amber-brown, so a lot consolidated or split
 since is named as it was (they show whenever Assessment Parcels or the
-Historical Parcels layer is on).
+Historical Parcels layer is on). The lot lines follow with them: Assessment
+Parcels under an As of date draws the snapshot's parcels (dashed amber, the
+Historical Parcels layer) in place of today's grey fabric, so the lines and
+the labels are the same date.
 
 With **Show** on, the main **Search** covers the As of date as well as today
 (2026-12-02): a roll or address search of the selected municipality also
@@ -210,10 +213,23 @@ roll is found from the ordinary Roll # and From / To / Street / Dir boxes.
 Those rows are tagged `(as of <date>)` in the Roll # cell, the Parcel Summary
 title and the map popup, and carry the snapshot's address, value and area; the
 status line counts them and says when the roll has since been retired (the
-change history names the roll that took its land). Today's rows are unchanged
-and still redrawn with their as-of boundary, and a roll created after the
+change history names the roll that took its land). A roll that still exists
+is shown as the snapshot recorded it too (`applySnapshotRecord`): address,
+frontage or area, dwelling units, assessed value and outline are that date's,
+the Roll # cell is tagged `(as of <date>)`, and its hover lists what today's
+roll reads instead. The Zoning, Dev-Plan and Changes columns are joined
+against the snapshot's own zoning and development-plan layers over the as-of
+outline. Two things on such a row stay today's and say so: the Roll # and
+assessed-value links open today's assessment on Manitoba Assessment Online
+(the hover says so; a retired roll has only the snapshot's archived report
+address, which MAO may no longer serve), and Legal and Title, which the
+snapshot does not carry, are marked `(today)`. The CSV export gains a
+`Record As Of` column whenever a row is as-of. A roll created after the
 As of date is left out of the results (the status line counts those and names
 the first few), so everything listed and highlighted existed on that date.
+Switching Show on or off, or changing the As of date, re-runs the Property
+Search on screen, so the grid never mixes two dates (a sales result set is
+not re-run; its outlines follow the date as before).
 Adding snapshot-only rows applies to roll and address
 searches only: legal, zoning, amendment and water filters cannot be answered
 from a snapshot, and imported lists stay on today's roll

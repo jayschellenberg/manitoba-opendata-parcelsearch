@@ -125,6 +125,9 @@ const PER_RESULT = [
   // mislead — but it is tens of megabytes of polygons belonging to a result
   // set that is gone, which is the cost the scoped fetch exists to avoid.
   'gridSoilFc', 'gridSoilKey',
+  // Whether the grid holds a Property Search (so Historical on / off / date
+  // re-runs it). Dropped by clearTable, set again by runSearch.
+  'propertySearchShown',
 ];
 
 // State that SURVIVES a search on purpose. Listed with the reason, so the
