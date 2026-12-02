@@ -179,6 +179,8 @@ import {
   fetchHistoricalIndex,
   fetchHistoricalManifest,
   fetchHistoricalShard,
+  fetchHistoricalSearchIndex,
+  historicalSearchIndexRequested,
   fetchChangeIndex,
   fetchChangeShard,
   fetchMascRiverlots,
@@ -276,6 +278,7 @@ import {
   setPriorOutlineIndex,
   setHistoricalVisible,
   setHistoricalLayerVisible,
+  focusHistoricalParcel,
   getHistoricalLegend,
   setLandCoverRasterVisible,
   setLandCoverRasterOpacity,
@@ -392,6 +395,7 @@ import {
 } from './lib/parcelHistory.js';
 import { computeSizeChanges } from './lib/sizeChange.js';
 import { indexHistoricalGeometry, applyHistoricalGeometry } from './lib/historicalHighlight.js';
+import { searchHistoricalIndex } from './lib/historicalSearch.js';
 import { withholdChangedGeometry, withheldNote } from './lib/withheldGeometry.js';
 import { clearAllCache as clearAllCacheModule } from './cache.js';
 import { getManifest, getManifestSync } from './manifest.js';
@@ -3311,6 +3315,7 @@ for (const [key, btn] of Object.entries($historicalLayerBtns)) {
   if (btn) btn.addEventListener('click', () => toggleHistoricalLayer(key));
 }
 initHistoricalSnapshots();
+wireHistoricalSearch();
 $gridToggle.addEventListener('click', () => toggleSurveyGridOverlay());
 setTimeout(() => restoreUrlOverlays(initialUrlState), 0);
 
@@ -12353,6 +12358,11 @@ function refreshPriorOutlinesForResults() {
 // per-muni shards), so adding a year needs no code change here.
 let historicalActive = false;
 let historicalLoadedMuni = null;
+// The snapshot and parcel shard the overlay is showing, for the find box:
+// it must know whether the parcel it is about to go to is already loaded,
+// and it hands the map that parcel's own feature.
+let historicalLoadedSnap = null;
+let historicalParcelsFc = null;
 let historicalIndexCache = null;
 // (muni|roll) → as-of geometry for the snapshot currently loaded, built from
 // the same shard the dashed-amber overlay draws. Non-null only while the
@@ -12539,6 +12549,160 @@ async function initHistoricalSnapshots() {
     grp.appendChild(opt);
   }
   if (snaps.length && $historicalYearWrap) $historicalYearWrap.hidden = false;
+  // The find box searches the snapshot in the picker, so it shows with it.
+  const $find = document.getElementById('historical-search');
+  if ($find) $find.hidden = !snaps.length;
+}
+
+// ---------- Historical: find a parcel in the snapshot ----------
+//
+// The box under the Historical Show | As-of pair searches every
+// municipality's parcels as they stood on the "As of" date, by roll or
+// address (lib/historicalSearch.js). It exists for the sale whose roll has
+// since been retired or reconfigured: Property Search reads today's roll, and
+// the overlay loads one municipality's shard at a time, so neither can find
+// it. The search reads the snapshot's lookup file, fetched once per snapshot
+// and kept for the session. Picking a match selects its municipality, turns
+// the overlay on (or reloads it for that municipality), goes to the parcel,
+// outlines its as-of boundary in teal and opens its as-of popup.
+//
+// It works with no municipality selected. A selected one only orders the
+// list: its matches come first, since a roll number repeats across
+// municipalities.
+function wireHistoricalSearch() {
+  const $input = document.getElementById('historical-search-input');
+  const $list  = document.getElementById('historical-search-list');
+  if (!$input || !$list) return;
+  const LIMIT = 8;
+  let matches = [];
+  let active = -1;
+  let runId = 0;
+  let timer = null;
+
+  const close = () => {
+    $list.hidden = true; $list.innerHTML = ''; matches = []; active = -1;
+    $input.setAttribute('aria-expanded', 'false');
+  };
+  const noteEl = (text) => {
+    const d = document.createElement('div');
+    d.className = 'historical-search-note';
+    d.textContent = text;
+    return d;
+  };
+  const note = (text) => {
+    $list.innerHTML = '';
+    matches = []; active = -1;
+    $list.appendChild(noteEl(text));
+    $list.hidden = false;
+    $input.setAttribute('aria-expanded', 'true');
+  };
+  const setActive = (i) => {
+    active = i;
+    [...$list.querySelectorAll('.historical-search-option')].forEach((el, k) => {
+      el.classList.toggle('active', k === i);
+      el.setAttribute('aria-selected', k === i ? 'true' : 'false');
+    });
+  };
+  const hitLabel = (hit) => `roll ${displayRoll(hit.roll)}${hit.address ? `, ${hit.address}` : ''}, ${hit.muni}`;
+
+  const pick = async (hit) => {
+    const snap = $historicalYear?.value;
+    close();
+    $input.value = displayRoll(hit.roll);
+    if (!snap) return;
+    await mapReady;
+    const opt = findMuniOption(hit.muni);
+    if (!opt) {
+      setCount(`Historical as of ${snap}: ${hitLabel(hit)} is in the snapshot, but ${hit.muni} is not in the municipality list, so its parcels cannot be loaded.`);
+      return;
+    }
+    // Selecting the municipality is what the overlay is scoped to; its
+    // change handler also drops an overlay loaded for another municipality.
+    if ($municipality.value !== opt.value) {
+      $municipality.value = opt.value;
+      $municipality.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (!historicalActive || historicalLoadedMuni !== opt.value || historicalLoadedSnap !== snap) {
+      await loadHistorical(snap, opt.value);
+    }
+    // The overlay did not load: its own message stands.
+    if (!historicalActive || historicalLoadedMuni !== opt.value || historicalLoadedSnap !== snap) return;
+    const feature = (historicalParcelsFc?.features || [])
+      .find((f) => f?.properties?.Roll_No_Txt === hit.roll) || null;
+    focusHistoricalParcel(map, feature, hit);
+    setCount(`Historical as of ${snap}: ${hitLabel(hit)}, outlined in teal as it stood then.`
+      + (feature ? '' : ' Its boundary is missing from the loaded parcels, so only its location is shown.')
+      + ' Display geometry simplified. Verify against by-law / title records.');
+  };
+
+  const run = async () => {
+    const q = $input.value.trim();
+    const snap = $historicalYear?.value;
+    const myId = ++runId;
+    if (q.length < 2 || !snap) { close(); return; }
+    if (!historicalSearchIndexRequested(snap)) note(`Loading the ${snap} parcel list (about 4 MB, once)…`);
+    const index = await fetchHistoricalSearchIndex(snap);
+    if (myId !== runId) return;                                    // a newer keystroke owns the list
+    if (!index) { note(`No search list is published for ${snap} yet.`); return; }
+    const picked = $municipality.value ? normalizeMuniKey($municipality.value) : '';
+    const muniNo = picked ? (index.munis.find((m) => normalizeMuniKey(m.name) === picked)?.no ?? null) : null;
+    const res = searchHistoricalIndex(index, q, { limit: LIMIT, muniNo });
+    if (!res.matches.length) {
+      note(`Nothing in the ${snap} snapshot matches. A roll retired before that date is not in it; try the other As of date.`);
+      return;
+    }
+    $list.innerHTML = '';
+    matches = res.matches;
+    matches.forEach((hit, i) => {
+      const el = document.createElement('div');
+      el.className = 'historical-search-option';
+      el.setAttribute('role', 'option');
+      const addr = document.createElement('span');
+      addr.className = 'historical-search-addr';
+      addr.textContent = hit.address || '(no address)';
+      const roll = document.createElement('span');
+      roll.className = 'historical-search-roll';
+      roll.textContent = displayRoll(hit.roll);
+      const muni = document.createElement('span');
+      muni.className = 'historical-search-muni';
+      muni.textContent = hit.muni;
+      el.append(addr, roll, muni);
+      el.title = `Roll ${displayRoll(hit.roll)} · ${hit.address || 'no address'} · ${hit.muni}`;
+      // mousedown, not click: the input's blur would close the list first.
+      el.addEventListener('mousedown', (e) => { e.preventDefault(); pick(hit); });
+      el.addEventListener('mouseenter', () => setActive(i));
+      $list.appendChild(el);
+    });
+    if (res.total > matches.length) {
+      const more = (res.total - matches.length).toLocaleString('en-US');
+      $list.appendChild(noteEl(res.kind === 'roll' && !muniNo
+        ? `${more} more: select the municipality, or type more of the roll.`
+        : `${more} more: keep typing to narrow.`));
+    }
+    $list.hidden = false;
+    $input.setAttribute('aria-expanded', 'true');
+    setActive(0);
+  };
+
+  $input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 180); });
+  $input.addEventListener('focus', () => { if ($input.value.trim().length >= 2 && $list.hidden) run(); });
+  $input.addEventListener('blur', () => setTimeout(close, 150));
+  $input.addEventListener('keydown', async (e) => {
+    if (e.key === 'ArrowDown' && matches.length) { e.preventDefault(); setActive((active + 1) % matches.length); }
+    else if (e.key === 'ArrowUp' && matches.length) { e.preventDefault(); setActive((active - 1 + matches.length) % matches.length); }
+    else if (e.key === 'Escape') { close(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(timer);
+      // Enter straight after typing: the debounced search may not have run.
+      if (!matches.length || $list.hidden) await run();
+      if (matches.length) pick(matches[Math.max(active, 0)]);
+    }
+  });
+  // A different snapshot is a different list of parcels.
+  $historicalYear?.addEventListener('change', () => {
+    if ($input.value.trim().length >= 2 && document.activeElement === $input) run(); else close();
+  });
 }
 
 // Per-layer source dates for a snapshot (from the discovery index).
@@ -12722,6 +12886,8 @@ async function loadHistorical(snap, muniName) {
     });
     historicalActive = true;
     historicalLoadedMuni = muniName;
+    historicalLoadedSnap = snap;
+    historicalParcelsFc = parcels;
     // Apply the remembered per-layer state rather than showing everything.
     // First activation = all three off, so an as-of date on its own draws only
     // the searched parcel's as-of boundary.
@@ -12766,6 +12932,8 @@ function deactivateHistorical() {
   const wasActive = historicalActive;
   historicalActive = false;
   historicalLoadedMuni = null;
+  historicalLoadedSnap = null;
+  historicalParcelsFc = null;
   historicalGeomByKey = null;
   mapReady.then(() => setHistoricalVisible(map, false));
   // Hides + disables the three sub-toggles. historicalLayersOn itself is NOT

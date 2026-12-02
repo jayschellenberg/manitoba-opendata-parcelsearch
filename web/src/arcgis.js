@@ -70,6 +70,7 @@ import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
 import { reconcileMuniSpelling } from './lib/muniIdentity.js';
 import booleanIntersects from '@turf/boolean-intersects';
 import { FLOOD_GROUPS } from './lib/flood.js';
+import { historicalSearchUrl, decodeHistoricalSearch } from './lib/historicalSearch.js';
 // Manitoba Water Rights Licensing (WALLAS) lives on a different host and
 // a different ArcGIS flavour (a 10.51 MapServer, not an AGOL hosted
 // FeatureServer), so its client is its own module. What this file needs
@@ -2521,7 +2522,7 @@ export function fetchFloodOverlayMeta() {
 // MAINTENANCE: when you republish mb-parcel-history (new snapshot or a data
 // fix), update this SHA to the new commit — see MAINTENANCE.md.
 const HISTORICAL_CDN =
-  `${GH_DATA_ORIGIN}/gh-data/mb-parcel-history/c40e61d7511be916c1ab3319f38440ad49ac2255`;
+  `${GH_DATA_ORIGIN}/gh-data/mb-parcel-history/e9942aeb3aa030fd292ea5df4dd68a954ec725cb`;
 const HISTORICAL_INDEX_TTL_MS = 24 * 60 * 60 * 1000;        // 1 day — so new years surface
 const HISTORICAL_MANIFEST_TTL_MS = 6 * 60 * 60 * 1000;     // 6 h — gates the shard version token, keep fresh
 const HISTORICAL_SHARD_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days — safe: the key is version-stamped, so a rebuild changes it
@@ -2599,6 +2600,34 @@ export async function fetchHistoricalShard(year, layer, muniNo) {
     await writeCache(cacheKey, fc);
     return fc;
   } catch { return null; }
+}
+
+/**
+ * One snapshot's find-box lookup (<snapshot>/search.json.gz, see
+ * lib/historicalSearch.js), decoded; null when the snapshot has none
+ * published or the fetch fails. Kept in memory for the session and not in
+ * the IndexedDB cache: it is a few MB the browser's own HTTP cache already
+ * holds (the URL is commit-pinned and served immutable). A failed load is
+ * not remembered, so the next search retries.
+ */
+const historicalSearchIndexes = new Map();     // snapshot -> Promise<index | null>
+export function fetchHistoricalSearchIndex(snap) {
+  const url = historicalSearchUrl(HISTORICAL_CDN, snap);
+  if (!url) return Promise.resolve(null);
+  if (!historicalSearchIndexes.has(snap)) {
+    const p = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      return decodeHistoricalSearch(await res.arrayBuffer());
+    })().catch((err) => { console.warn('[historical] search lookup failed', err); return null; });
+    historicalSearchIndexes.set(snap, p);
+    p.then((idx) => { if (!idx) historicalSearchIndexes.delete(snap); });
+  }
+  return historicalSearchIndexes.get(snap);
+}
+/** True once a snapshot's lookup has been asked for this session. */
+export function historicalSearchIndexRequested(snap) {
+  return historicalSearchIndexes.has(snap);
 }
 
 // ---------------------------------------------------------------------------

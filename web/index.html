@@ -1613,6 +1613,23 @@
               <span class="overlay-subcontrol-label">As of</span>
               <select id="historical-year" aria-label="Historical snapshot date"></select>
             </label>
+            <!-- Find a parcel in the chosen snapshot by roll or address,
+                 province-wide (lib/historicalSearch.js). For a sale whose
+                 roll has since been retired or reconfigured: today's parcels
+                 no longer have it, and the overlay loads one municipality at
+                 a time, so this reads the snapshot's lookup file instead.
+                 Picking a match selects its municipality, turns the overlay
+                 on, goes to the parcel and outlines it. -->
+            <div class="historical-search" id="historical-search" hidden>
+              <input id="historical-search-input" class="historical-search-input" type="text"
+                     placeholder="Find as of that date: roll # or address" autocomplete="off"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="historical-search-list"
+                     aria-label="Find a parcel in the chosen snapshot by roll number or address"
+                     title="Search every municipality's parcels as they stood on the As of date, by roll number or by address (a civic address, or a quarter section such as NE 12-34-5W). Finds rolls that have since been retired or reconfigured, as long as they existed on that date. A roll number is only unique within its municipality, so each match names it. Pick a match to select its municipality, turn the overlay on and go to the parcel.">
+              <div id="historical-search-list" class="historical-search-list" role="listbox"
+                   aria-label="Matching parcels in the snapshot" hidden></div>
+            </div>
             <!-- Per-layer sub-toggles, all OFF when Historical is switched on.
                  The three historical layers each blanket the whole
                  municipality — the zoning and dev-plan fills alone were ~90%

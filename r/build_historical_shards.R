@@ -58,6 +58,9 @@
 #   Rscript r/build_historical_shards.R --year 2026     # only snapshots dated 2026
 #   Rscript r/build_historical_shards.R --year 2026 --muni 168   # one muni (fast test)
 #   Rscript r/build_historical_shards.R --index-only    # just rewrite the discovery index
+#   Rscript r/build_historical_shards.R --search-only   # just (re)write each snapshot's
+#                                                       #   search.json.gz from its parcel shards
+#                                                       #   (honours --year; a few minutes each)
 #   ... --require zoning,devplan                        # HARD-FAIL any processed snapshot
 #                                                       #   missing those layers (used by the
 #                                                       #   semiannual publish wrapper; default
@@ -113,6 +116,7 @@ arg_val   <- function(flag) { i <- match(flag, args); if (is.na(i) || i == lengt
 only_year  <- arg_val("--year")
 only_muni  <- suppressWarnings(as.integer(arg_val("--muni")))
 index_only <- "--index-only" %in% args   # just (re)write the root discovery index
+search_only <- "--search-only" %in% args # just (re)write each snapshot's search lookup
 
 # Layers that MUST be present (and non-empty on full runs) in every processed
 # snapshot, else the run hard-fails. The publish wrapper passes
@@ -293,6 +297,77 @@ write_root_index <- function() {
   }
 }
 
+# ---- search lookup ---------------------------------------------------
+# One gzipped file per snapshot, <snapshot>/search.json.gz, that the app's
+# Historical find box reads (web/src/lib/historicalSearch.js): the overlay
+# loads one municipality at a time, so a roll that has since been retired
+# cannot be found without something that says which shard it is in.
+#
+# Columns, not rows: ~437k parcels as four arrays gzip to a few MB. Rows are
+# grouped by municipality number and sorted by roll in byte order (method =
+# "radix") within each, because a roll is only unique inside its municipality
+# and the app binary-searches each block. lon/lat is a point inside the
+# parcel. `rows` is a plain data.frame: muni_no, muni_name, roll, address,
+# lon, lat.
+SEARCH_FILE <- "search.json.gz"
+
+search_rows <- function(g, muni_no, muni_name) {
+  if (!nrow(g)) return(NULL)
+  pts <- suppressWarnings(sf::st_point_on_surface(sf::st_geometry(g)))
+  xy  <- sf::st_coordinates(pts)
+  addr <- if ("Property_Address" %in% names(g)) trimws(as.character(g$Property_Address)) else rep("", nrow(g))
+  addr[is.na(addr)] <- ""
+  data.frame(muni_no = as.integer(muni_no), muni_name = as.character(muni_name),
+             roll = trimws(as.character(g$Roll_No_Txt)), address = addr,
+             lon = xy[, 1], lat = xy[, 2], stringsAsFactors = FALSE)
+}
+
+write_search_index <- function(snap, rows, out_dir) {
+  out_file <- file.path(out_dir, SEARCH_FILE)
+  keep <- !is.na(rows$roll) & nzchar(rows$roll) & is.finite(rows$lon) & is.finite(rows$lat) &
+          !duplicated(paste(rows$muni_no, rows$roll))
+  rows <- rows[keep, ]
+  if (!nrow(rows)) { cat("    no parcels: no search lookup\n"); return(invisible(NULL)) }
+  rows <- rows[order(rows$muni_no, rows$roll, method = "radix"), ]
+  first <- which(!duplicated(rows$muni_no))
+  munis <- data.frame(no = rows$muni_no[first], name = enc2utf8(rows$muni_name[first]),
+                      start = first - 1L, count = diff(c(first, nrow(rows) + 1L)),
+                      stringsAsFactors = FALSE)
+  json <- jsonlite::toJSON(list(
+    schema = 1, snapshot = snap, count = nrow(rows), munis = munis,
+    rolls = I(rows$roll), addresses = I(enc2utf8(rows$address)),
+    lon = I(round(rows$lon, 5)), lat = I(round(rows$lat, 5))
+  ), auto_unbox = TRUE, digits = NA)
+  dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+  tmp <- paste0(out_file, ".tmpwrite")
+  con <- gzfile(tmp, "wb")
+  writeLines(json, con, useBytes = TRUE)
+  close(con)
+  if (file.exists(out_file)) file.remove(out_file)
+  if (!file.rename(tmp, out_file)) stop("rename failed: ", tmp)
+  cat(sprintf("    %s/%s = %d parcels in %d munis, %.1f MB\n", snap, SEARCH_FILE,
+              nrow(rows), nrow(munis), file.info(out_file)$size / 1e6))
+  invisible(out_file)
+}
+
+# --search-only: the lookup for one published snapshot, straight from its
+# parcel shards (so it describes exactly the parcels the overlay draws).
+# Leaves the manifest alone: its `generated` stamp versions the app's shard
+# cache, and the shards have not changed.
+build_search_only <- function(snap) {
+  cat("\n=== Snapshot", snap, "(search lookup only) ===\n")
+  out_dir <- file.path(OUTPUT_ROOT, snap)
+  files <- list.files(file.path(out_dir, "parcels"), pattern = "^\\d+\\.json$", full.names = TRUE)
+  if (!length(files)) { cat("    no parcel shards: no search lookup\n"); return(invisible(NULL)) }
+  rows <- lapply(files, function(fp) {
+    g <- sf::st_read(fp, quiet = TRUE)
+    if (!nrow(g) || !"Roll_No_Txt" %in% names(g)) return(NULL)
+    name <- if ("Muni_Name_With_Typ" %in% names(g)) g$Muni_Name_With_Typ[1] else NA_character_
+    search_rows(g, as.integer(sub("\\.json$", "", basename(fp))), name)
+  })
+  write_search_index(snap, do.call(rbind, rows), out_dir)
+}
+
 # ---- per-snapshot processing ----------------------------------------
 # A snapshot = one parcel file; its date IS the snapshot_id (YYYY-MM-DD).
 # Zoning/dev-plan are paired from the same archive folder (latest version
@@ -340,6 +415,9 @@ process_snapshot <- function(parcel_f) {
   pc <- write_shards(p, "muni_no", file.path(out_dir, "parcels"), keepP)
   layers$parcels <- layer_meta(parcel_f, length(pc), sum(unlist(pc)))
   muni_names <- p |> sf::st_drop_geometry() |> dplyr::distinct(muni_no, Muni_Name_With_Typ)
+  # Search lookup for the find box. Skipped under --muni: a one-muni test
+  # build must not replace the province-wide lookup with a single block.
+  if (is.na(only_muni)) write_search_index(snap, search_rows(p, p$muni_no, p$Muni_Name_With_Typ), out_dir)
 
   # --- zoning ---
   if (!is.na(zoning_f)) {
@@ -419,6 +497,12 @@ process_snapshot <- function(parcel_f) {
 if (index_only) {
   cat("MAO historical shard build — index-only\n")
   write_root_index()
+  cat("\nDone.\n")
+} else if (search_only) {
+  cat("MAO historical shard build — search lookups only\n  output :", OUTPUT_ROOT, "\n")
+  snaps <- sort(grep("^\\d{4}-\\d{2}-\\d{2}$", list.dirs(OUTPUT_ROOT, full.names = FALSE, recursive = FALSE), value = TRUE))
+  if (!is.na(only_year)) snaps <- snaps[substr(snaps, 1, 4) == only_year]
+  for (snap in snaps) build_search_only(snap)
   cat("\nDone.\n")
 } else {
   # One snapshot per parcel file anywhere in the archive (any year folder).
