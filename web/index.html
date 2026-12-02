@@ -1344,7 +1344,7 @@
           <details class="overlay-group" data-group="planning" open>
             <summary class="overlay-group-title">Planning<span class="overlay-group-count"></span></summary>
             <div class="overlay-group-body">
-            <button id="zoning-toggle" data-icon="🗺️" type="button" class="overlay-btn" aria-pressed="false" title="Zoning By-Laws (ZBL)">
+            <button id="zoning-toggle" data-icon="🗺️" type="button" class="overlay-btn" aria-pressed="false" title="Zoning By-Laws (ZBL). Click again to step through: shaded for the whole municipality, the selected parcels only, zone lines and codes with no shading, off.">
               <span class="overlay-btn-label">Zoning</span>
             </button>
             <button id="devplan-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Dev Plan — Manitoba Development Plan Designations">
@@ -1537,6 +1537,12 @@
           <details class="overlay-group" data-group="multifamily">
             <summary class="overlay-group-title">Multi-family<span class="overlay-group-count"></span></summary>
             <div class="overlay-group-body">
+            <!-- Dwelling Units (lib/dwellingUnits.js): the roll's unit count for
+                 every parcel, from the parcel tiles. Ported from the Winnipeg
+                 app, 2026-12-02. -->
+            <button id="dwelling-units-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Dwelling Units &mdash; the assessment roll's dwelling-unit count for every parcel in the province. Locations with two or more units show as a blue circle with the count from zoom 12 (darker = more units); single units show a 1 from zoom 15. A condominium's units are added up into one count for the building. Click a count for the detail. Counts are as of the last parcel-tile build; colonies and farm residences are included, so for multi-family comparables use Multi-Family below.">
+              <span class="overlay-btn-label">Dwelling Units</span>
+            </button>
             <button id="mfinv-toggle" data-icon="🏠" type="button" class="overlay-btn" aria-pressed="false" title="Multi-Family &mdash; lights up EXISTING multi-family parcels in the selected municipality, shaded blue by dwelling units (3-5 up to 100+), and lists them in the grid. This is the standing inventory, not new construction: use New Multi-Family beside it for what was recently built. Set the DU threshold to the right to raise the bar (e.g. 20+ units for apartment-block comparables); 3 is the floor the data ships with, and the same threshold filters New Multi-Family. Hutterite colonies are excluded &mdash; 1,222 rolls carry 20-35 units each and would otherwise dominate every list.">
               <span class="overlay-btn-label">Multi-Family</span>
             </button>

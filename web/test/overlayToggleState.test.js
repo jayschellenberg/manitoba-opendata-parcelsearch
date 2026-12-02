@@ -1,6 +1,6 @@
 // Unit tests for nextOverlayToggleState in lib/overlayToggle.js — the
-// zoning overlay's three-state cycle, and the degraded two-state cycle it
-// must fall back to when SELECTED ONLY is not reachable.
+// zoning overlay's four-state cycle, and the three-state cycle it must fall
+// back to when SELECTED ONLY is not reachable.
 //
 // Run: cd web && node test/overlayToggleState.test.js
 
@@ -22,23 +22,41 @@ function test(name, fn) {
 /** Drive N clicks from a starting state, returning the `pressed` value
  *  after each — i.e. exactly what the button's aria-pressed becomes. */
 function cycle(clicks, { triState = true, canSelectOnly = true } = {}) {
-  let wasActive = false, wasSelectedOnly = false;
+  let wasActive = false, wasSelectedOnly = false, wasLabelsOnly = false;
   const seen = [];
   for (let i = 0; i < clicks; i++) {
-    const r = nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly });
-    seen.push(r.pressed);
+    const r = nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly, wasLabelsOnly });
+    // LABELS ONLY reads aria-pressed="true" like ALL; name it here.
+    seen.push(r.labelsOnly ? 'labels' : r.pressed);
     // setOverlayPressed: 'mixed' and true both add .active; false removes it.
     wasActive = r.pressed !== false;
     wasSelectedOnly = r.pressed === 'mixed';
+    wasLabelsOnly = r.labelsOnly;
   }
   return seen;
 }
 
 // ---------- the full three-state cycle ----------
 
-test('zoning cycles off -> ALL -> SELECTED ONLY -> off, then repeats', () => {
-  assert.deepEqual(cycle(6, { canSelectOnly: true }),
-    [true, 'mixed', false, true, 'mixed', false]);
+test('zoning cycles off -> ALL -> SELECTED ONLY -> LABELS ONLY -> off, then repeats', () => {
+  assert.deepEqual(cycle(8, { canSelectOnly: true }),
+    [true, 'mixed', 'labels', false, true, 'mixed', 'labels', false]);
+});
+
+test('LABELS ONLY is visible, pressed like ALL, and turns off on the next click', () => {
+  const r = nextOverlayToggleState({ triState: true, wasActive: true, wasSelectedOnly: true, canSelectOnly: true });
+  assert.equal(r.labelsOnly, true);
+  assert.equal(r.visible, true);
+  assert.equal(r.pressed, true);
+  const off = nextOverlayToggleState({ triState: true, wasActive: true, wasSelectedOnly: false, canSelectOnly: true, wasLabelsOnly: true });
+  assert.equal(off.visible, false);
+  assert.equal(off.labelsOnly, false);
+});
+
+test('a stale labels flag on a switched-off button still turns ALL on', () => {
+  const r = nextOverlayToggleState({ triState: true, wasActive: false, wasSelectedOnly: false, canSelectOnly: true, wasLabelsOnly: true });
+  assert.equal(r.pressed, true);
+  assert.equal(r.labelsOnly, false);
 });
 
 test('the middle state is reported as selectedOnly exactly once per cycle', () => {
@@ -47,24 +65,25 @@ test('the middle state is reported as selectedOnly exactly once per cycle', () =
   assert.equal(r1.visible, true);
   const r2 = nextOverlayToggleState({ triState: true, wasActive: true, wasSelectedOnly: true, canSelectOnly: true });
   assert.equal(r2.selectedOnly, false);
-  assert.equal(r2.visible, false, 'the third click turns the overlay off');
+  assert.equal(r2.labelsOnly, true, 'the third click drops the shading');
 });
 
 // ---------- the bug ----------
 
-test('with nothing to select, zoning degrades to off -> ALL -> off', () => {
-  // THE REGRESSION. Previously this returned ALL forever: the click entered
-  // the selected-only branch, found nothing to clip to, and reset the button
-  // to ALL, so the next click repeated it. With no search loaded — how the
-  // app opens — zoning could not be switched off at all.
+test('with nothing to select, zoning degrades to off -> ALL -> LABELS ONLY -> off', () => {
+  // THE REGRESSION this guards. Previously the button returned ALL forever:
+  // the click entered the selected-only branch, found nothing to clip to,
+  // and reset the button to ALL, so the next click repeated it. With no
+  // search loaded — how the app opens — zoning could not be switched off.
   assert.deepEqual(cycle(6, { canSelectOnly: false }),
-    [true, false, true, false, true, false]);
+    [true, 'labels', false, true, 'labels', false]);
 });
 
-test('the skipped middle state is flagged so the UI can explain it', () => {
+test('the skipped selection state is flagged and lands on LABELS ONLY, never back on ALL', () => {
   const r = nextOverlayToggleState({ triState: true, wasActive: true, wasSelectedOnly: false, canSelectOnly: false });
   assert.equal(r.skippedSelection, true);
-  assert.equal(r.visible, false, 'skipping the middle state must land OFF, never back on ALL');
+  assert.equal(r.selectedOnly, false);
+  assert.equal(r.labelsOnly, true);
 });
 
 test('nothing is flagged as skipped when the middle state is reachable', () => {

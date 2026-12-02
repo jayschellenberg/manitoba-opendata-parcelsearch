@@ -63,15 +63,19 @@ export function overlayGroupExpanded(group, doc = globalThis.document) {
 /**
  * Next state for an overlay toggle click.
  *
- * Zoning cycles through three states, because the whole-municipality
+ * Zoning cycles through four states, because the whole-municipality
  * fabric buries the parcels being analysed:
  *
- *   off -> ALL (whole muni) -> SELECTED ONLY (zones under the loaded
- *   parcels) -> off
+ *   off -> ALL (whole muni, shaded) -> SELECTED ONLY (zones under the
+ *   loaded parcels) -> LABELS ONLY (zone lines and codes, no shading)
+ *   -> off
+ *
+ * LABELS ONLY was ported from the Winnipeg app on 2026-12-02: the zone
+ * boundaries and codes over an aerial, without the colour wash.
  *
  * SELECTED ONLY needs both a loaded selection AND zoning joined to it.
- * When either is missing the cycle must degrade to off -> ALL -> off,
- * and that has to be decided HERE, before the click is acted on.
+ * When either is missing the cycle skips it (off -> ALL -> LABELS ONLY
+ * -> off), and that has to be decided HERE, before the click is acted on.
  *
  * Deciding it afterwards is what broke: the old code entered the
  * selected-only branch, discovered it had nothing to clip to, and reset
@@ -85,19 +89,26 @@ export function overlayGroupExpanded(group, doc = globalThis.document) {
  * @param {boolean} o.wasActive       button currently carries `.active`
  * @param {boolean} o.wasSelectedOnly button currently reads aria-pressed="mixed"
  * @param {boolean} o.canSelectOnly   a selection exists AND zoning is joined to it
- * @returns {{visible: boolean, selectedOnly: boolean, skippedSelection: boolean,
- *            pressed: boolean|'mixed'}}
+ * @param {boolean} [o.wasLabelsOnly] button is in LABELS ONLY (aria-pressed
+ *   stays "true" there, so the caller tracks it on data-mode)
+ * @returns {{visible: boolean, selectedOnly: boolean, labelsOnly: boolean,
+ *            skippedSelection: boolean, pressed: boolean|'mixed'}}
  */
-export function nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly }) {
-  const selectedOnly = !!(triState && canSelectOnly && wasActive && !wasSelectedOnly);
-  const visible = triState ? (!wasActive || selectedOnly) : !wasActive;
-  // The click WOULD have gone to SELECTED ONLY but cannot, so the caller
-  // can explain why the middle state was skipped rather than leaving it
-  // looking like the tri-state is broken.
-  const skippedSelection = !!(triState && wasActive && !wasSelectedOnly && !canSelectOnly);
+export function nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly, wasLabelsOnly = false }) {
+  if (!triState) {
+    return { visible: !wasActive, selectedOnly: false, labelsOnly: false, skippedSelection: false, pressed: !wasActive };
+  }
+  const wasAll = wasActive && !wasSelectedOnly && !wasLabelsOnly;
+  const selectedOnly = wasAll && !!canSelectOnly;
+  // From ALL with nothing to select, and from SELECTED ONLY.
+  const labelsOnly = wasActive && !wasLabelsOnly && !selectedOnly;
+  const visible = !wasActive || selectedOnly || labelsOnly;
+  // The click WOULD have gone to SELECTED ONLY but cannot.
+  const skippedSelection = wasAll && !canSelectOnly;
   return {
     visible,
     selectedOnly,
+    labelsOnly,
     skippedSelection,
     pressed: visible ? (selectedOnly ? 'mixed' : true) : false,
   };

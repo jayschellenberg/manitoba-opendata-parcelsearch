@@ -23,6 +23,7 @@ import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addUnitLabelLayers } from './lib/unitLabels.js';
 import { addSpaLayers, spaPopupHtml, specialPlanningArea, spaBylawLine } from './lib/specialPlanningAreas.js';
 import { addNewPlanLayers, newPlanPopupHtml } from './lib/newPlans.js';
+import { addDwellingUnitLayers, dwellingUnitHtml } from './lib/dwellingUnits.js';
 import maplibregl from 'maplibre-gl';
 import { addLocateControl } from './lib/locateControl.js';
 import bbox from '@turf/bbox';
@@ -61,6 +62,7 @@ import {
   applyMuniParcelsBasemapStyle,
 } from './lib/muniParcelsStyle.js';
 import { polygonBboxMidpoint } from './lib/polygonCentroid.js';
+import { salePointFeatures } from './lib/salePoints.js';
 import { createReachableHover } from './lib/reachableHover.js';
 import { approxFitMaxZoom, unmappedPlacementText, maoLinkTitle } from './lib/unmappedRolls.js';
 import { yieldToOverlay, duLabelFilter, duLabelTextField } from './lib/overlayHighlight.js';
@@ -2792,6 +2794,11 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         },
       });
 
+      // Dwelling Units (lib/dwellingUnits.js): unit counts per location, from
+      // the parcel tiles' own `parcels-du` source-layer. Must follow the
+      // source above; an archive built before the layer existed draws nothing.
+      addDwellingUnitLayers(map, 'muni-parcels-tiles');
+
       // Parcel highlight — primary layer, always on. Yellow fill (exact
       // colours/opacity in the parcel-fill / parcel-line paint blocks below)
       // so the selected parcel pops against both the cream street basemap
@@ -3351,6 +3358,28 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // under the line so it holds on the aerials, and a marker
       // (subject-point, below) because at regional zoom the outline is a
       // sliver.
+      // Sale dots (lib/salePoints.js). At province or region zoom a sale's
+      // parcel is under a pixel wide, so the same sales are also drawn as
+      // circles in their category colour. Dots and shapes are the same
+      // sales, so the dots fade out over z12-14 as the polygons become
+      // readable: opacity, not a zoom cut-off, so it is a crossfade. Under
+      // the subject layers, so the subject marker stays on top.
+      map.addSource('sales-points', { type: 'geojson', data: emptyFc() });
+      map.addLayer({
+        id: 'sales-points-circle',
+        type: 'circle',
+        source: 'sales-points',
+        paint: {
+          'circle-color': ['coalesce', ['get', '_catColor'], '#8c8c8c'],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 4, 12, 5.5, 14, 6.5],
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.9, 14, 0],
+          // The white ring keeps two adjacent dots readable as two.
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 12, 1.2],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.9, 14, 0],
+        },
+      });
+
       map.addSource('subject', { type: 'geojson', data: emptyFc() });
       map.addLayer({
         id: 'subject-fill',
@@ -4513,6 +4542,19 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         spaPopup.setLngLat(e.lngLat).setHTML(spaPopupHtml(p)).addTo(map);
       });
 
+      // Click a dwelling-unit count -> the total and how it was reached.
+      const duPopup = new maplibregl.Popup({ closeButton: true });
+      for (const id of ['dwelling-units-multi-circle', 'dwelling-units-single-label']) {
+        onLayerClick(map, id, (e) => {
+          const p = e.features?.[0]?.properties;
+          if (!p) return;
+          duPopup.setLngLat(e.features[0].geometry.coordinates.slice(0, 2))
+            .setHTML(dwellingUnitHtml(p)).addTo(map);
+        });
+        map.on('mouseenter', id, () => { setHoverCursor('pointer'); });
+        map.on('mouseleave', id, () => { setHoverCursor(''); });
+      }
+
       // Click a new plan (outline or dot) -> plan number, rolls and window.
       const newPlanPopup = new maplibregl.Popup({ closeButton: true });
       for (const id of ['new-plans-fill', 'new-plans-point']) {
@@ -4800,6 +4842,10 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
 export function showResults(map, parcelFc, { fit = true } = {}) {
   const src = map.getSource('parcels');
   if (src) src.setData(parcelFc);
+  // The sale dots follow whatever is pushed here, so a set with no sales
+  // (a Property Search, a cleared map) empties them: there is no separate
+  // call to forget, and no previous search's dots to reappear.
+  map.getSource('sales-points')?.setData(salePointFeatures(parcelFc?.features, polygonBboxMidpoint));
   if (!fit) return;
   if (!parcelFc.features.length) {
     map.flyTo({ center: MB_CENTER, zoom: MB_ZOOM });
@@ -5249,10 +5295,13 @@ export function setChangesHighlightVisible(map, on) {
   }
 }
 
-export function setZoningVisible(map, visible) {
+/** `labelsOnly` keeps the zone lines and codes and drops the colour wash
+ *  (the Zoning button's fourth state). */
+export function setZoningVisible(map, visible, { labelsOnly = false } = {}) {
   const v = visible ? 'visible' : 'none';
   for (const id of ['zoning-fill', 'zoning-line-casing', 'zoning-line', 'zoning-label']) {
-    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
+    if (!map.getLayer(id)) continue;
+    map.setLayoutProperty(id, 'visibility', id === 'zoning-fill' && labelsOnly ? 'none' : v);
   }
   // Above the Assessment Parcels lot lines (which would otherwise hide the
   // zone edge under every lot line), below the results and the subject.

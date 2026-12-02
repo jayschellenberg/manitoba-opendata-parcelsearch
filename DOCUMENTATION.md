@@ -1645,6 +1645,34 @@ Two more from the same sync:
   - *Left out.* Winnipeg's "late plan" flag (a plan numbered below ones
     already in the data) has no meaning here: plan numbers are read per
     municipality and there is no single sequence to compare against.
+- **Zoning: Labels only.** The Zoning button now steps Shaded, Selection
+  (when there is one), **Labels only**, Off, as Winnipeg's does. Labels only
+  hides the district fill and its legend and keeps the outlines and the
+  district labels, so the aerial stays readable. The button reads
+  "Zoning (labels)"; the step is tracked on the button (`data-mode`), and
+  `nextOverlayToggleState` ([`lib/overlayToggle.js`](web/src/lib/overlayToggle.js),
+  tested) decides the order. Selected only was already here (Winnipeg copied
+  it from this app).
+- **Sales as dots when zoomed out.** Every sale in the result set is also
+  drawn as a dot in its category colour (`sales-points-circle`), fading out
+  between zoom 12 and 14 where the parcel outlines take over, so a
+  municipality-wide or province-wide sales search is readable before
+  zooming in. One dot per location; a Property Search draws none.
+  [`lib/salePoints.js`](web/src/lib/salePoints.js) (tested).
+- **Dwelling Units layer** (Map layers, Multi-family). The dwelling-unit
+  count at every location that has one: a coloured circle with the count
+  for more than one unit (zoom 12+), a small "1" for single dwellings
+  (zoom 15+); a click shows the count and how many rolls it sums.
+  Winnipeg reads the counts from its parcel file; here they ride in the
+  parcel tiles as a third source-layer, `parcels-du`, which
+  `build-parcel-tiles.js` writes from the roll export's `Dwelling_Units`
+  (about 208,000 locations, 253,000 units). **The layer needs an archive
+  built after 2026-12-02**: the button checks the archive's layer list and,
+  on an older one, says the layer appears after the next tile build rather
+  than drawing nothing. [`lib/dwellingUnits.js`](web/src/lib/dwellingUnits.js)
+  (tested).
+- *Already present, nothing to port.* The roll summary's dwelling-unit and
+  assessed-value totals (`updateRollSummary`, added 2026-11-25).
 
 Not ported: Winnipeg's "Filter Sales grid to this property" button, because
 MB's Sales grid has no list filter for it to set.

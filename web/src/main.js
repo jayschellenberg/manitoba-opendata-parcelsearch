@@ -336,6 +336,7 @@ import {
   fetchNewPlans, setNewPlansData, setNewPlansVisible, withAgeBins, filterByLots,
   filterByCutoff, filterByKind, daysBefore, newPlanLegendRows, cleanLotBound,
 } from './lib/newPlans.js';
+import { setDwellingUnitsVisible, parcelTilesHaveLayer, DU_SOURCE_LAYER } from './lib/dwellingUnits.js';
 import {
   addendaZoningLabelText, addendaZoningSourceNote, zoningBylawDate, zoningMinWidthM,
   subjectZoneCodesByArea,
@@ -745,6 +746,7 @@ const $unitLabelsToggle = document.getElementById('unit-labels-toggle');
 const $spaToggle = document.getElementById('spa-toggle');
 const $spaLegend = document.getElementById('spa-legend');
 const $newPlansToggle = document.getElementById('new-plans-toggle');
+const $dwellingUnitsToggle = document.getElementById('dwelling-units-toggle');
 const $newPlansLegend = document.getElementById('new-plans-legend');
 const $newPlansSince = document.getElementById('new-plans-since');
 const $newPlansLotsMin = document.getElementById('new-plans-lots-min');
@@ -3104,6 +3106,7 @@ $mlsToggle?.addEventListener('click', () => toggleAuxOverlay('mlsAreas'));
 $unitLabelsToggle?.addEventListener('click', () => toggleAuxOverlay('unitLabels'));
 $spaToggle?.addEventListener('click', () => toggleAuxOverlay('spa'));
 $newPlansToggle?.addEventListener('click', () => toggleAuxOverlay('newPlans'));
+$dwellingUnitsToggle?.addEventListener('click', () => toggleAuxOverlay('dwellingUnits'));
 for (const el of [$newPlansSince, $newPlansLotsMin, $newPlansLotsMax, $newPlansOthers]) {
   el?.addEventListener('change', onNewPlansFilterChange);
 }
@@ -4206,14 +4209,15 @@ async function blobBytes(blob) {
  *  'selected' (only the result parcels, coloured by zone). */
 function zoningOverlayMode() {
   if (!$zoningToggle?.classList.contains('active')) return 'off';
-  return $zoningToggle.getAttribute('aria-pressed') === 'mixed' ? 'selected' : 'all';
+  if ($zoningToggle.getAttribute('aria-pressed') === 'mixed') return 'selected';
+  return $zoningToggle.dataset.mode === 'labels' ? 'labels' : 'all';
 }
 
-/** Click the Zoning button round its cycle until it reads `mode`; three
+/** Click the Zoning button round its cycle until it reads `mode`; four
  *  clicks cover the whole cycle. False when it never got there (no muni to
  *  load zoning for, or the fetch failed). */
 async function cycleZoningTo(mode) {
-  for (let i = 0; i < 3 && zoningOverlayMode() !== mode; i++) await toggleOverlay('zoning');
+  for (let i = 0; i < 4 && zoningOverlayMode() !== mode; i++) await toggleOverlay('zoning');
   return zoningOverlayMode() === mode;
 }
 
@@ -11281,12 +11285,17 @@ async function toggleOverlay(which) {
   const label = which === 'zoning' ? 'Zoning' : 'Development plan';
   const wasActive = btn.classList.contains('active');
   const wasSelectedOnly = btn.getAttribute('aria-pressed') === 'mixed';
+  // LABELS ONLY reads aria-pressed="true" like ALL (it is the same polygons,
+  // and a shared link restores it as ALL), so data-mode tells them apart.
+  const wasLabelsOnly = which === 'zoning' && wasActive && btn.dataset.mode === 'labels';
 
-  // Zoning cycles through THREE states, because the whole-municipality
+  // Zoning cycles through FOUR states, because the whole-municipality
   // fabric buries the parcels being analysed (Jason, 2026-08-11):
   //
   //   off -> ALL (whole muni, the long-standing behaviour)
   //       -> SELECTED ONLY (just the zones under the loaded parcels)
+  //       -> LABELS ONLY (zone lines and codes, no shading; ported from
+  //          the Winnipeg app, 2026-12-02)
   //       -> off
   //
   // 'mixed' is the codebase's existing convention for an overlay's
@@ -11302,9 +11311,10 @@ async function toggleOverlay(which) {
   const canSelectOnly = triState
     && (lastResultFc?.features?.length || 0) > 0
     && resultZoneCodes().length > 0;
-  const { visible, selectedOnly, skippedSelection, pressed } =
-    nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly });
+  const { visible, selectedOnly, labelsOnly, pressed } =
+    nextOverlayToggleState({ triState, wasActive, wasSelectedOnly, canSelectOnly, wasLabelsOnly });
   setOverlayPressed(btn, pressed);
+  if (which === 'zoning') btn.dataset.mode = labelsOnly ? 'labels' : 'shaded';
 
   await mapReady;
 
@@ -11322,13 +11332,6 @@ async function toggleOverlay(which) {
     // highlight fill when it is already the plain highlight fill is a
     // no-op, and that is cheaper than tracking which state we came from.
     if (which === 'zoning') setParcelZoneColoring(map, null);
-    // Explain a skipped middle state, so "it went straight off" doesn't
-    // read as the tri-state being broken.
-    if (skippedSelection) {
-      setCount((lastResultFc?.features?.length || 0) === 0
-        ? 'Zoning off. Load parcels first to get the selection-only view.'
-        : 'Zoning off. No zoning is joined to these parcels, so the selection-only view was skipped.');
-    }
     return;
   }
 
@@ -11429,7 +11432,7 @@ async function toggleOverlay(which) {
   // Name the mode on the button itself. Without it the two ON states are
   // distinguishable only by the pressed shade, which is not enough to
   // tell "no zoning here" from "zoning hidden outside the selection".
-  setOverlayBtnLabel(btn, selectedOnly ? `${label} (selection)` : label);
+  setOverlayBtnLabel(btn, selectedOnly ? `${label} (selection)` : labelsOnly ? `${label} (labels)` : label);
   applyOverlayVisibility(which, true);
 }
 
@@ -11439,8 +11442,10 @@ async function toggleOverlay(which) {
  *  whether it is on screen. */
 function applyOverlayVisibility(which, visible) {
   if (which === 'zoning') {
-    setZoningVisible(map, visible);
-    if ($zoningLegend) $zoningLegend.hidden = !visible;
+    // LABELS ONLY: lines and codes without the wash, so no colour legend.
+    const labelsOnly = visible && $zoningToggle?.dataset.mode === 'labels';
+    setZoningVisible(map, visible, { labelsOnly });
+    if ($zoningLegend) $zoningLegend.hidden = !visible || labelsOnly;
   } else {
     setDevPlanVisible(map, visible);
     // Mirror the Dev Plan Layer's visibility on the table so the
@@ -11533,8 +11538,10 @@ async function refreshOverlayLayersForMuniChange() {
  */
 const auxLoaded = { contam: false, stations: false, flow: false, highways: false, riskAreas: false, muniParcels: false, tileDrainage: false, tileNetwork: false, irrigation: false, priorOutlines: false };
 auxLoaded.newPlans = false;
+auxLoaded.dwellingUnits = false;
 const auxData   = { contam: null, stations: null, flow: null, highways: null, riskAreas: null, muniParcels: null, tileDrainage: null, tileNetwork: null, irrigation: null, priorOutlines: null };
 auxData.newPlans = null;
+auxData.dwellingUnits = null;
 // Tracks which muni's parcels are currently in the muni-parcels source so
 // we know whether to refetch when the user switches munis.
 let muniParcelsLoadedFor = null;
@@ -11790,6 +11797,19 @@ const AUX_META = {
   spa:         { btn: () => $spaToggle,          on: 'CentrePort SPA', off: 'CentrePort SPA', busy: 'Loading…',
                  fetch: () => fetchSpecialPlanningAreas(),     setData: (m, fc) => setSpaData(m, fc),
                  setVis: (m, v) => { setSpaVisible(m, v); if ($spaLegend) $spaLegend.hidden = !v; } },
+  // Dwelling Units (lib/dwellingUnits.js): counts baked into the parcel
+  // tiles, so nothing to fetch, but an archive built before the layer
+  // existed has no `parcels-du` and would draw an empty map. Ask it first;
+  // toggleAuxOverlay's catch reverts the button and says why.
+  dwellingUnits: { btn: () => $dwellingUnitsToggle, on: 'Dwelling Units', off: 'Dwelling Units', busy: 'Loading…',
+                 fetch: async () => {
+                   const probe = await parcelTilesHaveLayer(parcelTilesUrl(), DU_SOURCE_LAYER);
+                   if (!probe.ok) throw new Error(`parcel tiles unavailable at ${parcelTilesUrl()} — ${probe.reason}`);
+                   if (!probe.has) throw new Error('the parcel tiles on this site were built before the layer was added; it appears after the next monthly tile build');
+                   return null;
+                 },
+                 setData: () => {},
+                 setVis: setDwellingUnitsVisible },
   // New Plans (lib/newPlans.js): a static same-origin file, fetched once and
   // stamped with age bins; the Seen / Lots / Other controls filter it in
   // place (applyNewPlans), so setData ignores the collection it is handed.
@@ -15492,6 +15512,9 @@ async function toggleAuxOverlay(which) {
       // than only in the console. See AUX_META.muniParcels.fetch.
       if (which === 'muniParcels') {
         setCount(`Assessment Parcels could not load: ${err.message}`);
+      }
+      if (which === 'dwellingUnits') {
+        setCount(`Dwelling Units cannot be shown: ${err.message}`);
       }
       return;
     }

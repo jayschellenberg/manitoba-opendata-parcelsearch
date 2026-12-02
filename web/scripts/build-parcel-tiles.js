@@ -38,6 +38,7 @@ import turfArea from '@turf/area';
 import { resolveParcelAcres } from '../src/lib/acres.js';
 import { rollDisplay, civicAddressOrEmpty } from '../src/lib/parcelLabelFields.js';
 import { polygonBboxMidpoint } from '../src/lib/polygonCentroid.js';
+import { tallyDwellingUnits, dwellingUnitFeatures, DU_SOURCE_LAYER } from '../src/lib/dwellingUnits.js';
 import { acresFromFrontageField } from '../src/arcgis.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,10 @@ const IN_GEOJSONS     = path.join(buildDir, 'rollentry.geojsons');
 const EXPORT_META     = path.join(buildDir, 'export-meta.json');
 const OUT_POLYGONS    = path.join(buildDir, 'parcels.geojsons');
 const OUT_LABELS      = path.join(buildDir, 'parcels-labels.geojsons');
+// One point per location with the roll's dwelling units summed — the
+// Dwelling Units layer (src/lib/dwellingUnits.js). Its own source-layer, so
+// the label layer's payload is untouched and only counted parcels pay.
+const OUT_DU          = path.join(buildDir, 'parcels-du.geojsons');
 const OUT_PMTILES_TMP = path.join(buildDir, 'parcels.pmtiles');
 const OUT_PMTILES     = path.join(webRoot, 'public', 'parcels.pmtiles');
 const OUT_META        = path.join(webRoot, 'public', 'parcels-pmtiles-meta.json');
@@ -191,6 +196,7 @@ async function main() {
   const seen = new Set();
   let read = 0, written = 0, dupes = 0, noGeom = 0, labelled = 0, malformed = 0;
   const acresSources = new Map();
+  const duTally = new Map();
 
   const rl = createInterface({
     input: createReadStream(IN_GEOJSONS, { encoding: 'utf8' }),
@@ -255,6 +261,7 @@ async function main() {
     // polygon cannot place a duplicate label if the label never rode on
     // the polygon layer in the first place.
     const c = polygonBboxMidpoint(f.geometry);
+    tallyDwellingUnits(duTally, c, p.Dwelling_Units, p.Muni_Name_With_Typ);
     if (c) {
       const props = pick(p, TILE_LABEL_PROPS);
       await writeLine(labelOut, `${JSON.stringify({
@@ -267,6 +274,11 @@ async function main() {
 
   polyOut.end(); labelOut.end();
   await Promise.all([once(polyOut, 'finish'), once(labelOut, 'finish')]);
+
+  const duFeatures = dwellingUnitFeatures(duTally);
+  await writeFile(OUT_DU, duFeatures.map((f) => `${JSON.stringify(f)}\n`).join(''));
+  const duPoints = duFeatures.length;
+  console.log(`Dwelling: ${duPoints.toLocaleString()} locations, ${duFeatures.reduce((n, f) => n + f.properties._du, 0).toLocaleString()} units`);
 
   console.log(`Read    : ${read.toLocaleString()}`);
   console.log(`Written : ${written.toLocaleString()} polygons, ${labelled.toLocaleString()} label points`);
@@ -285,6 +297,7 @@ async function main() {
     '-o', toWslPath(OUT_PMTILES_TMP),
     '-L', `parcels:${toWslPath(OUT_POLYGONS)}`,
     '-L', `parcels-labels:${toWslPath(OUT_LABELS)}`,
+    '-L', `${DU_SOURCE_LAYER}:${toWslPath(OUT_DU)}`,
     ...TIPPECANOE_FLAGS,
   ];
 
@@ -302,7 +315,7 @@ async function main() {
   if (res.status !== 0) throw new Error(`tippecanoe exited ${res.status}`);
   const secs = Math.round((Date.now() - started) / 1000);
 
-  await promote({ meta, written, labelled, dupes, noGeom, secs });
+  await promote({ meta, written, labelled, dupes, noGeom, secs, duPoints });
 }
 
 /**
@@ -321,7 +334,7 @@ async function main() {
  * the gross cases; reading the PMTiles header (zoom range, layer names, a
  * sample tile at a low zoom) catches the rest.
  */
-async function promote({ meta, written, labelled, dupes, noGeom, secs = null }) {
+async function promote({ meta, written, labelled, dupes, noGeom, secs = null, duPoints = null }) {
   const sizeMb = (await stat(OUT_PMTILES_TMP)).size / 1024 ** 2;
   console.log(`\nArchive : ${sizeMb.toFixed(1)} MB${secs == null ? '' : ` in ${secs}s`}`);
   if (LIMIT === Infinity && (sizeMb < PMTILES_MIN_MB || sizeMb > PMTILES_MAX_MB)) {
@@ -338,19 +351,20 @@ async function promote({ meta, written, labelled, dupes, noGeom, secs = null }) 
     features_exported: meta.features,
     features_tiled: written,
     label_points: labelled,
+    du_points: duPoints,
     dropped_duplicates: dupes,
     dropped_no_geometry: noGeom,
     size_mb: Number(sizeMb.toFixed(1)),
     min_zoom: 8,
     max_zoom: 16,
-    layers: ['parcels', 'parcels-labels'],
+    layers: ['parcels', 'parcels-labels', DU_SOURCE_LAYER],
   }, null, 2)}\n`);
   console.log(`Promoted: ${OUT_PMTILES}`);
   console.log(`Meta    : ${OUT_META}`);
 
   // The .geojsons intermediates are ~700 MB combined and reproducible from
   // the gpkg in under a minute. Keeping them would put that in Dropbox.
-  for (const f of [OUT_POLYGONS, OUT_LABELS, IN_GEOJSONS]) {
+  for (const f of [OUT_POLYGONS, OUT_LABELS, OUT_DU, IN_GEOJSONS]) {
     await unlink(f).catch(() => {});
   }
   console.log('Cleaned : removed .geojsons intermediates');
@@ -374,8 +388,9 @@ async function promoteOnly() {
   console.log('Promoting an already-tiled archive.');
   const written = await countLines(OUT_POLYGONS);
   const labelled = await countLines(OUT_LABELS);
+  const duPoints = await countLines(OUT_DU).catch(() => null);
   console.log(`Counts  : ${written.toLocaleString()} polygons, ${labelled.toLocaleString()} label points (recounted)`);
-  await promote({ meta, written, labelled, dupes: null, noGeom: null });
+  await promote({ meta, written, labelled, dupes: null, noGeom: null, duPoints });
 }
 
 (PROMOTE_ONLY ? promoteOnly() : main()).catch((err) => { console.error(`\n${err.message}`); process.exit(1); });
