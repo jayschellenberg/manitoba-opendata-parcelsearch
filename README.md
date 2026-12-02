@@ -197,7 +197,10 @@ section such as `NE 12-34-5W`; the snapshots carry no legal description).
 A roll number is only unique within its municipality, so each match names
 its municipality, and the one selected in the dropdown is listed first.
 Picking a match selects that municipality, turns the overlay on, frames the
-parcel, outlines its as-of boundary in teal and opens its as-of popup. The
+parcel, outlines its as-of boundary in teal and opens its as-of popup. While
+a snapshot is loaded, hovering the map names the roll that land was on that
+date (roll, address, area, and today's acreage if it changed) in a tooltip
+below the cursor, whether or not the Parcels context layer is drawing. The
 matching is `web/src/lib/historicalSearch.js`; it reads one gzipped lookup
 per snapshot, `<snapshot>/search.json.gz` in mb-parcel-history (about
 4.5 MB, fetched on the first search of a snapshot), which

@@ -2568,6 +2568,16 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           'fill-opacity': ['match', ['get', '_sizeBand'], 'major', 0.10, 'minor', 0.06, 0.025],
         },
       });
+      // Hover target for the as-of roll. Invisible, and on for as long as a
+      // snapshot is loaded (setHistoricalData / setHistoricalVisible), not
+      // only while the muni-wide Parcels context layer is drawing: with an
+      // as-of date in force, hovering anywhere should say which roll that
+      // land was THEN, since today's parcel tooltip names today's roll.
+      map.addLayer({
+        id: 'historical-parcels-hit', type: 'fill', source: 'historical-parcels',
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': '#000', 'fill-opacity': 0.001 },
+      });
       map.addLayer({
         id: 'historical-parcels-line', type: 'line', source: 'historical-parcels',
         layout: { visibility: 'none' },
@@ -4424,8 +4434,25 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         });
         map.on('mouseleave', layerId, () => { histHoverPopup.remove(); });
       };
-      wireHistHover('historical-zoning-fill',  historicalZoningHtml);
-      wireHistHover('historical-devplan-fill', historicalDevplanHtml, ['historical-zoning-fill']);
+      wireHistHover('historical-zoning-fill',  historicalZoningHtml, ['historical-parcels-hit']);
+      wireHistHover('historical-devplan-fill', historicalDevplanHtml, ['historical-parcels-hit', 'historical-zoning-fill']);
+      // The as-of parcel under the cursor, in the same below-cursor tooltip.
+      // It leads, and carries the as-of zone / designation beneath it when
+      // those layers are on (they defer to it above), so one tooltip reads
+      // "the roll then, and what it was zoned then".
+      map.on('mousemove', 'historical-parcels-hit', (e) => {
+        const p = e.features?.[0]?.properties;
+        if (!p || isMeasuring() || isShapeDrawing()) { histHoverPopup.remove(); return; }
+        let html = historicalParcelHoverHtml(p, historicalYear ?? '');
+        for (const [layerId, htmlFn] of [['historical-zoning-fill', historicalZoningHtml],
+          ['historical-devplan-fill', historicalDevplanHtml]]) {
+          if (!map.getLayer(layerId) || map.getLayoutProperty(layerId, 'visibility') !== 'visible') continue;
+          const f = map.queryRenderedFeatures(e.point, { layers: [layerId] })[0];
+          if (f) { html += `<div style="margin-top:5px;border-top:1px solid #eee;padding-top:4px">${htmlFn(f.properties, historicalYear ?? '')}</div>`; break; }
+        }
+        histHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
+      });
+      map.on('mouseleave', 'historical-parcels-hit', () => { histHoverPopup.remove(); });
 
       // Bare CLI-polygon click — sticky popup for "Parcel Boundaries
       // off, CLI on" workflows where the user wants to click a polygon
@@ -6246,6 +6273,9 @@ export function setHistoricalData(map, data = {}) {
   if ('currentUrls' in data) historicalCurrentUrls = data.currentUrls;
   const set = (srcId, fc) => { const s = map.getSource(srcId); if (s) s.setData(fc || emptyFc()); };
   set('historical-parcels', data.parcels);
+  if (map.getLayer('historical-parcels-hit')) {
+    map.setLayoutProperty('historical-parcels-hit', 'visibility', data.parcels ? 'visible' : 'none');
+  }
   // Same `_amended` stamp as the live overlays, so Changes only narrows the
   // as-of layers too (the shards carry ZBL_A / AMENDMENT_DESCRIPTION / DPA_BYLAW).
   set('historical-zoning',  stampAmended(data.zoning,  zoningBylawText));
@@ -6378,7 +6408,10 @@ export function setHistoricalVisible(map, on) {
   for (const key of Object.keys(HISTORICAL_LAYER_IDS)) {
     setHistoricalLayerVisible(map, key, on);
   }
-  if (!on) clearHistoricalFound(map);
+  if (!on) {
+    clearHistoricalFound(map);
+    if (map.getLayer('historical-parcels-hit')) map.setLayoutProperty('historical-parcels-hit', 'visibility', 'none');
+  }
 }
 
 let historicalFoundPopup = null;
@@ -6438,6 +6471,25 @@ function historicalParcelHtml(p, year, point = null) {
   if (mlsLine) lines.push(mlsLine);
   lines.push('<small style="color:#888">Display geometry simplified — verify boundary/area against the archived source-of-record.</small>');
   return `<div class="parcel-popup">${lines.join('<br>')}${assessmentChangeHtml(p)}${sizeChangeHtml(p)}${lineageHtml(p.Roll_No_Txt || '')}</div>`;
+}
+
+/**
+ * Hover tooltip for an as-of parcel: which roll this land was on the snapshot
+ * date, in a few lines. The click popup (historicalParcelHtml) has the rest.
+ */
+function historicalParcelHoverHtml(p, year) {
+  const lines = [`<strong style="color:#b45309">As of ${escapeHtml(year || 'the snapshot')}</strong>`];
+  if (p.Roll_No_Txt) lines.push(`<strong>Roll #</strong> ${escapeHtml(rollDisplay(p.Roll_No_Txt))}`);
+  if (p.Property_Address) lines.push(escapeHtml(p.Property_Address));
+  if (p.Frontage_or_Area) lines.push(`<strong>Area</strong> ${escapeHtml(p.Frontage_or_Area)}`);
+  const band = p._sizeBand;
+  if (band === 'gone') {
+    lines.push('<span style="color:#6b7280">This roll is not in the current data.</span>');
+  } else if (band === 'major' || band === 'minor') {
+    const ac = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : '?');
+    lines.push(`<span style="color:${band === 'major' ? '#dc2626' : '#ea580c'}">Today ${ac(p._curAcres)} ac (was ${ac(p._histAcres)} ac)</span>`);
+  }
+  return `<div class="parcel-popup">${lines.join('<br>')}</div>`;
 }
 
 // Assessed value then vs now (stamped by main.js stampHistoricalAssessment
