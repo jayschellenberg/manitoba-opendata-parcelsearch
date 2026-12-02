@@ -1,6 +1,6 @@
 # Manitoba Open Data Parcel Search
 
-Status: Active | Next: with Show historical on, try the main Search on a retired roll from a real sale (as-of rows in Search added 2026-12-02; the separate find box and its search.json.gz lookup were removed the same day; two unused published copies remain in mb-parcel-history); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
+Status: Active | Next: with Show historical on, try the main Search on a retired roll from a real sale (as-of rows in Search added 2026-12-02; the separate find box and its search.json.gz lookup were removed the same day); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
 
 A firm-facing web tool for researching Manitoba properties (excluding Winnipeg, which has its [own portal](https://winnipeg-opendata-parcelsearch.vercel.app/)) by **municipality + civic address + roll # + legal description**, with each result enriched from provincial open-data sources and rendered on an interactive map. Pulls together what would otherwise be a multi-tab workflow — Manitoba Assessment Online, the provincial Zoning By-Laws layer, the Development Plan Designations layer, the MHTIS traffic-flow layer, MASC soil ratings, Water Rights Licensing (tile drainage + irrigation), and the Contaminated Sites Registry — into one search window with a single CSV export.
 
@@ -210,8 +210,9 @@ from a snapshot, and imported lists stay on today's roll
 (`snapshotOnlyFeatures` in `web/src/lib/historicalHighlight.js`). This
 replaced a separate find box under the As of picker, removed the same day at
 Jason's request, together with the per-snapshot `search.json.gz` lookup it
-read: the builder no longer writes one. The two copies already published in
-mb-parcel-history (2025-02-12, 2026-07-01) are read by nothing.
+read: the builder no longer writes one, and the two published copies were
+deleted from mb-parcel-history. The app stays pinned to the earlier commit,
+which needs no change.
 
 **Prior outlines** draws the earlier parcel shapes for the municipalities in
 the results, or, with no results, for the municipality selected in the
