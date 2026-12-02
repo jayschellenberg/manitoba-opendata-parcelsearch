@@ -198,9 +198,11 @@ A roll number is only unique within its municipality, so each match names
 its municipality, and the one selected in the dropdown is listed first.
 Picking a match selects that municipality, turns the overlay on, frames the
 parcel, outlines its as-of boundary in teal and opens its as-of popup. While
-a snapshot is loaded, hovering the map names the roll that land was on that
-date (roll, address, area, and today's acreage if it changed) in a tooltip
-below the cursor, whether or not the Parcels context layer is drawing. The
+a snapshot is loaded, hovering the map shows one box: the as-of parcel's,
+with the same content as its click popup (roll, address, area, assessment
+then and now, size change, lineage), whether or not the Parcels context layer
+is drawing. Today's parcel tooltips stand down over it, so two boxes naming
+two rolls never show at once; turn Historical off to hover today's parcels. The
 matching is `web/src/lib/historicalSearch.js`; it reads one gzipped lookup
 per snapshot, `<snapshot>/search.json.gz` in mb-parcel-history (about
 4.5 MB, fetched on the first search of a snapshot), which

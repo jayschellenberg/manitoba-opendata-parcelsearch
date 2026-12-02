@@ -3876,8 +3876,25 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         clearGroupHover();
       };
 
+      // The as-of parcel under a point while a Historical snapshot is loaded,
+      // or null. With an as-of date in force the hover is ONE box, the
+      // historical parcel's (wired further down): today's parcel tooltips
+      // stand down over it rather than stacking a second box naming today's
+      // roll beside it (Jason, 2026-12-02).
+      const asOfParcelAt = (point) => {
+        if (!map.getLayer('historical-parcels-hit')
+            || map.getLayoutProperty('historical-parcels-hit', 'visibility') !== 'visible') return null;
+        return map.queryRenderedFeatures(point, { layers: ['historical-parcels-hit'] })[0] || null;
+      };
+
       map.on('mousemove', (e) => {
         if (!map.isStyleLoaded()) return;
+        if (asOfParcelAt(e.point)) {
+          clearDwell('main');
+          clearHover();
+          clearGroupHover();
+          return;
+        }
         // The measurement tool owns the pointer while its panel is open:
         // every click is placing a vertex, and a tooltip tracking the
         // cursor sits over the very point being aimed at. Stand the hover
@@ -4169,6 +4186,8 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           setHoverCursor('');
           return;
         }
+        // An as-of parcel owns the hover while a snapshot is loaded.
+        if (asOfParcelAt(e.point)) { clearMuniDwell(); muniHover.hide(); return; }
         // If a search-result parcel is also under the cursor, defer to its
         // popup (handled by the global mousemove above): ours holds if the
         // pointer is on its way to it, and the result's popup closes it
@@ -4436,23 +4455,44 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       };
       wireHistHover('historical-zoning-fill',  historicalZoningHtml, ['historical-parcels-hit']);
       wireHistHover('historical-devplan-fill', historicalDevplanHtml, ['historical-parcels-hit', 'historical-zoning-fill']);
-      // The as-of parcel under the cursor, in the same below-cursor tooltip.
-      // It leads, and carries the as-of zone / designation beneath it when
-      // those layers are on (they defer to it above), so one tooltip reads
-      // "the roll then, and what it was zoned then".
+      // The as-of parcel under the cursor: the one hover box while a snapshot
+      // is loaded (today's parcel tooltips stand down, see asOfParcelAt).
+      // Same content as the click popup, so the roll then, its area, the
+      // assessment and size change since, and the lineage all read on hover;
+      // the as-of zone / designation sits beneath when those layers are on
+      // (they defer to it above). Reachable, so its links can be clicked.
+      const asOfHoverPopup = new maplibregl.Popup({ className: 'hover-popup',
+        closeButton: false, closeOnClick: false, maxWidth: '320px', offset: 12 });
+      const asOfHover = createReachableHover(map, asOfHoverPopup);
+      hideAsOfHover = () => asOfHover.hide();
       map.on('mousemove', 'historical-parcels-hit', (e) => {
         const p = e.features?.[0]?.properties;
-        if (!p || isMeasuring() || isShapeDrawing()) { histHoverPopup.remove(); return; }
-        let html = historicalParcelHoverHtml(p, historicalYear ?? '');
+        if (!p || isMeasuring() || isShapeDrawing()) { asOfHover.hide(); return; }
+        histHoverPopup.remove();
+        // A pinned popup for this same parcel already says all of it.
+        if (histClickPopup.isOpen()
+            || (historicalFoundPopup?.isOpen() && historicalFoundRoll === p.Roll_No_Txt)) {
+          asOfHover.hide();
+          return;
+        }
+        let html = historicalParcelHtml(p, historicalYear ?? '', [e.lngLat.lng, e.lngLat.lat]);
+        let key = `${historicalYear}|${p.Roll_No_Txt}`;
         for (const [layerId, htmlFn] of [['historical-zoning-fill', historicalZoningHtml],
           ['historical-devplan-fill', historicalDevplanHtml]]) {
           if (!map.getLayer(layerId) || map.getLayoutProperty(layerId, 'visibility') !== 'visible') continue;
           const f = map.queryRenderedFeatures(e.point, { layers: [layerId] })[0];
-          if (f) { html += `<div style="margin-top:5px;border-top:1px solid #eee;padding-top:4px">${htmlFn(f.properties, historicalYear ?? '')}</div>`; break; }
+          if (!f) continue;
+          const block = htmlFn(f.properties, historicalYear ?? '');
+          html += `<div class="parcel-popup" style="margin-top:5px;border-top:1px solid #eee;padding-top:4px">${block}</div>`;
+          key += `|${block.length}|${f.properties?.ZONE ?? f.properties?.DES_NAME ?? ''}`;
+          break;
         }
-        histHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
+        asOfHover.hoverTo({ key, html, lngLat: e.lngLat, fit: true }, e.point);
       });
-      map.on('mouseleave', 'historical-parcels-hit', () => { histHoverPopup.remove(); });
+      map.on('mouseleave', 'historical-parcels-hit', (e) => {
+        if (e.originalEvent?.type === 'mouseout') asOfHover.leave(e.originalEvent.relatedTarget);
+        else asOfHover.hoverTo(null, e.point);
+      });
 
       // Bare CLI-polygon click — sticky popup for "Parcel Boundaries
       // off, CLI on" workflows where the user wants to click a polygon
@@ -6415,11 +6455,18 @@ export function setHistoricalVisible(map, on) {
 }
 
 let historicalFoundPopup = null;
+// Roll the find box last went to; the hover skips a parcel whose pinned
+// popup is already open.
+let historicalFoundRoll = null;
+// Closes the as-of hover box; set where that hover is wired (map load).
+let hideAsOfHover = null;
 
 /** Drop the find box's outline and popup. */
 export function clearHistoricalFound(map) {
   map.getSource('historical-found')?.setData(emptyFc());
   historicalFoundPopup?.remove();
+  historicalFoundRoll = null;
+  hideAsOfHover?.();
 }
 
 /**
@@ -6437,6 +6484,8 @@ export function focusHistoricalParcel(map, feature, hit) {
   map.getSource('historical-found').setData(
     feature ? { type: 'FeatureCollection', features: [feature] } : emptyFc());
   const lngLat = [hit.lon, hit.lat];
+  historicalFoundRoll = String(hit.roll);
+  hideAsOfHover?.();
   const p = feature?.properties
     || { Roll_No_Txt: hit.roll, Property_Address: hit.address, Muni_Name_With_Typ: hit.muni };
   if (!historicalFoundPopup) historicalFoundPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
@@ -6471,25 +6520,6 @@ function historicalParcelHtml(p, year, point = null) {
   if (mlsLine) lines.push(mlsLine);
   lines.push('<small style="color:#888">Display geometry simplified — verify boundary/area against the archived source-of-record.</small>');
   return `<div class="parcel-popup">${lines.join('<br>')}${assessmentChangeHtml(p)}${sizeChangeHtml(p)}${lineageHtml(p.Roll_No_Txt || '')}</div>`;
-}
-
-/**
- * Hover tooltip for an as-of parcel: which roll this land was on the snapshot
- * date, in a few lines. The click popup (historicalParcelHtml) has the rest.
- */
-function historicalParcelHoverHtml(p, year) {
-  const lines = [`<strong style="color:#b45309">As of ${escapeHtml(year || 'the snapshot')}</strong>`];
-  if (p.Roll_No_Txt) lines.push(`<strong>Roll #</strong> ${escapeHtml(rollDisplay(p.Roll_No_Txt))}`);
-  if (p.Property_Address) lines.push(escapeHtml(p.Property_Address));
-  if (p.Frontage_or_Area) lines.push(`<strong>Area</strong> ${escapeHtml(p.Frontage_or_Area)}`);
-  const band = p._sizeBand;
-  if (band === 'gone') {
-    lines.push('<span style="color:#6b7280">This roll is not in the current data.</span>');
-  } else if (band === 'major' || band === 'minor') {
-    const ac = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : '?');
-    lines.push(`<span style="color:${band === 'major' ? '#dc2626' : '#ea580c'}">Today ${ac(p._curAcres)} ac (was ${ac(p._histAcres)} ac)</span>`);
-  }
-  return `<div class="parcel-popup">${lines.join('<br>')}</div>`;
 }
 
 // Assessed value then vs now (stamped by main.js stampHistoricalAssessment
