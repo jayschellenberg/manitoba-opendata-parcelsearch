@@ -9,6 +9,7 @@
     "assessment:index": "Rscript ../r/build_assessment_index.R",
     "manifest": "node scripts/build-manifest.js",
     "places": "node scripts/build-places.js",
+    "refresh:new-plans": "node --max-old-space-size=4096 scripts/build-new-plans.mjs",
     "flood:overlay": "node scripts/build-flood-overlay.js",
     "traffic:history": "Rscript ../r/build_traffic_history.R",
     "flood:shards": "Rscript ../r/build_flood.R",

@@ -1597,6 +1597,49 @@ Two more from the same sync:
   zoning layer. Rows: [`lib/zoningChangesNear.js`](web/src/lib/zoningChangesNear.js)
   (tested), kept out of `lib/reportData.js` because that file is shared
   byte-for-byte with the Winnipeg app.
+- **New Plans overlay** (Map layers, Planning). Registered plans whose
+  parcels first reached the provincial parcel map since the first archived
+  snapshot (2025-02-12): dots when zoomed out, lot outlines from zoom 11,
+  green by how recently they were first seen (last 30 days, 31 to 90 days,
+  91 days to a year, over a year). Click one for the plan number, the
+  municipality, the rolls, any parent rolls and the two snapshot dates it
+  appeared between. **Seen** limits it to the last 30, 90 or 365 days,
+  **Lots** to a parcel-count range, and **Other new rolls** adds, in grey,
+  new rolls that are not a new plan.
+  - *Why it is built differently from Winnipeg.* Winnipeg diffs plan numbers
+    in the City's Survey Parcels. Manitoba has no survey-parcel layer, so
+    "new" comes from the weekly parcel change history
+    (`mb-parcel-history/changes/`: a roll whose first outline opened as
+    `new`) and the plan number from the MAO legal description in the legal
+    index. The index's own `plan` column is blank for most shapes
+    ("1--75641", "J&K--75261", "DESC 2-15257"), so `planFromLegal` reads the
+    last hyphen-separated part and rejects section legals, which end in a
+    range and meridian ("NW1-13-28W").
+  - *What counts as a new plan.* A plan with at least one new roll and no
+    roll unchanged since the first snapshot (every parcel on it is new or
+    reshaped). New rolls on a plan that also has untouched rolls are an
+    older plan that gained a roll; new rolls with no plan number are
+    section or metes-and-bounds splits, grouped by parent roll. Both are the
+    grey "other" kinds. On 2026-12-01: 652 plans, 166 on older plans, 518
+    with no plan number, from 4,003 new rolls in 140 municipalities.
+  - *Dates are windows.* The province publishes no registration dates. The
+    first window runs from 2025-02-12 to 2026-07-01 (two archived
+    snapshots); from August 2026 the snapshots are weekly. A new roll can
+    reach the parcel map weeks after registration, and a roll the MAO
+    scrape has not reached yet has no legal description, so it shows as
+    "no plan number" until the legal index catches up.
+  - *Build.* [`web/scripts/build-new-plans.mjs`](web/scripts/build-new-plans.mjs)
+    (`npm run refresh:new-plans`) reads the local change shards and legal
+    index, fetches today's outlines of the drawn rolls from the live
+    ROLL_ENTRY layer (about 150 requests, 40 seconds) and writes
+    `web/public/new-plans.geojson` (1.1 MB). It leaves the file alone when
+    nothing but the build date would change. `publish-history-changes.ps1`
+    runs it weekly as step 3b (non-fatal) and commits the file with the
+    CDN re-pin. Grouping, filters, colours and popup text:
+    [`lib/newPlans.js`](web/src/lib/newPlans.js) (tested).
+  - *Left out.* Winnipeg's "late plan" flag (a plan numbered below ones
+    already in the data) has no meaning here: plan numbers are read per
+    municipality and there is no single sequence to compare against.
 
 Not ported: Winnipeg's "Filter Sales grid to this property" button, because
 MB's Sales grid has no list filter for it to set.

@@ -22,6 +22,7 @@ import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
 import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addUnitLabelLayers } from './lib/unitLabels.js';
 import { addSpaLayers, spaPopupHtml, specialPlanningArea, spaBylawLine } from './lib/specialPlanningAreas.js';
+import { addNewPlanLayers, newPlanPopupHtml } from './lib/newPlans.js';
 import maplibregl from 'maplibre-gl';
 import { addLocateControl } from './lib/locateControl.js';
 import bbox from '@turf/bbox';
@@ -1860,6 +1861,8 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // (lib/specialPlanningAreas.js). Above the zoning fill, so the dashed
       // line reads over the zones it governs.
       addSpaLayers(map);
+      // New Plans (lib/newPlans.js): dots when zoomed out, lot outlines in.
+      addNewPlanLayers(map);
 
       // ---- Flood zones (see src/lib/flood.js) ----
       // Five independently-toggled groups, one GeoJSON source each, all
@@ -4509,6 +4512,21 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         if (!p) return;
         spaPopup.setLngLat(e.lngLat).setHTML(spaPopupHtml(p)).addTo(map);
       });
+
+      // Click a new plan (outline or dot) -> plan number, rolls and window.
+      const newPlanPopup = new maplibregl.Popup({ closeButton: true });
+      for (const id of ['new-plans-fill', 'new-plans-point']) {
+        onLayerClick(map, id, (e) => {
+          if (map.getLayoutProperty(id, 'visibility') !== 'visible') return;
+          const p = e.features?.[0]?.properties;
+          if (!p) return;
+          newPlanPopup.setLngLat(e.lngLat).setHTML(newPlanPopupHtml(p)).addTo(map);
+        });
+        map.on('mouseenter', id, () => {
+          if (map.getLayoutProperty(id, 'visibility') === 'visible') setHoverCursor('pointer');
+        });
+        map.on('mouseleave', id, () => { setHoverCursor(''); });
+      }
 
       // Click a CLI polygon → popup listing every class slot the
       // polygon carries (A through F) with class number, percentage,

@@ -333,6 +333,10 @@ import {
   specialPlanningArea, bylawCellText, fetchSpecialPlanningAreas, setSpaData, setSpaVisible, spaInBounds,
 } from './lib/specialPlanningAreas.js';
 import {
+  fetchNewPlans, setNewPlansData, setNewPlansVisible, withAgeBins, filterByLots,
+  filterByCutoff, filterByKind, daysBefore, newPlanLegendRows, cleanLotBound,
+} from './lib/newPlans.js';
+import {
   addendaZoningLabelText, addendaZoningSourceNote, zoningBylawDate, zoningMinWidthM,
   subjectZoneCodesByArea,
 } from './lib/addendaZoning.js';
@@ -740,6 +744,12 @@ const $mlsToggle = document.getElementById('mls-toggle');
 const $unitLabelsToggle = document.getElementById('unit-labels-toggle');
 const $spaToggle = document.getElementById('spa-toggle');
 const $spaLegend = document.getElementById('spa-legend');
+const $newPlansToggle = document.getElementById('new-plans-toggle');
+const $newPlansLegend = document.getElementById('new-plans-legend');
+const $newPlansSince = document.getElementById('new-plans-since');
+const $newPlansLotsMin = document.getElementById('new-plans-lots-min');
+const $newPlansLotsMax = document.getElementById('new-plans-lots-max');
+const $newPlansOthers = document.getElementById('new-plans-others');
 // Flood zones (src/lib/flood.js). Five buttons of identical shape, so they
 // are looked up, wired and registered from FLOOD_GROUPS rather than spelled
 // out five times — the group list is the single source of truth.
@@ -3093,6 +3103,10 @@ $riskAreaToggle.addEventListener('click', () => toggleAuxOverlay('riskAreas'));
 $mlsToggle?.addEventListener('click', () => toggleAuxOverlay('mlsAreas'));
 $unitLabelsToggle?.addEventListener('click', () => toggleAuxOverlay('unitLabels'));
 $spaToggle?.addEventListener('click', () => toggleAuxOverlay('spa'));
+$newPlansToggle?.addEventListener('click', () => toggleAuxOverlay('newPlans'));
+for (const el of [$newPlansSince, $newPlansLotsMin, $newPlansLotsMax, $newPlansOthers]) {
+  el?.addEventListener('change', onNewPlansFilterChange);
+}
 for (const [key, btn] of $floodToggles) {
   btn?.addEventListener('click', () => toggleAuxOverlay(floodAuxKey(key)));
 }
@@ -11518,7 +11532,9 @@ async function refreshOverlayLayersForMuniChange() {
  * triggers the same join). Failures are non-fatal — the button reverts.
  */
 const auxLoaded = { contam: false, stations: false, flow: false, highways: false, riskAreas: false, muniParcels: false, tileDrainage: false, tileNetwork: false, irrigation: false, priorOutlines: false };
+auxLoaded.newPlans = false;
 const auxData   = { contam: null, stations: null, flow: null, highways: null, riskAreas: null, muniParcels: null, tileDrainage: null, tileNetwork: null, irrigation: null, priorOutlines: null };
+auxData.newPlans = null;
 // Tracks which muni's parcels are currently in the muni-parcels source so
 // we know whether to refetch when the user switches munis.
 let muniParcelsLoadedFor = null;
@@ -11774,6 +11790,13 @@ const AUX_META = {
   spa:         { btn: () => $spaToggle,          on: 'CentrePort SPA', off: 'CentrePort SPA', busy: 'Loading…',
                  fetch: () => fetchSpecialPlanningAreas(),     setData: (m, fc) => setSpaData(m, fc),
                  setVis: (m, v) => { setSpaVisible(m, v); if ($spaLegend) $spaLegend.hidden = !v; } },
+  // New Plans (lib/newPlans.js): a static same-origin file, fetched once and
+  // stamped with age bins; the Seen / Lots / Other controls filter it in
+  // place (applyNewPlans), so setData ignores the collection it is handed.
+  newPlans:    { btn: () => $newPlansToggle,     on: 'New Plans', off: 'New Plans', busy: 'Loading…',
+                 fetch: async () => withAgeBins(await fetchNewPlans(), toIsoDay(new Date())),
+                 setData: () => applyNewPlans(),
+                 setVis: (m, v) => { setNewPlansVisible(m, v); renderNewPlansLegend(v); } },
   // Assessment Parcels is the one overlay with nothing to fetch. Its fabric
   // is the province-wide PMTiles archive, already on the map as a vector
   // source that MapLibre range-requests per viewport, so turning the layer
@@ -11816,6 +11839,60 @@ const AUX_META = {
                  setData: (m, fc) => setPriorOutlinesData(m, fc),
                  setVis: (m, v) => { setPriorOutlinesVisible(m, v); if (v) refreshPriorOutlinesForResults(); } },
 };
+
+// ---------- New Plans ----------
+// What the overlay draws after its three filters. `straddling` counts plans
+// whose window crosses the Seen cutoff (kept whole: dated to a window, not a day).
+function newPlansShown() {
+  const all = auxData.newPlans;
+  if (!all) return { shown: null, straddling: 0 };
+  const days = Number($newPlansSince?.value);
+  const cutoff = Number.isFinite(days) && days > 0 ? daysBefore(toIsoDay(new Date()), days) : null;
+  const { fc, straddling } = filterByCutoff(filterByKind(all, !!$newPlansOthers?.checked), cutoff);
+  return { shown: filterByLots(fc, $newPlansLotsMin?.value, $newPlansLotsMax?.value), straddling };
+}
+
+function applyNewPlans() {
+  const { shown } = newPlansShown();
+  if (!shown || !map) return;
+  setNewPlansData(map, shown);
+  renderNewPlansLegend();
+}
+
+function onNewPlansFilterChange() {
+  // A typed bound that is not a whole number 1..9999 means "no limit": clear
+  // it so the box shows what is applied.
+  for (const el of [$newPlansLotsMin, $newPlansLotsMax]) {
+    if (el && el.value !== '' && cleanLotBound(el.value) == null) el.value = '';
+  }
+  if (auxLoaded.newPlans) applyNewPlans();
+}
+
+function renderNewPlansLegend(visible = auxOverlayOn('newPlans')) {
+  if (!$newPlansLegend) return;
+  const { shown, straddling } = newPlansShown();
+  $newPlansLegend.hidden = !visible || !shown;
+  if ($newPlansLegend.hidden) return;
+  const ul = $newPlansLegend.querySelector('ul');
+  const rows = newPlanLegendRows(shown).map((r) => {
+    const li = document.createElement('li');
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = r.color;
+    li.appendChild(swatch);
+    li.appendChild(document.createTextNode(`${r.label} (${r.count})`));
+    return li;
+  });
+  if (!rows.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Nothing matches the Seen and Lots filters';
+    rows.push(li);
+  }
+  ul.replaceChildren(...rows);
+  const meta = auxData.newPlans?._meta || {};
+  $newPlansLegend.title = `Parcel map compared from ${meta.first_snapshot || '?'} to ${meta.last_snapshot || '?'}.`
+    + (straddling ? ` ${straddling} shown plan${straddling === 1 ? '' : 's'} appeared in a window that crosses the Seen cutoff.` : '');
+}
 
 // ---------- Flood zones ----------
 // The five groups are the same aux overlay five times over — a static

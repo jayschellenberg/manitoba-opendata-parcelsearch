@@ -1357,6 +1357,32 @@
             <button id="spa-toggle" type="button" class="overlay-btn" aria-pressed="false" title="CentrePort SPA — the Inland Port Special Planning Area (CentrePort Canada, RM of Rosser). Zoning and development plan inside the dashed violet line are set by Manitoba Regulation 48/2016, not the Rosser by-law. Click inside it for the regulation.">
               <span class="overlay-btn-label">CentrePort SPA</span>
             </button>
+            <!-- New Plans (lib/newPlans.js): plans whose parcels first reached
+                 the provincial parcel map since the first archived snapshot,
+                 from public/new-plans.geojson (scripts/build-new-plans.mjs).
+                 Ported from the Winnipeg app, 2026-12-01. -->
+            <button id="new-plans-toggle" data-icon="🆕" type="button" class="overlay-btn" aria-pressed="false" title="New Plans — registered plans whose parcels first appeared on the provincial parcel map since February 2025, shaded green by how recently (dark = newest). Dots when zoomed out, lot outlines when zoomed in; click one for the plan number, the rolls and the dates it appeared between. New rolls come from the weekly parcel change history and the plan number from the MAO legal description. The province publishes no registration dates, so each plan is dated to a window. Verify at Land Titles.">
+              <span class="overlay-btn-label">New Plans</span>
+            </button>
+            <span class="overlay-subcontrol">
+              <span class="overlay-subcontrol-label" title="Show only plans first seen on the parcel map within this time. A plan is dated to a window between two snapshots, so one whose window straddles the cutoff is kept.">Seen</span>
+              <select id="new-plans-since" aria-label="New Plans: first seen within">
+                <option value="all" selected>Any time</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+                <option value="365">Last year</option>
+              </select>
+            </span>
+            <span class="overlay-subcontrol new-plans-lots">
+              <span class="overlay-subcontrol-label" title="Show only new plans with this many parcels. Blank = no limit. 2 to 2 picks out lot splits; 10 and up, larger subdivisions.">Lots</span>
+              <input type="number" id="new-plans-lots-min" min="1" max="9999" step="1" placeholder="min" aria-label="New Plans: minimum parcel count" />
+              <span aria-hidden="true">to</span>
+              <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum parcel count" />
+            </span>
+            <label class="overlay-subcontrol new-plans-others" title="Also draw, in grey, new rolls that are not a new plan: a new roll on a plan that has other, unchanged parcels, and a new roll whose legal description has no plan number (a quarter-section split, for example).">
+              <input type="checkbox" id="new-plans-others" />
+              <span class="overlay-subcontrol-label">Other new rolls</span>
+            </label>
             <!-- Changes pill — Off / Show / Filter. SHOW highlights the RESULT
                  PARCELS that carry a zoning or development-plan amendment
                  (amber fill + outline, driven by the `_changesText` stamp the
@@ -1762,6 +1788,11 @@
         <ul>
           <li><span class="swatch swatch-dashed" data-line="dashed"></span>Inland Port SPA (CentrePort), M.R. 48/2016</li>
         </ul>
+      </div>
+      <!-- New Plans. Rows filled by main.js (renderNewPlansLegend). -->
+      <div id="new-plans-legend" class="map-legend new-plans-legend" hidden>
+        <strong>New Plans (first on the parcel map)</strong>
+        <ul></ul>
       </div>
       <div id="masc-legend" class="map-legend masc-legend" hidden>
         <strong>MASC soil rating</strong>

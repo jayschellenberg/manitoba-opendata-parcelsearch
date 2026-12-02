@@ -7,8 +7,10 @@
 #   3. commit + push mb-parcel-history   ONLY the changes/ path; other work in
 #                                         that clone (du-snapshots, a snapshot in
 #                                         progress) is left alone
+#   3b. rebuild web/public/new-plans.geojson (New Plans overlay; non-fatal)
 #   4. re-pin HISTORICAL_CDN in web/src/arcgis.js to the new commit
-#      (history-pin-lib.ps1), commit + push the app -> Vercel redeploys
+#      (history-pin-lib.ps1), commit + push the app with the new-plans file
+#      -> Vercel redeploys
 #
 # Run by mao-assembly/refresh-monthly-wrapper.ps1 (Sundays) right after
 # build_parcel_history.R and build_lineage.R --tables. Safe to run by hand.
@@ -116,11 +118,23 @@ try {
   $sha = (& git -C $HistRepo rev-parse HEAD).Trim()
   Log "mb-parcel-history pushed at $sha"
 
+  # 3b. New Plans overlay data (web/scripts/build-new-plans.mjs): new rolls
+  #     from the shards just built, plan numbers from the local legal index,
+  #     outlines from the live ROLL_ENTRY layer. Non-fatal: a failure keeps
+  #     last week's file, and the script leaves the file alone when nothing
+  #     changed. It rides in the re-pin commit below.
+  Log '== build-new-plans.mjs =='
+  $npOut = & npm --prefix (Join-Path $root 'web') run refresh:new-plans 2>&1 | ForEach-Object { "$_" }
+  $npCode = $LASTEXITCODE
+  $npOut | ForEach-Object { Add-Content -Path $log -Value $_ }
+  if ($npCode -ne 0) { Log "new plans rebuild failed (exit $npCode) - keeping the previous file (non-fatal)" }
+
   # 4. Re-pin the app and deploy.
   $changed = Set-HistoryPin $ArcgisJs $sha
   if (-not $changed) { Log "app pin already at $sha"; exit 0 }
-  Invoke-Git $AppRepo @('add', '--', 'web/src/arcgis.js') | Out-Null
-  Invoke-Git $AppRepo @('commit', '-m', "Weekly: repoint historical CDN to mb-parcel-history@$($sha.Substring(0,7)) (parcel change history)", '--', 'web/src/arcgis.js') | Out-Null
+  $appPaths = @('web/src/arcgis.js', 'web/public/new-plans.geojson')
+  Invoke-Git $AppRepo (@('add', '--') + $appPaths) | Out-Null
+  Invoke-Git $AppRepo (@('commit', '-m', "Weekly: repoint historical CDN to mb-parcel-history@$($sha.Substring(0,7)) (parcel change history)", '--') + $appPaths) | Out-Null
   if ($script:GitCode -ne 0) { Die 'app commit' 'git commit of the re-pin failed -- see log.' }
   Sync-BeforePush $AppRepo 'app'
   Invoke-Git $AppRepo @('push', 'origin', 'HEAD') | Out-Null
