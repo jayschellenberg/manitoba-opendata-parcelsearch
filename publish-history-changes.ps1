@@ -71,12 +71,14 @@ function Invoke-Git([string]$repo, [string[]]$gitArgs) {
   $out | ForEach-Object { Add-Content -Path $log -Value $_ }
   return $out
 }
-# Rebase onto origin before pushing: PRs merged on GitHub leave the local main
-# behind and a plain push is rejected (2026-11-29). See git-sync-lib.ps1.
-function Sync-BeforePush([string]$repo, [string]$what) {
-  $s = Sync-GitBeforePush $repo
+# Rebase onto origin, push, and if origin moved in between (a PR merged on
+# GitHub -- the 2026-11-29 failure), rebase again and retry, up to 3 tries.
+# See Push-GitWithRetry in git-sync-lib.ps1.
+function Push-WithRetry([string]$repo, [string]$what) {
+  $s = Push-GitWithRetry $repo
   $s.Output | ForEach-Object { Add-Content -Path $log -Value $_ }
-  if (-not $s.Ok) { Die "$what sync" $s.Reason }
+  if (-not $s.Ok) { Die "$what push" $s.Reason }
+  Log "${what}: $($s.Reason)"
 }
 
 try {
@@ -112,9 +114,8 @@ try {
   Log "mb-parcel-history: committing $(@($staged).Count) file(s) under changes/"
   Invoke-Git $HistRepo @('commit', '-m', "Weekly parcel change history ($ts)", '--', 'changes') | Out-Null
   if ($script:GitCode -ne 0) { Die 'history commit' 'git commit failed in mb-parcel-history -- see log.' }
-  Sync-BeforePush $HistRepo 'history'
-  Invoke-Git $HistRepo @('push', 'origin', 'HEAD') | Out-Null
-  if ($script:GitCode -ne 0) { Die 'history push' 'git push failed in mb-parcel-history -- see log.' }
+  Push-WithRetry $HistRepo 'history'
+  # Read AFTER the push: a retry rebases, which changes the commit's sha.
   $sha = (& git -C $HistRepo rev-parse HEAD).Trim()
   Log "mb-parcel-history pushed at $sha"
 
@@ -136,9 +137,7 @@ try {
   Invoke-Git $AppRepo (@('add', '--') + $appPaths) | Out-Null
   Invoke-Git $AppRepo (@('commit', '-m', "Weekly: repoint historical CDN to mb-parcel-history@$($sha.Substring(0,7)) (parcel change history)", '--') + $appPaths) | Out-Null
   if ($script:GitCode -ne 0) { Die 'app commit' 'git commit of the re-pin failed -- see log.' }
-  Sync-BeforePush $AppRepo 'app'
-  Invoke-Git $AppRepo @('push', 'origin', 'HEAD') | Out-Null
-  if ($script:GitCode -ne 0) { Die 'app push' 'git push of the re-pin failed -- see log.' }
+  Push-WithRetry $AppRepo 'app'
   Log 'app re-pinned and pushed -- Vercel will redeploy'
   Log '=== complete ==='
   exit 0

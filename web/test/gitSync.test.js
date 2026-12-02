@@ -58,6 +58,10 @@ const SCHEDULED = [
 const PUSH = /(&\s*git\b[^\n]*\spush\b|^\s*git\s+push\b|Invoke-HistGit\s+push\b|@\('push')/gm;
 // A call (not the definition) of the sync helper or a script's wrapper of it.
 const SYNC = /Sync-(?:Git)?BeforePush\s+\$/g;
+// A call of Push-GitWithRetry (git-sync-lib.ps1) or a script's wrapper of it:
+// a push that syncs first by itself, and syncs and retries if origin moves
+// mid-push. Counts as a push that needs no separate sync.
+const RETRY_PUSH = /Push-(?:Git)?WithRetry\s+\$/g;
 
 for (const name of SCHEDULED) {
   const src = stripPsComments(fs.readFileSync(path.join(repo, name), 'utf8'));
@@ -70,7 +74,8 @@ for (const name of SCHEDULED) {
   test(`${name}: every push is preceded by a sync`, () => {
     const pushes = [...src.matchAll(PUSH)].map((m) => m.index);
     const syncs = [...src.matchAll(SYNC)].map((m) => m.index);
-    assert.ok(pushes.length >= 1, `${name}: found no git push -- has the push moved?`);
+    const retryPushes = [...src.matchAll(RETRY_PUSH)].length;
+    assert.ok(pushes.length + retryPushes >= 1, `${name}: found no git push -- has the push moved?`);
     let prev = -1;
     for (const at of pushes) {
       const line = src.slice(0, at).split('\n').length;
@@ -80,6 +85,14 @@ for (const name of SCHEDULED) {
     }
   });
 }
+
+test('publish-history-changes.ps1 pushes with retry (origin can move mid-push)', () => {
+  const src = stripPsComments(fs.readFileSync(path.join(repo, 'publish-history-changes.ps1'), 'utf8'));
+  assert.equal([...src.matchAll(/Push-WithRetry\s+\$/g)].length, 2,
+    'both the history push and the app re-pin push should go through Push-WithRetry');
+  assert.match(src, /Push-GitWithRetry\s+\$/, 'Push-WithRetry should wrap Push-GitWithRetry');
+  assert.equal([...src.matchAll(PUSH)].length, 0, 'a bare git push here would skip the retry');
+});
 
 test('the lib checks for conflicted autostash (git exits 0 there)', () => {
   const lib = stripPsComments(fs.readFileSync(path.join(repo, 'git-sync-lib.ps1'), 'utf8'));
