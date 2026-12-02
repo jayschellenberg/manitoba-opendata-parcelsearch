@@ -391,7 +391,7 @@ import {
   historyMuniNoForName, historicalRollFeatures,
 } from './lib/parcelHistory.js';
 import { computeSizeChanges } from './lib/sizeChange.js';
-import { indexHistoricalGeometry, applyHistoricalGeometry, snapshotOnlyFeatures } from './lib/historicalHighlight.js';
+import { indexHistoricalGeometry, applyHistoricalGeometry, snapshotOnlyFeatures, existedAsOf } from './lib/historicalHighlight.js';
 import { withholdChangedGeometry, withheldNote } from './lib/withheldGeometry.js';
 import { clearAllCache as clearAllCacheModule } from './cache.js';
 import { getManifest, getManifestSync } from './manifest.js';
@@ -7125,11 +7125,30 @@ async function runSearch() {
         parcelFc = { ...parcelFc, features: [...(parcelFc.features || []), ...asOfOnly] };
       }
     }
+    // ...and answers for that date only: a roll created since (the lot a
+    // subdivision added) did not exist then, so it is left out rather than
+    // drawn with today's boundary beside the as-of ones. Every kind of
+    // search, within the municipality the snapshot is loaded for.
+    let createdSince = [];
+    if (historicalActive && historicalGeomByKey) {
+      const asOf = existedAsOf(parcelFc, historicalGeomByKey, { canonicalRoll });
+      if (asOf.dropped.length) {
+        createdSince = asOf.dropped;
+        parcelFc = { ...parcelFc, features: asOf.features };
+      }
+    }
+    const createdSinceNote = createdSince.length
+      ? `${createdSince.length} left out, created after ${historicalLoadedSnap}`
+        + ` (roll ${createdSince.slice(0, 3).map(displayRoll).join(', ')}${createdSince.length > 3 ? ` +${createdSince.length - 3} more` : ''})`
+      : '';
     // A roll MAO knows but ROLL_ENTRY hasn't mapped yet (a new subdivision,
     // a fresh split) comes back as an approximate pin rather than "not
     // found" — see lib/unmappedRolls.js. Added before the legal join below so
     // the stand-in rows get their Legal / Title cells like any other parcel.
-    if (!hasList && !hasLegalSearch && !waterPre?.applied && isRollOnlySearch(inputs)) {
+    // Not under an as-of date for this municipality: a pin placed from
+    // today's roll says nothing about the snapshot.
+    const asOfScoped = historicalActive && historicalLoadedMuni === inputs.municipality;
+    if (!hasList && !hasLegalSearch && !waterPre?.applied && !asOfScoped && isRollOnlySearch(inputs)) {
       const stillMissing = missingRollsFromResults(inputs.roll, parcelFc);
       if (stillMissing.length > 0) {
         setCount('Checking the assessment roll for parcels not yet mapped…');
@@ -7248,11 +7267,17 @@ async function runSearch() {
     const isBulkRollSearch = rollList.length > 1;
     let missingRolls = [];
     if (isBulkRollSearch) {
-      missingRolls = missingRollsFromResults(inputs.roll, parcelFc);
+      // A roll left out as created since the as-of date was found; it is
+      // reported by its own note, not as "not found".
+      const sinceSet = new Set(createdSince.map(canonicalRoll));
+      missingRolls = missingRollsFromResults(inputs.roll, parcelFc)
+        .filter((r) => !sinceSet.has(canonicalRoll(r)));
     }
 
     if (n === 0) {
-      if (hasList) {
+      if (createdSinceNote) {
+        setCount(`No parcels found as of ${historicalLoadedSnap}: ${createdSinceNote}. Turn Historical off to search today’s roll.`);
+      } else if (hasList) {
         setCount(`No parcels returned from Roll Entry for any of the ${listParcelKeys.length} imported list rows. Check that the rolls are current in MAO.`);
       } else if (isBulkRollSearch) {
         setCount(`No parcels found. None of the ${rollList.length} rolls matched in this municipality. Try removing filters or changing municipality.`);
@@ -7274,6 +7299,7 @@ async function runSearch() {
     if (unmappedNote) capNotes.push(unmappedNote);
     const asOfOnlyNote = snapshotOnlyNote(parcelFc.features);
     if (asOfOnlyNote) capNotes.push(asOfOnlyNote);
+    if (createdSinceNote) capNotes.push(createdSinceNote);
     // List-import mode gets its own label that frames N as
     // "of the imported list", folding the resolver's unresolved
     // count into the tail so the user sees the full pipeline at a

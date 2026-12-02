@@ -91,8 +91,13 @@ test('the roll-number layer and the badges read one size table', () => {
 });
 
 test('Assessment Parcels on/off re-places the badges', () => {
-  assert.match(fnBodyOf('setMuniParcelsVisible'), /repositionParcelNumbers\(map\)/,
+  // The toggle hands the label layers to applyParcelLabelVisibility (which
+  // also swaps in the as-of labels under the Historical overlay), and that
+  // is what re-places the badges.
+  assert.match(fnBodyOf('setMuniParcelsVisible'), /applyParcelLabelVisibility\(map\)/,
     'toggling the roll numbers leaves the badges where they were');
+  assert.match(fnBodyOf('applyParcelLabelVisibility'), /repositionParcelNumbers\(map\)/,
+    'changing which roll numbers draw leaves the badges where they were');
 });
 
 const passed = results.filter(Boolean).length;

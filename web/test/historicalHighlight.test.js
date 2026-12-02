@@ -9,6 +9,8 @@ import {
   indexHistoricalGeometry,
   applyHistoricalGeometry,
   snapshotOnlyFeatures,
+  existedAsOf,
+  asOfLabelPoints,
 } from '../src/lib/historicalHighlight.js';
 
 const results = [];
@@ -257,6 +259,95 @@ test('nothing matches, no test given, or no shard: nothing added', () => {
   assert.deepEqual(snapshotOnlyFeatures(shard, liveNow, () => false, { canonicalRoll }), []);
   assert.deepEqual(snapshotOnlyFeatures(shard, liveNow, null, { canonicalRoll }), []);
   assert.deepEqual(snapshotOnlyFeatures(null, liveNow, () => true, { canonicalRoll }), []);
+});
+
+console.log('historicalHighlight.js — existedAsOf');
+
+test('a roll created since the as-of date is left out; the rest keep their order', () => {
+  const idx = indexHistoricalGeometry({ features: [
+    parcel('BRANDON (CITY)', '562264.000', sq(0, 0, 10)),
+    parcel('BRANDON (CITY)', '100.000', sq(20, 20, 1)),
+  ] }, { canonicalRoll });
+  const fc = { features: [
+    parcel('BRANDON (CITY)', '562264', sq(0, 0, 1)),
+    parcel('BRANDON (CITY)', '562314.000', sq(5, 5, 1)),            // carved off since
+    parcel('BRANDON (CITY)', '562314.000', sq(5, 5, 1)),            // same roll twice
+    parcel('BRANDON (CITY)', '100.000', sq(20, 20, 1)),
+  ] };
+  const r = existedAsOf(fc, idx, { canonicalRoll });
+  assert.deepEqual(r.features.map((f) => f.properties.Roll_No_Txt), ['562264', '100.000']);
+  assert.deepEqual(r.dropped, ['562314.000']);
+});
+
+test('other municipalities and rows taken from the snapshot are never judged', () => {
+  const idx = indexHistoricalGeometry({ features: [parcel('BRANDON (CITY)', '100.000', sq(0, 0, 1))] }, { canonicalRoll });
+  const fc = { features: [
+    parcel('HANOVER (RM)', '999.000', sq(50, 50, 1)),
+    parcel('BRANDON (CITY)', '10652.000', sq(3, 3, 1), { _asOfOnly: true }),
+    parcel('', '5.000', sq(1, 1, 1)),
+  ] };
+  const r = existedAsOf(fc, idx, { canonicalRoll });
+  assert.equal(r.features.length, 3);
+  assert.deepEqual(r.dropped, []);
+});
+
+test('no snapshot loaded: everything is kept', () => {
+  const fc = { features: [parcel('BRANDON (CITY)', '1.000', sq(0, 0, 1))] };
+  assert.equal(existedAsOf(fc, null, { canonicalRoll }).features.length, 1);
+  assert.equal(existedAsOf(fc, new Map(), { canonicalRoll }).features.length, 1);
+  assert.deepEqual(existedAsOf(null, new Map(), { canonicalRoll }).features, []);
+});
+
+console.log('historicalHighlight.js — asOfLabelPoints');
+
+test('one point per roll, inside the lot, with the label fields', () => {
+  const fc = { features: [
+    parcel('BRANDON (CITY)', '10652.000', sq(0, 0, 2), { Property_Address: '338 10TH ST' }),
+    parcel('BRANDON (CITY)', '10686.000', sq(0, 2, 1), { Property_Address: '332 10TH ST' }),
+  ] };
+  const out = asOfLabelPoints(fc, {
+    rollDisplay: (r) => String(r).replace(/[.]000$/, ''),
+    civicAddress: (a) => a,
+    acres: () => 0.14,
+  });
+  assert.equal(out.features.length, 2);
+  const a = out.features[0];
+  assert.deepEqual(a.geometry, { type: 'Point', coordinates: [1, 1] });
+  assert.deepEqual(a.properties, {
+    Roll_No_Txt: '10652.000', Muni_Name_With_Typ: 'BRANDON (CITY)',
+    _rollDisplay: '10652', _civicAddress: '338 10TH ST', _acres: 0.14,
+  });
+  assert.equal(out.features[1].properties._civicAddress, '332 10TH ST');
+});
+
+test('a roll in several parts is labelled once, on its largest part', () => {
+  const fc = { features: [
+    parcel('BRANDON (CITY)', '100.000', sq(0, 0, 1)),
+    parcel('BRANDON (CITY)', '100.000', sq(10, 10, 4)),
+  ] };
+  const out = asOfLabelPoints(fc);
+  assert.equal(out.features.length, 1);
+  assert.deepEqual(out.features[0].geometry.coordinates, [12, 12]);
+});
+
+test('an L-shaped lot gets a point on its own land, not in the notch', () => {
+  // L: 4 wide along the bottom, 1 wide up the left side. The bounding-box
+  // centre (2, 2) is in the notch.
+  const L = { type: 'Polygon', coordinates: [[[0, 0], [4, 0], [4, 1], [1, 1], [1, 4], [0, 4], [0, 0]]] };
+  const out = asOfLabelPoints({ features: [parcel('X (RM)', '7.000', L)] });
+  assert.deepEqual(out.features[0].geometry.coordinates, [0.5, 2]);
+});
+
+test('no address, no acreage, no geometry', () => {
+  const out = asOfLabelPoints({ features: [
+    parcel('X (RM)', '1.000', sq(0, 0, 2)),
+    parcel('X (RM)', '2.000', null),
+    parcel('X (RM)', '', sq(0, 0, 2)),
+  ] });
+  assert.equal(out.features.length, 1);
+  assert.equal(out.features[0].properties._civicAddress, '');
+  assert.equal(out.features[0].properties._acres, 0.1);
+  assert.deepEqual(asOfLabelPoints(null).features, []);
 });
 
 const passed = results.reduce((a, b) => a + b, 0);

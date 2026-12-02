@@ -195,6 +195,13 @@ with the same content as its click popup (roll, address, area, assessment
 then and now, size change, lineage), whether or not the Parcels context layer
 is drawing. Today's parcel tooltips stand down over it, so two boxes naming
 two rolls never show at once; turn Historical off to hover today's parcels.
+A prior outline under the pointer (the Prior outlines overlay, or a sale's
+outline) reads in that same box, under the parcel's own lines, instead of
+in a second one. The roll and address labels follow the date too: while a
+snapshot is loaded, today's Assessment Parcels labels give way to the
+snapshot's own, in the overlay's amber-brown, so a lot consolidated or split
+since is named as it was (they show whenever Assessment Parcels or the
+Historical Parcels layer is on).
 
 With **Show** on, the main **Search** covers the As of date as well as today
 (2026-12-02): a roll or address search of the selected municipality also
@@ -204,7 +211,10 @@ Those rows are tagged `(as of <date>)` in the Roll # cell, the Parcel Summary
 title and the map popup, and carry the snapshot's address, value and area; the
 status line counts them and says when the roll has since been retired (the
 change history names the roll that took its land). Today's rows are unchanged
-and still redrawn with their as-of boundary. It applies to roll and address
+and still redrawn with their as-of boundary, and a roll created after the
+As of date is left out of the results (the status line counts those and names
+the first few), so everything listed and highlighted existed on that date.
+Adding snapshot-only rows applies to roll and address
 searches only: legal, zoning, amendment and water filters cannot be answered
 from a snapshot, and imported lists stay on today's roll
 (`snapshotOnlyFeatures` in `web/src/lib/historicalHighlight.js`). This

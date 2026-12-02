@@ -219,3 +219,118 @@ export function snapshotOnlyFeatures(shardFc, liveFc, matches, {
   }
   return out;
 }
+
+/**
+ * Split a result set by whether each parcel existed on the as-of date.
+ *
+ * With the Historical overlay on, a search answers for the snapshot date:
+ * a roll created since (the lot a subdivision added) is not part of that
+ * answer, so it is left out of the results rather than drawn with today's
+ * boundary beside the as-of ones.
+ *
+ * Only parcels of a municipality the index holds are judged. A parcel of
+ * any other municipality is out of the snapshot's scope and is kept, as is
+ * a row that is itself the snapshot's (`_asOfOnly`) or has no key.
+ *
+ * @param {object} fc  result parcels
+ * @param {Map<string,object>} geomByKey  from indexHistoricalGeometry
+ * @returns {{features: object[], dropped: string[]}}
+ *   `features` in their original order; `dropped` the distinct rolls left
+ *   out, as Roll_No_Txt.
+ */
+export function existedAsOf(fc, geomByKey, { canonicalRoll = identityRoll } = {}) {
+  const features = fc?.features || [];
+  if (!features.length || !geomByKey || geomByKey.size === 0) return { features, dropped: [] };
+  const kept = [];
+  const dropped = [];
+  const seen = new Set();
+  for (const f of features) {
+    const p = f?.properties;
+    const key = p && !p._asOfOnly ? muniRollKey(p.Muni_Name_With_Typ, p.Roll_No_Txt, canonicalRoll) : '';
+    if (!key || geomByKey.has(key) || !hasMuniOf(geomByKey, key)) { kept.push(f); continue; }
+    if (!seen.has(key)) { seen.add(key); dropped.push(String(p.Roll_No_Txt)); }
+  }
+  return { features: kept, dropped };
+}
+
+/** [minX, minY, maxX, maxY] of one polygon's outer ring. */
+function ringBox(ring) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const [x, y] of ring) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; }
+  return [a, b, c, d];
+}
+
+/**
+ * A point inside a polygon (rings as GeoJSON coordinates): the middle of the
+ * widest stretch of interior along the horizontal line through the middle of
+ * its bounding box. Holes count as exterior (even-odd across every ring), so
+ * an L-shaped lot or one with a hole still gets a point on its own land.
+ */
+function innerPoint(rings) {
+  const [, minY, , maxY] = ringBox(rings[0]);
+  const y = (minY + maxY) / 2;
+  const xs = [];
+  for (const ring of rings) {
+    for (let i = 0; i + 1 < ring.length; i++) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[i + 1];
+      if ((y1 > y) !== (y2 > y)) xs.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
+    }
+  }
+  xs.sort((p, q) => p - q);
+  let best = null;
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
+  }
+  return best ? [(best[0] + best[1]) / 2, y] : null;
+}
+
+/**
+ * Label points for a snapshot's parcels: one per roll, inside the largest
+ * part of the roll's outline, carrying the fields the Assessment Parcels
+ * label layers read (`_rollDisplay`, `_civicAddress`, `_acres`). With the
+ * Historical overlay on, these replace today's roll and address labels, so
+ * a lot that has since been consolidated or split is named as it was.
+ *
+ * The three field builders are injected (the app's own rollDisplay,
+ * civicAddressOrEmpty and area function) to keep this dependency-free.
+ *
+ * @param {object} fc  historical parcels FeatureCollection, one muni
+ * @returns {object}   FeatureCollection of Points
+ */
+export function asOfLabelPoints(fc, { rollDisplay = identityRoll, civicAddress = (a) => a || '', acres = () => null } = {}) {
+  const byRoll = new Map();       // roll -> { feature, rings, size }
+  for (const f of fc?.features || []) {
+    const p = f?.properties;
+    const g = f?.geometry;
+    const roll = p?.Roll_No_Txt;
+    if (!roll || !g || !Array.isArray(g.coordinates)) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for (const rings of polys) {
+      if (!rings?.[0]?.length) continue;
+      const [a, b, c, d] = ringBox(rings[0]);
+      const size = (c - a) * (d - b);
+      const have = byRoll.get(roll);
+      if (!have || size > have.size) byRoll.set(roll, { feature: have?.feature || f, rings, size });
+    }
+  }
+  const features = [];
+  for (const [roll, { feature, rings }] of byRoll) {
+    const pt = innerPoint(rings);
+    if (!pt) continue;
+    const p = feature.properties;
+    const ac = Number(acres(feature));
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: pt },
+      properties: {
+        Roll_No_Txt: roll,
+        Muni_Name_With_Typ: p.Muni_Name_With_Typ ?? null,
+        _rollDisplay: rollDisplay(roll) ?? String(roll),
+        _civicAddress: civicAddress(p.Property_Address) || '',
+        _acres: Number.isFinite(ac) && ac > 0 ? ac : 0.1,
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}

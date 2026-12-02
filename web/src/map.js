@@ -66,7 +66,8 @@ import { salePointFeatures } from './lib/salePoints.js';
 import { createReachableHover } from './lib/reachableHover.js';
 import { approxFitMaxZoom, unmappedPlacementText, maoLinkTitle } from './lib/unmappedRolls.js';
 import { yieldToOverlay, duLabelFilter, duLabelTextField } from './lib/overlayHighlight.js';
-import { rollDisplay } from './lib/parcelLabelFields.js';
+import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
+import { asOfLabelPoints } from './lib/historicalHighlight.js';
 import { dimensionLabelFeatures, dimsSideFilter, DIMS_MIN_ZOOM } from './lib/parcelDimensions.js';
 import { zoningBylawText, devPlanBylawText } from './lib/amendment.js';
 import { WAYBACK_VERSIONS, waybackTileUrl } from './lib/wayback.js';
@@ -2804,6 +2805,28 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         },
       });
 
+      // As-of twins of the two label layers above, for the Historical
+      // overlay: same placement and sizes, drawn from the loaded snapshot's
+      // own parcels (lib/historicalHighlight.js asOfLabelPoints) in the
+      // overlay's amber-brown. While a snapshot is loaded they stand in for
+      // today's labels (applyParcelLabelVisibility), so a lot consolidated
+      // or split since is named as it was on that date.
+      map.addSource('historical-labels', { type: 'geojson', data: emptyFc() });
+      for (const [from, id] of [['muni-parcels-label', 'historical-parcels-label'],
+        ['muni-parcels-civic-label', 'historical-parcels-civic-label']]) {
+        const spec = map.getStyle().layers.find((l) => l.id === from);
+        if (!spec) continue;
+        const { 'source-layer': _sourceLayer, filter: _filter, ...rest } = spec;
+        map.addLayer({
+          ...rest,
+          id,
+          source: 'historical-labels',
+          ...(from === 'muni-parcels-civic-label' ? { filter: ['!=', ['get', '_civicAddress'], ''] } : {}),
+          layout: { ...rest.layout, visibility: 'none' },
+          paint: { ...rest.paint, 'text-color': '#92400e' },
+        });
+      }
+
       // Dwelling Units (lib/dwellingUnits.js): unit counts per location, from
       // the parcel tiles' own `parcels-du` source-layer. Must follow the
       // source above; an archive built before the layer existed draws nothing.
@@ -3695,6 +3718,8 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       if (map.getLayer('section-grid-tiles-label'))  map.moveLayer('section-grid-tiles-label');
       if (map.getLayer('muni-parcels-civic-label'))  map.moveLayer('muni-parcels-civic-label');
       if (map.getLayer('muni-parcels-label'))        map.moveLayer('muni-parcels-label');
+      if (map.getLayer('historical-parcels-civic-label')) map.moveLayer('historical-parcels-civic-label');
+      if (map.getLayer('historical-parcels-label'))  map.moveLayer('historical-parcels-label');
       // Multi-family unit counts go above the roll numbers: while that overlay
       // is on, "how many units" is the question being asked of the map, and a
       // count hidden behind a roll number would be the one number you turned
@@ -4399,6 +4424,9 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           const p = e.features?.[0]?.properties;
           if (!p) return;
           setHoverCursor('pointer');
+          // Over an as-of parcel the one hover box is that parcel's, and it
+          // carries this outline's lines itself (see the as-of hover below).
+          if (asOfParcelAt(e.point)) { priorHoverPopup.remove(); return; }
           priorHoverPopup.setLngLat(e.lngLat).setHTML(priorOutlineHtml(p, priorOutlineIndex)).addTo(map);
         });
         map.on('mouseleave', layerId, () => { priorHoverPopup.remove(); setHoverCursor(''); });
@@ -4472,6 +4500,26 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           key += `|${block.length}|${f.properties?.ZONE ?? f.properties?.DES_NAME ?? ''}`;
           break;
         }
+        // A prior outline under the pointer (Prior outlines overlay, or a
+        // sale's outline) reads in this same box rather than in a second one.
+        const priorLayers = ['prior-outlines-hit', 'sale-prior-outlines-hit'].filter((id) =>
+          map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
+        const seenPrior = new Set();
+        // A line is hit a few pixels either side, so on a shared boundary the
+        // neighbour's outline is in reach too: this parcel's own outlines
+        // win, and a neighbour's shows only when this parcel has none.
+        let priorHits = priorLayers.length ? map.queryRenderedFeatures(e.point, { layers: priorLayers }) : [];
+        const ownPrior = priorHits.filter((f) => f.properties?.roll === p.Roll_No_Txt);
+        if (ownPrior.length) priorHits = ownPrior;
+        for (const f of priorHits) {
+          const q = f.properties || {};
+          const id = `${q.roll}|${q.fs}`;
+          if (seenPrior.has(id) || seenPrior.size >= 3) continue;
+          seenPrior.add(id);
+          html += `<div class="parcel-popup" style="margin-top:5px;border-top:1px solid #eee;padding-top:4px">${priorOutlineHtml(q, priorOutlineIndex)}</div>`;
+          key += `|prior:${id}`;
+        }
+        if (seenPrior.size) priorHoverPopup.remove();
         asOfHover.hoverTo({ key, html, lngLat: e.lngLat, fit: true }, e.point);
       });
       map.on('mouseleave', 'historical-parcels-hit', (e) => {
@@ -5019,9 +5067,12 @@ const ROLL_BADGE_GAP = 3;
 /** True while the Assessment Parcels roll numbers are drawing — the layer
  *  is on and the camera is past its minzoom. */
 function rollLabelsShown(map) {
-  const layer = map.getLayer('muni-parcels-label');
-  return !!layer && map.getLayoutProperty('muni-parcels-label', 'visibility') === 'visible' &&
-    map.getZoom() >= (layer.minzoom ?? 0);
+  // Today's roll numbers, or their as-of twins under the Historical overlay.
+  return ['muni-parcels-label', 'historical-parcels-label'].some((id) => {
+    const layer = map.getLayer(id);
+    return !!layer && map.getLayoutProperty(id, 'visibility') === 'visible' &&
+      map.getZoom() >= (layer.minzoom ?? 0);
+  });
 }
 
 // The callout's anchor dot: circle-radius 3 + 1.25 stroke on
@@ -6072,8 +6123,28 @@ function wireJumpToList(popup, rowKey, onFeatureClick) {
 
 export function setMuniParcelsVisible(map, visible) {
   const v = visible ? 'visible' : 'none';
-  for (const id of ['muni-parcels-fill', 'muni-parcels-line', 'muni-parcels-label', 'muni-parcels-civic-label']) {
+  for (const id of ['muni-parcels-fill', 'muni-parcels-line']) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
+  }
+  muniLabelsWanted = !!visible;
+  applyParcelLabelVisibility(map);
+}
+
+// Which roll / address labels draw. Today's (the Assessment Parcels layer's)
+// and the as-of ones never show together: while a snapshot is loaded the
+// as-of labels take over, whenever today's would show or the snapshot's own
+// Parcels layer is drawing.
+let muniLabelsWanted = false;      // Assessment Parcels is on
+let asOfLabelsLoaded = false;      // a snapshot's parcels are loaded
+let asOfParcelsLayerOn = false;    // Historical > Layers > Parcels is on
+function applyParcelLabelVisibility(map) {
+  const today = muniLabelsWanted && !asOfLabelsLoaded;
+  const asOf = asOfLabelsLoaded && (muniLabelsWanted || asOfParcelsLayerOn);
+  for (const [ids, on] of [[['muni-parcels-label', 'muni-parcels-civic-label'], today],
+    [['historical-parcels-label', 'historical-parcels-civic-label'], asOf]]) {
+    for (const id of ids) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    }
   }
   // The badges sit above the roll numbers only while those draw.
   repositionParcelNumbers(map);
@@ -6297,6 +6368,11 @@ export function setHistoricalData(map, data = {}) {
   if ('currentUrls' in data) historicalCurrentUrls = data.currentUrls;
   const set = (srcId, fc) => { const s = map.getSource(srcId); if (s) s.setData(fc || emptyFc()); };
   set('historical-parcels', data.parcels);
+  set('historical-labels', data.parcels ? asOfLabelPoints(data.parcels, {
+    rollDisplay, civicAddress: civicAddressOrEmpty, acres: (f) => turfArea(f) / 4046.8564224,
+  }) : null);
+  asOfLabelsLoaded = !!data.parcels;
+  applyParcelLabelVisibility(map);
   if (map.getLayer('historical-parcels-hit')) {
     map.setLayoutProperty('historical-parcels-hit', 'visibility', data.parcels ? 'visible' : 'none');
   }
@@ -6419,6 +6495,7 @@ export function setHistoricalLayerVisible(map, key, on) {
   for (const id of HISTORICAL_LAYER_IDS[key] || []) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
   }
+  if (key === 'parcels') { asOfParcelsLayerOn = !!on; applyParcelLabelVisibility(map); }
 }
 
 /**
@@ -6434,6 +6511,8 @@ export function setHistoricalVisible(map, on) {
   }
   if (!on) {
     hideAsOfHover?.();
+    asOfLabelsLoaded = false;
+    applyParcelLabelVisibility(map);
     if (map.getLayer('historical-parcels-hit')) map.setLayoutProperty('historical-parcels-hit', 'visibility', 'none');
   }
 }
