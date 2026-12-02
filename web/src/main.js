@@ -394,7 +394,7 @@ import {
   historyMuniNoForName, historicalRollFeatures,
 } from './lib/parcelHistory.js';
 import { computeSizeChanges } from './lib/sizeChange.js';
-import { indexHistoricalGeometry, applyHistoricalGeometry } from './lib/historicalHighlight.js';
+import { indexHistoricalGeometry, applyHistoricalGeometry, snapshotOnlyFeatures } from './lib/historicalHighlight.js';
 import { searchHistoricalIndex } from './lib/historicalSearch.js';
 import { withholdChangedGeometry, withheldNote } from './lib/withheldGeometry.js';
 import { clearAllCache as clearAllCacheModule } from './cache.js';
@@ -5229,6 +5229,8 @@ $municipality.addEventListener('change', () => {
   // the right place before running a search. Skipped if either the
   // boundaries FC hasn't loaded yet or the selection cleared.
   zoomMapToSelectedMuni();
+  // With no results, Prior outlines is scoped to this dropdown.
+  refreshPriorOutlinesForResults();
 });
 
 /**
@@ -7118,6 +7120,16 @@ async function runSearch() {
       setCount(`Search failed: ${err.message}`);
       return;
     }
+    // With the Historical overlay on, Search covers the as-of date too: rolls
+    // and addresses the snapshot has but today's roll does not (retired since)
+    // join the results as the snapshot recorded them. Before the unmapped-roll
+    // step, so a retired roll is not also given an approximate pin.
+    if (!hasList && !hasLegalSearch && !waterPre?.applied) {
+      const asOfOnly = snapshotOnlyMatches(inputs, parcelFc);
+      if (asOfOnly.length > 0) {
+        parcelFc = { ...parcelFc, features: [...(parcelFc.features || []), ...asOfOnly] };
+      }
+    }
     // A roll MAO knows but ROLL_ENTRY hasn't mapped yet (a new subdivision,
     // a fresh split) comes back as an approximate pin rather than "not
     // found" — see lib/unmappedRolls.js. Added before the legal join below so
@@ -7265,6 +7277,8 @@ async function runSearch() {
     }
     const unmappedNote = unmappedCountNote(parcelFc.features);
     if (unmappedNote) capNotes.push(unmappedNote);
+    const asOfOnlyNote = snapshotOnlyNote(parcelFc.features);
+    if (asOfOnlyNote) capNotes.push(asOfOnlyNote);
     // List-import mode gets its own label that frames N as
     // "of the imported list", folding the resolver's unresolved
     // count into the tail so the user sees the full pipeline at a
@@ -12324,31 +12338,65 @@ function resultMuniNos() {
 
 let priorOutlinesLoadedFor = null;
 
-/** The "Prior outlines" overlay's data: superseded outlines in the result munis. */
-async function fetchPriorOutlinesForResults() {
-  const munis = resultMuniNos();
-  if (!munis.length) throw new Error('search first: prior outlines load for the municipalities in the results');
-  const index = await fetchChangeIndex();
-  if (!index) throw new Error('parcel change history unavailable');
-  setPriorOutlineIndex(index);
-  const shards = await Promise.all(munis.map((n) => fetchChangeShard(n).catch(() => null)));
-  priorOutlinesLoadedFor = munis.join('|');
-  return {
-    type: 'FeatureCollection',
-    // A map realignment is the same parcel redrawn, not a prior parcel.
-    features: shards.flatMap((s) => s?.outlines?.features || []).filter((f) => f.properties?.c !== 'realigned'),
-  };
+/**
+ * Which municipalities the "Prior outlines" overlay covers: those of the
+ * rows in the results, or, with no results, the one selected in the
+ * dropdown. The fallback is for the Historical find box, which selects a
+ * municipality and goes to a parcel without putting a row in the table.
+ * Returns { munis, name }: `name` is the dropdown municipality when it is
+ * the scope, for the status line.
+ */
+async function priorOutlineScope(index) {
+  const fromResults = resultMuniNos();
+  if (fromResults.length) return { munis: fromResults, name: null };
+  const name = $municipality.value || null;
+  if (!name) return { munis: [], name: null };
+  const no = historyMuniNoForName(index, name);
+  return { munis: no == null ? [] : [no], name };
 }
 
-/** Re-scope the overlay when the result munis change while it is on. */
-function refreshPriorOutlinesForResults() {
+/** The "Prior outlines" overlay's data: superseded outlines in its scope. */
+async function fetchPriorOutlinesForResults() {
+  const index = await fetchChangeIndex();
+  if (!index) throw new Error('the parcel change history could not be loaded');
+  const { munis, name } = await priorOutlineScope(index);
+  if (!munis.length && !name) {
+    throw new Error('run a search or select a municipality first; it shows earlier parcel shapes for the municipalities in the results');
+  }
+  setPriorOutlineIndex(index);
+  const shards = await Promise.all(munis.map((n) => fetchChangeShard(n).catch(() => null)));
+  priorOutlinesLoadedFor = munis.join('|') || `none:${name}`;
+  // A map realignment is the same parcel redrawn, not a prior parcel.
+  const features = shards.flatMap((s) => s?.outlines?.features || []).filter((f) => f.properties?.c !== 'realigned');
+  // Say what loaded: the lines are thin and often off screen, so a silent
+  // success reads the same as a button that did nothing.
+  const where = name || `${munis.length} result municipalit${munis.length === 1 ? 'y' : 'ies'}`;
+  const since = index.first_snapshot ? ` since ${index.first_snapshot}` : '';
+  if (features.length) {
+    const retired = features.filter((f) => f.properties?.c === 'retired').length;
+    setCount(`Prior outlines: ${features.length.toLocaleString('en-US')} earlier parcel shape${features.length === 1 ? '' : 's'} in ${where}${since}`
+      + ` (dashed pink = later reshaped, ${retired.toLocaleString('en-US')} purple = roll retired). Hover a line for the dates and what covers the land now.`);
+  } else {
+    setCount(`Prior outlines: no parcel in ${where} has been reshaped or retired${since}.`);
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+/** Re-scope the overlay when its municipalities change while it is on. */
+async function refreshPriorOutlinesForResults() {
   if (!$priorOutlinesToggle?.classList.contains('active')) return;
-  const key = resultMuniNos().join('|');
-  if (!key || key === priorOutlinesLoadedFor) return;
-  priorOutlinesLoadedFor = key;
-  fetchPriorOutlinesForResults()
-    .then((fc) => mapReady.then(() => setPriorOutlinesData(map, fc)))
-    .catch((err) => console.warn('Prior outlines refresh failed (non-fatal):', err));
+  try {
+    const index = await fetchChangeIndex();
+    const { munis, name } = await priorOutlineScope(index);
+    const key = munis.join('|') || (name ? `none:${name}` : '');
+    if (!key || key === priorOutlinesLoadedFor) return;
+    priorOutlinesLoadedFor = key;
+    const fc = await fetchPriorOutlinesForResults();
+    await mapReady;
+    setPriorOutlinesData(map, fc);
+  } catch (err) {
+    console.warn('Prior outlines refresh failed (non-fatal):', err);
+  }
 }
 
 // ---------- Historical (as-of-year) compare overlay ----------
@@ -12363,6 +12411,10 @@ let historicalLoadedMuni = null;
 // and it hands the map that parcel's own feature.
 let historicalLoadedSnap = null;
 let historicalParcelsFc = null;
+// changes/<muni_no>.json's `rolls` for the loaded municipality: says which
+// snapshot rolls have since been retired, for the rows Search takes from the
+// snapshot. Null when the change history did not load.
+let historicalChangeRolls = null;
 let historicalIndexCache = null;
 // (muni|roll) → as-of geometry for the snapshot currently loaded, built from
 // the same shard the dashed-amber overlay draws. Non-null only while the
@@ -12510,6 +12562,55 @@ function refreshAsOfHighlight() {
     setParcelDimensionData(map, pushFc.features || []);
   });
   return asOf;
+}
+
+/**
+ * Parcels this search matches in the loaded snapshot that today's search did
+ * not return. [] unless the Historical overlay is showing the searched
+ * municipality and the search is by roll and/or address: the snapshot cannot
+ * answer a zoning, amendment or water filter, and a search with neither a
+ * roll nor an address would add every parcel retired since.
+ */
+function snapshotOnlyMatches(inputs, liveFc) {
+  if (!historicalActive || !historicalParcelsFc || !inputs.municipality
+    || historicalLoadedMuni !== inputs.municipality) return [];
+  if (inputs.zoneCategory || inputs.zoningChanged || inputs.devPlanChanged
+    || inputs.tileDrainageOnly || inputs.irrigationOnly) return [];
+  const rolls = new Set(parseRollList(inputs.roll).map(canonicalRoll));
+  const hasAddress = !!(inputs.addressFrom || inputs.addressTo || inputs.addressStreet
+    || inputs.addressType || inputs.addressDir);
+  if (!rolls.size && !hasAddress) return [];
+  // The same tests the live results go through, in the same order.
+  const streetVariants = inputs.addressStreet ? addressSearchVariants(inputs.addressStreet) : null;
+  const duMin = Math.max(1, Math.floor(Number(inputs.duMin) || 1));
+  const matches = (p) => {
+    if (rolls.size && !rolls.has(canonicalRoll(p.Roll_No_Txt))) return false;
+    if (streetVariants && !addressMatchesVariants(p.Property_Address, streetVariants)) return false;
+    if (inputs.duMode === 'zero' && Number(p.Dwelling_Units) !== 0) return false;
+    if (inputs.duMode === 'min' && !(Number(p.Dwelling_Units) >= duMin)) return false;
+    if (hasAddress) {
+      const one = { features: [{ properties: p }] };
+      applyCivicNumberFilter(one, inputs.addressFrom, inputs.addressTo);
+      applyStreetTypeDirFilter(one, inputs.addressType, inputs.addressDir);
+      if (!one.features.length) return false;
+      if (inputs.addressStreetExact && !addressOnStreet(p.Property_Address, inputs.addressStreetExact)) return false;
+    }
+    return true;
+  };
+  return snapshotOnlyFeatures(historicalParcelsFc, liveFc, matches, {
+    snapshot: historicalLoadedSnap, canonicalRoll,
+    geomByKey: historicalGeomByKey, changeRolls: historicalChangeRolls,
+  });
+}
+
+/** Status-line clause for the rows Search took from the snapshot, or ''. */
+function snapshotOnlyNote(features) {
+  const rows = (features || []).filter((f) => f?.properties?._asOfOnly);
+  if (!rows.length) return '';
+  const snap = rows[0].properties._asOfSnapshot;
+  const retired = rows.filter((f) => f.properties._asOfRetired).length;
+  return `${rows.length} found only in the ${snap} snapshot`
+    + (retired ? `, ${retired === rows.length ? 'roll' : `${retired} with the roll`} since retired` : '');
 }
 
 /** Status-line note for what the as-of highlight did, or '' when it did nothing. */
@@ -12888,6 +12989,7 @@ async function loadHistorical(snap, muniName) {
     historicalLoadedMuni = muniName;
     historicalLoadedSnap = snap;
     historicalParcelsFc = parcels;
+    historicalChangeRolls = changeShard?.rolls || null;
     // Apply the remembered per-layer state rather than showing everything.
     // First activation = all three off, so an as-of date on its own draws only
     // the searched parcel's as-of boundary.
@@ -12934,6 +13036,7 @@ function deactivateHistorical() {
   historicalLoadedMuni = null;
   historicalLoadedSnap = null;
   historicalParcelsFc = null;
+  historicalChangeRolls = null;
   historicalGeomByKey = null;
   mapReady.then(() => setHistoricalVisible(map, false));
   // Hides + disables the three sub-toggles. historicalLayersOn itself is NOT
@@ -15537,7 +15640,11 @@ function populateSelectedParcel(row) {
   const d1 = row?.devPlan?.[0]?.feature?.properties || {};
   const ac = parcelAcres(row?.parcel);
 
-  if ($psRoll) $psRoll.textContent = p.Roll_No_Txt ? `Roll # ${p.Roll_No_Txt}` : 'Selected parcel';
+  // A row Search took from the Historical snapshot says so in its title:
+  // everything in the panel is that date's record.
+  const asOfTitle = p._asOfOnly
+    ? ` (as of ${p._asOfSnapshot || 'snapshot'}${p._asOfRetired ? ', roll since retired' : ''})` : '';
+  if ($psRoll) $psRoll.textContent = p.Roll_No_Txt ? `Roll # ${p.Roll_No_Txt}${asOfTitle}` : 'Selected parcel';
   if ($psAddress) $psAddress.textContent = p.Property_Address || '—';
   if ($psMuni) $psMuni.textContent = p.Muni_Name_With_Typ || '—';
   if ($psAcres) $psAcres.textContent = (() => {
@@ -15683,6 +15790,9 @@ async function toggleAuxOverlay(which) {
       }
       if (which === 'dwellingUnits') {
         setCount(`Dwelling Units cannot be shown: ${err.message}`);
+      }
+      if (which === 'priorOutlines') {
+        setCount(`Prior outlines cannot be shown: ${err.message}.`);
       }
       return;
     }
@@ -18083,6 +18193,18 @@ function rollNumberCell(p) {
   // In MAO but not yet in Roll Entry — the map shows an approximate pin
   // (lib/unmappedRolls.js). Flagged here too so the row can't pass for a
   // mapped parcel once it's scrolled away from the popup.
+  // Taken from the Historical snapshot: the roll and every figure on the row
+  // are that date's record, not today's.
+  if (p._asOfOnly) {
+    const tag = document.createElement('small');
+    tag.textContent = ` (as of ${p._asOfSnapshot || 'snapshot'})`;
+    tag.style.color = '#b45309';
+    tag.title = (p._asOfRetired
+      ? `Roll since retired${p._asOfSuccessors ? `; its land is now roll ${p._asOfSuccessors.split(', ').map(displayRoll).join(', ')}` : ''}.`
+      : 'Not in today\u2019s roll under this search.')
+      + ` Address, value and area are as recorded on ${p._asOfSnapshot || 'the snapshot date'}.`;
+    cell.appendChild(tag);
+  }
   if (p._unmapped) {
     const tag = document.createElement('small');
     tag.textContent = ' (not mapped)';

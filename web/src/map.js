@@ -6664,7 +6664,19 @@ export function parcelHtml(p, { showJumpToList = false, hoverSoil = false, point
   // address, value, area, legal, land cover — is still TODAY's record. Say so
   // right under the identity block: on a parcel that has been subdivided since,
   // the shape and the numbers describe two different things.
-  if (p._asOfGeom) {
+  if (p._asOfOnly) {
+    // The whole row is the snapshot's: Search found it there and not in
+    // today's roll, so nothing below is a current record.
+    const now = p._asOfSuccessors
+      ? ` Its land is now roll ${escapeHtml(String(p._asOfSuccessors).split(', ').map(rollDisplay).join(', '))}.`
+      : '';
+    lines.push(
+      `<strong style="color:#b45309">Parcel as of ${escapeHtml(p._asOfSnapshot || 'the selected snapshot')}</strong>`
+      + `<br><small style="color:#888">${p._asOfRetired ? `Roll since retired.${now}` : 'Not in today\u2019s roll under this search.'}`
+      + ' Address, value and area below are that date\u2019s record. Display geometry simplified —'
+      + ' verify against the archived source-of-record.</small>',
+    );
+  } else if (p._asOfGeom) {
     lines.push(
       `<strong style="color:#b45309">Boundary as of ${escapeHtml(p._asOfDate || 'the selected snapshot')}</strong>`
       + '<br><small style="color:#888">Details below are current. Display geometry simplified —'

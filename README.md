@@ -1,6 +1,6 @@
 # Manitoba Open Data Parcel Search
 
-Status: Active | Next: try the Historical find box on a retired roll from a real sale (lookups published and app re-pinned 2026-12-02); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
+Status: Active | Next: with Show historical on, try the main Search and the find box on a retired roll from a real sale (lookups published and app re-pinned 2026-12-02; main Search as-of rows and the Prior outlines fix not yet committed); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-02
 
 A firm-facing web tool for researching Manitoba properties (excluding Winnipeg, which has its [own portal](https://winnipeg-opendata-parcelsearch.vercel.app/)) by **municipality + civic address + roll # + legal description**, with each result enriched from provincial open-data sources and rendered on an interactive map. Pulls together what would otherwise be a multi-tab workflow — Manitoba Assessment Online, the provincial Zoning By-Laws layer, the Development Plan Designations layer, the MHTIS traffic-flow layer, MASC soil ratings, Water Rights Licensing (tile drainage + irrigation), and the Contaminated Sites Registry — into one search window with a single CSV export.
 
@@ -211,7 +211,25 @@ per snapshot, `<snapshot>/search.json.gz` in mb-parcel-history (about
 published shards. A lookup is live only once it is committed to
 mb-parcel-history and the app is re-pinned (`HISTORICAL_CDN` in
 `web/src/arcgis.js`); until then the box says no search list is published. In `npm run dev` the lookup is read from the local
-mb-parcel-history clone when the file is there, so it can be tried first. The two
+mb-parcel-history clone when the file is there, so it can be tried first.
+
+With **Show** on, the main **Search** covers the As of date as well as today
+(2026-12-02): a roll or address search of the selected municipality also
+returns the parcels the snapshot has and today's roll does not, so a retired
+roll is found from the ordinary Roll # and From / To / Street / Dir boxes.
+Those rows are tagged `(as of <date>)` in the Roll # cell, the Parcel Summary
+title and the map popup, and carry the snapshot's address, value and area; the
+status line counts them and says when the roll has since been retired (the
+change history names the roll that took its land). Today's rows are unchanged
+and still redrawn with their as-of boundary. It applies to roll and address
+searches only: legal, zoning, amendment and water filters cannot be answered
+from a snapshot, and imported lists stay on today's roll
+(`snapshotOnlyFeatures` in `web/src/lib/historicalHighlight.js`). The find box
+remains the way to look across every municipality at once.
+
+**Prior outlines** draws the earlier parcel shapes for the municipalities in
+the results, or, with no results, for the municipality selected in the
+dropdown; the status line says how many it loaded, or why it could not. The two
 water-rights search filters sit at the foot of **Agricultural**, beside
 the overlays they filter on. Because the Map layers panel renders under
 whichever tab is active, that single pair of checkboxes serves both

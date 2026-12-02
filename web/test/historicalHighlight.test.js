@@ -8,6 +8,7 @@ import {
   muniRollKey,
   indexHistoricalGeometry,
   applyHistoricalGeometry,
+  snapshotOnlyFeatures,
 } from '../src/lib/historicalHighlight.js';
 
 const results = [];
@@ -195,6 +196,67 @@ test('handles a null/undefined FeatureCollection', () => {
   const r = applyHistoricalGeometry(null, new Map(), { canonicalRoll });
   assert.deepEqual(r.fc.features, []);
   assert.equal(r.swapped, 0);
+});
+
+console.log('historicalHighlight.js — snapshotOnlyFeatures');
+
+const shard = { type: 'FeatureCollection', features: [
+  parcel('BRANDON (CITY)', '562264.000', sq(0, 0, 10), { Property_Address: '1501 BRAECREST DR' }),
+  parcel('BRANDON (CITY)', '10652.000', sq(20, 20, 1), { Property_Address: '12 OLD ST' }),
+  parcel('BRANDON (CITY)', '10652.000', sq(22, 22, 1), { Property_Address: '12 OLD ST' }),
+  parcel('BRANDON (CITY)', '777.000', sq(30, 30, 1), { Property_Address: '14 OLD ST' }),
+] };
+const liveNow = { type: 'FeatureCollection', features: [
+  parcel('BRANDON (CITY)', '562264.000', sq(0, 0, 1), { OBJECTID: 7 }),
+] };
+const changeRolls = {
+  '10652.000': [{ fs: '2025-02-12', cna: '2026-07-01', c: 'retired', to: ['10686.000'] }],
+  '562264.000': [{ fs: '2025-02-12', cna: '2026-07-01' }, { fs: '2026-07-01', cna: null }],
+};
+const onOldSt = (p) => /OLD ST/.test(p.Property_Address || '');
+
+test('adds the rows only the snapshot has, one per roll, marked as such', () => {
+  const idx = indexHistoricalGeometry(shard, { canonicalRoll });
+  const got = snapshotOnlyFeatures(shard, liveNow, onOldSt,
+    { snapshot: '2025-02-12', canonicalRoll, geomByKey: idx, changeRolls });
+  assert.deepEqual(got.map((f) => f.properties.Roll_No_Txt), ['10652.000', '777.000']);
+  const [retired, quiet] = got;
+  assert.equal(retired.properties._asOfOnly, true);
+  assert.equal(retired.properties._asOfSnapshot, '2025-02-12');
+  assert.equal(retired.properties._asOfRetired, true);
+  assert.equal(retired.properties._asOfSuccessors, '10686.000');
+  assert.equal(retired.geometry.type, 'MultiPolygon');          // both parts of the roll
+  assert.equal(retired.properties.Property_Address, '12 OLD ST');
+  // The change history says nothing about 777: no retired claim.
+  assert.equal(quiet.properties._asOfRetired, undefined);
+  assert.ok(retired.properties.OBJECTID >= 2_050_000_000);
+  assert.notEqual(retired.properties.OBJECTID, quiet.properties.OBJECTID);
+  // The shard is not touched.
+  assert.equal(shard.features[1].properties._asOfOnly, undefined);
+});
+
+test('a roll today\'s search already returned is not added again', () => {
+  const got = snapshotOnlyFeatures(shard, liveNow, () => true, { snapshot: '2025-02-12', canonicalRoll });
+  assert.deepEqual(got.map((f) => f.properties.Roll_No_Txt), ['10652.000', '777.000']);
+});
+
+test('a roll that still has a current version is not called retired', () => {
+  const got = snapshotOnlyFeatures(shard, { features: [] }, (p) => p.Roll_No_Txt === '562264.000',
+    { snapshot: '2025-02-12', canonicalRoll, changeRolls });
+  assert.equal(got.length, 1);
+  assert.equal(got[0].properties._asOfRetired, undefined);
+});
+
+test('the same roll number in another municipality does not hide it', () => {
+  const elsewhere = { features: [parcel('HANOVER (RM)', '10652.000', sq(50, 50, 1))] };
+  const got = snapshotOnlyFeatures(shard, elsewhere, (p) => p.Roll_No_Txt === '10652.000', { canonicalRoll });
+  assert.equal(got.length, 1);
+});
+
+test('nothing matches, no test given, or no shard: nothing added', () => {
+  assert.deepEqual(snapshotOnlyFeatures(shard, liveNow, () => false, { canonicalRoll }), []);
+  assert.deepEqual(snapshotOnlyFeatures(shard, liveNow, null, { canonicalRoll }), []);
+  assert.deepEqual(snapshotOnlyFeatures(null, liveNow, () => true, { canonicalRoll }), []);
 });
 
 const passed = results.reduce((a, b) => a + b, 0);
