@@ -13,7 +13,8 @@
 #      (r/build_historical_shards.R --year <yyyy> --require zoning,devplan --
 #      a snapshot missing either layer hard-fails instead of publishing
 #      parcels-only), then assert the <stamp> snapshot dir actually exists
-#   4. Rebuild parcel lineage across all snapshots  (r/build_lineage.R)
+#   4. (retired 2026-12-02: the semiannual lineage/ JSON; the site reads
+#      lineage from the weekly change shards)
 #   5. Commit + push the mb-parcel-history data repo -> capture new commit SHA
 #   6. App-repo updates -> commit + push -> Vercel redeploys production:
 #      (a) refresh the curated Esri Wayback historical-imagery date list for
@@ -124,12 +125,12 @@ if ($arch | Where-Object { $_ -match 'STALE|SKIP\s+.*\(not found' }) {
 }
 
 # 3. shards (zoning + dev-plan REQUIRED on the publish path -- a snapshot must
-#    never quietly publish parcels-only) + 4. lineage
+#    never quietly publish parcels-only)
 Invoke-R 'r\build_historical_shards.R' @('--year', "$year", '--require', 'zoning,devplan') $null 'build historical shards' | Out-Null
 
 # Belt-and-braces: prove the snapshot this run set out to publish actually
 # exists before anything is pushed or repinned. Without this, a filename/year
-# mismatch would commit only regenerated lineage timestamps, repin the app,
+# mismatch would commit nothing new, repin the app,
 # and report success while publishing nothing new.
 $snapManifest = Join-Path $HistRepo (Join-Path $stamp 'manifest.json')
 if (-not (Test-Path $snapManifest)) {
@@ -141,14 +142,12 @@ if (-not (Test-Path $snapManifest)) {
 }
 Log "verified snapshot $stamp built ($snapManifest)"
 
-Invoke-R 'r\build_lineage.R' @() $null 'build lineage' | Out-Null
-
 # 5. commit + push the data repo
 Log '== commit + push mb-parcel-history =='
 & git -C $HistRepo add -A 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
 $dirty = & git -C $HistRepo status --porcelain
 if ($dirty) {
-  & git -C $HistRepo commit -m "Add $stamp snapshot + rebuilt lineage" 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
+  & git -C $HistRepo commit -m "Add $stamp snapshot" 2>&1 | ForEach-Object { Add-Content -Path $log -Value "$_" }
   Push-WithRetry $HistRepo 'mb-parcel-history'
 } else {
   Log 'mb-parcel-history: nothing to commit (data unchanged) -- skipping push'

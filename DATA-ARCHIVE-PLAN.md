@@ -10,7 +10,7 @@ system was built out well past this draft; where they disagree, trust
 - The upstream download is **automated** (`r/download_provincial_snapshot.R`
   pulls the ArcGIS FeatureServer with count-verified pagination + a shrink
   guard) — no manual geoPortal step remains.
-- The full publish (archive → shards → lineage → `mb-parcel-history` push →
+- The full publish (archive → shards → `mb-parcel-history` push →
   app CDN repin) runs end-to-end via `semiannual-publish-wrapper.ps1`, with a
   daily dead-man watchdog (`mb-parcelsearch-history-staleness`).
 - Beyond this draft's scope, the shards also feed an in-app historical

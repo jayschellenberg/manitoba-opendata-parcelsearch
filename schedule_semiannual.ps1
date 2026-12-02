@@ -141,7 +141,7 @@ try {
 
 Write-Host ""
 Write-Host "Scheduled task '$TaskName' registered:"
-Write-Host "  Wrapper:     $Wrapper  (download -> archive -> shards+lineage -> push data -> repoint app -> redeploy)"
+Write-Host "  Wrapper:     $Wrapper  (download -> archive -> shards -> push data -> repoint app -> redeploy)"
 Write-Host "  Working dir: $ScriptDir"
 Write-Host "  Recurrence:  1st of January and July at 04:30 local (every 6 months)"
 Write-Host "  LogonType:   $ActualLogonType  (S4U = runs while logged off; Interactive = does NOT)"

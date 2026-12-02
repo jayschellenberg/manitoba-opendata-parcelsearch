@@ -16,7 +16,6 @@ thumb: nothing should go more than ~12 months stale.**
 | Land-cover Detailed raster | 2020 LCR raster | `mb-landcover.pmtiles` on R2 (`r/pack_landcover_pmtiles.R`) | rare — only a new raster (§6) |
 | **Cold archive** (provincial source + provenance sidecars: roll / zoning / dev-plan) | MB Open Data downloads | `D:\Dropbox\Appraisal\Web\MAOSnapshots\<year>\` | semi-annual (scheduled Jan 1 / Jul 1) |
 | **Historical shards** (as-of-date view, keyed `YYYY-MM-DD`) | the cold archive | `mb-parcel-history` repo → raw.githubusercontent | when a new snapshot is archived |
-| **Lineage index** (inferred predecessor/successor) | the historical shards | `mb-parcel-history/lineage/` → raw.githubusercontent | when ≥ 2 snapshots exist |
 | **Place names** (map search box) | Canadian Geographical Names Database (NRCan) | `web/public/mb-places.json`, bundled | ~annual / never (stable reference data) |
 | **MAO sales archive** (subscriber data — private, never served by the site) | mao-scrape `results/sales_search/by_muni/` | `D:\Dropbox\Appraisal\Web\MAOSales\` (`manifest.json` + `muni_<no>.csv`), read locally by the browser from a folder the user picks once | hourly refresh (`MAOSalesSearch`); full re-scrape 6-monthly, North 12 — see #9 for why "MAO posted through" trails today by ~2 weeks |
 
@@ -466,10 +465,10 @@ development plan), published through to the app. **Scheduled** twice a year
    (sha256, source date, retrieved_at, **source_crs**, source_url, license).
    Append-only → `D:\Dropbox\Appraisal\Web\MAOSnapshots\<year>\`; never
    deletes prior captures. Lives in Dropbox, outside git/deploy.
-3. **Shards + lineage + publish**: builds the per-muni historical shards with
+3. **Shards + publish**: builds the per-muni historical shards with
    `--require zoning,devplan` (a snapshot missing either layer hard-fails
    instead of publishing parcels-only), asserts the new snapshot dir exists,
-   rebuilds lineage, pushes `mb-parcel-history`, repins `HISTORICAL_CDN` in
+   pushes `mb-parcel-history`, repins `HISTORICAL_CDN` in
    the app, pushes → Vercel redeploys.
 
 Any failed step sends a push/email alert and stops. Register the schedule once:
@@ -512,20 +511,14 @@ timestamp, so clients pick it up on next load. This repo rides the same
 `/gh-data` edge proxy as mb-parcel-data — it is ~177 MB, over jsDelivr's
 50 MB package limit; see §1b.)
 
-### 4. Rebuild parcel lineage  (retired from the site 2026-10-05)
-**The site no longer reads `lineage/`.** Since 2026-10-05 the Historical view's
-popup lineage comes from the weekly change shards (`changes/<muni>.json`, the
-version-based lineage of §4a — `lineageByRoll()` in `web/src/lib/parcelHistory.js`),
-which cover every weekly snapshot, not just the archives, and are published
-automatically. The semiannual `lineage/` below is kept only as a record; nothing
-needs it rebuilt. Old command, for reference:
-```
-Rscript r/build_lineage.R
-cd ..\mb-parcel-history
-git add lineage && git commit -m "Rebuild lineage" && git push
-```
-Each record is **inferred from public geometry** and carries a verify
-disclaimer — confirm against registered plans / titles before relying on it.
+### 4. Semiannual parcel lineage  (removed 2026-12-02)
+The Historical view's popup lineage comes from the weekly change shards
+(`changes/<muni>.json`, the version-based lineage of §4a, `lineageByRoll()` in
+`web/src/lib/parcelHistory.js`), which cover every weekly snapshot and are
+published automatically. The older semiannual `lineage/<muni>.json` in
+mb-parcel-history stopped being read on 2026-10-05 and was deleted on
+2026-12-02, with the build mode that wrote it; `r/build_lineage.R` now runs
+with `--tables` only. The files are in that repo's git history if ever wanted.
 
 ### 4a. Parcel change history — versions + lineage tables  (cadence: **weekly, scheduled**)
 For matching a sale to the parcel **as it was on the sale date**. Built from
@@ -619,9 +612,7 @@ move "D:\Dropbox\Appraisal\Web\MAOSnapshots\<yr>\MBRollGeoPackage<YYYYMMDD>.gpkg
 rmdir /s /q ..\mb-parcel-history\<snapshot_id>
 :: 3. rewrite the discovery index from what is on disk
 Rscript r/build_historical_shards.R --index-only
-:: 4. optional since 2026-10-05 — the site no longer reads lineage/ (see §4)
-Rscript r/build_lineage.R
-:: 5. publish, then repin the app
+:: 4. publish, then repin the app
 cd ..\mb-parcel-history && git add -A && git commit && git push
 ```
 Then repoint `HISTORICAL_CDN` in `web/src/arcgis.js` to the new commit SHA
@@ -631,10 +622,7 @@ sized for snapshots being *added*, where lag costs nothing, but a cached index
 keeps offering a date whose shards now 404 — the picker lists an option that
 fails when chosen and reads as a broken feature.
 
-Step 4 used to be required: `lineage/` is inferred between **consecutive**
-pairs and every record names its snapshot. Since 2026-10-05 the site reads
-lineage from the weekly change shards instead (§4), so it only keeps the
-`lineage/` record tidy. The change history is unaffected by retiring a snapshot
+The change history is unaffected by retiring a snapshot
 here: it reads the archive root too, and a gone file is treated as pruned.
 
 #### Deleting a retired archive — provenance of record

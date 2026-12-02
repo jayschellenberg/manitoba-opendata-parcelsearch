@@ -64,7 +64,7 @@ by R scripts and served either from the deploy or from a CDN:
   Vercel deploy.
 
 **Automated snapshot publish (2026-07):** the historical-snapshot path
-(download → archive → shards → lineage → push `mb-parcel-history` → repin the
+(download → archive → shards → push `mb-parcel-history` → repin the
 app CDN SHA → Vercel) now runs **end-to-end, unattended**, twice a year via
 `semiannual-publish-wrapper.ps1` (Windows task `mb-parcelsearch-semiannual-archive`,
 Jan 1 / Jul 1). It fetches the three provincial layers itself
@@ -84,7 +84,7 @@ feeds only **mao-assembly's** land-cover inputs. A daily dead-man watchdog
 | **Object storage** | Assessment Parcels vector tiles (363 MB), MLI ortho imagery (16 GB), land-cover Detailed raster (88 MB) | Cloudflare R2, via `pmtiles://` + HTTP Range | monthly (tiles) / one-off (ortho) |
 | **Cold archive + provenance** | dated provincial source downloads + `<file>.meta.json` sidecars (sha256, source date, retrieved_at, source_crs, source_url, license) | `D:\Dropbox\Appraisal\Web\MAOSnapshots\<year>\` (Dropbox, outside git) | semi-annual / annual |
 | **Historical shards** | per-muni parcels/zoning/dev-plan **per snapshot date** (`YYYY-MM-DD`) + per-snapshot provenance manifest | `mb-parcel-history` → raw.githubusercontent | when a snapshot is archived |
-| **Lineage index** | inferred predecessor/successor per parcel, per muni | `mb-parcel-history/lineage/**` → raw.githubusercontent | when ≥ 2 snapshots exist |
+| **Parcel change history** | weekly outline changes and lineage per muni | `mb-parcel-history/changes/**` → raw.githubusercontent | weekly (§5.9) |
 
 ### 2.1 Soil-productivity geometry and scale
 
@@ -640,8 +640,8 @@ index.json                              # discovery: snapshots + per-layer dates
 <snapshot_id>/parcels/<muni_no>.json    # GeoJSON FC (simplified, 4326)
 <snapshot_id>/zoning/<muni_no>.json
 <snapshot_id>/devplan/<muni_no>.json
-lineage/<muni_no>.json                  # inferred predecessor/successor (§5.6)
-lineage/_index.json
+changes/<muni_no>.json                  # weekly outline changes + lineage (§5.9)
+changes/_index.json
 ```
 `<snapshot_id>` is the full date, e.g. `2026-06-05/parcels/168.json`.
 The app fetches same-origin `/gh-data/mb-parcel-history/<commit-sha>/<path>`,
@@ -798,26 +798,13 @@ The app navigates by **today's** municipalities. Handled in two halves:
    correct as-is.)*
 
 ### 5.6 Parcel lineage index — `r/build_lineage.R`
-> **Superseded on the site (2026-10-05).** The Historical popup now takes its
-> lineage from the weekly change shards (§5.9, `lineageByRoll()`); `lineage/`
-> below is kept as a record and is no longer read or rebuilt.
+> **Removed 2026-12-02.** The Historical popup has taken its lineage from the
+> weekly change shards since 2026-10-05 (§5.9, `lineageByRoll()`). The
+> semiannual `lineage/<muni_no>.json` files, which compared consecutive archive
+> snapshots by roll, were read by nothing after that; they were deleted from
+> mb-parcel-history and `r/build_lineage.R` now builds the version tables only
+> (`--tables`). They remain in that repo's git history.
 
-Infers parcel **predecessor / successor** relationships between consecutive
-snapshots so the app can answer "this lot **← came from** … / **→ became** …".
-- **Roll-identity model:** the same `Roll_No_Txt` across snapshots = the same
-  parcel. Events arise only from **new** rolls (appear) and **removed** rolls
-  (disappear) — re-survey geometry noise on a stable roll is **not** a change.
-- **Geometry link:** new/removed parcels are intersected (reprojected to
-  `EPSG:26914`, UTM-14N — a **metric** CRS, never the inflated Web-Mercator
-  native one) against the full other-snapshot set; an overlap counts when it
-  covers ≥ `EDGE_COVER` (50%) of the parcel. Connected components (union-find)
-  group a subdivision/consolidation cluster.
-- **Classified** as subdivision / consolidation / replacement /
-  reconfiguration; each event carries a **confidence** = min overlap coverage.
-- Output: `lineage/<muni_no>.json` (an `events` list + a `by_roll` lookup the
-  app reads) and `lineage/_index.json`. Every record carries a **verify
-  disclaimer** — lineage is *inferred from public geometry*, to be confirmed
-  against registered plans / titles, not treated as proof.
 - **CRS lesson baked in:** the first build returned 0 events because the 2025
   source was `EPSG:3857` and 2026 was `EPSG:26914`, so the intersection
   silently errored to empty. This is exactly why `source_crs` is now recorded
@@ -887,7 +874,7 @@ MAINTENANCE.md §4a; this section is what the data means and where the app uses 
   outlines** overlays every superseded outline in the result municipalities.
 - **Historical view lineage** (← from / → became in the as-of popup) is read
   from the same shards at the version alive on the snapshot date
-  (`lineageByRoll()`), replacing the semiannual `lineage/` (§5.6).
+  (`lineageByRoll()`), which replaced the semiannual `lineage/` (§5.6, removed).
 - **Retired rolls:** a sale on a roll RollEntry no longer carries is drawn from
   its last outline in the history instead of being left unmatched.
 - **CSV export** (sales mode, after *Shape-Derived Basis*): `Outline at Sale`,
@@ -979,7 +966,7 @@ was pulled, by *which build*, from *what sources*, with *what caveats*.
 
 **The snapshot publish is automated** (task `mb-parcelsearch-semiannual-archive` →
 `semiannual-publish-wrapper.ps1`, Jan 1 / Jul 1 04:30): download → archive →
-shards → lineage → push `mb-parcel-history` → repin the app CDN SHA → push app
+shards → push `mb-parcel-history` → repin the app CDN SHA → push app
 → Vercel. Any failed step emails + ntfy-alerts and stops; the daily
 `mb-parcelsearch-history-staleness` watchdog covers a run that never fires at all.
 Rows 4-6 below are the **manual fallback** (backfill / off-cycle).
@@ -991,7 +978,7 @@ Rows 4-6 below are the **manual fallback** (backfill / off-cycle).
 | 3 | **Staleness watchdog** | **daily, scheduled** | `mb-parcelsearch-history-staleness` → `history-staleness-check.ps1`; register via `schedule_history_check.ps1`; `-DryRun` / `-TestAlert` |
 | 4 | Snapshot archive only (no publish) | as needed | `Rscript r/archive_snapshot.R` (or `--all`) |
 | 5 | Build a snapshot's shards by hand | backfill | `Rscript r/build_historical_shards.R --year <yyyy> --require zoning,devplan` → commit/push `<snapshot_id>/` + `index.json` in `mb-parcel-history` |
-| 6 | Rebuild parcel lineage by hand | backfill (≥ 2 snapshots) | `Rscript r/build_lineage.R` → commit/push `lineage/` |
+| 6 | Rebuild the lineage tables by hand | after a history rebuild | `Rscript r/build_lineage.R --tables` (§5.9) |
 | 7 | Land-cover shards / Detailed tiles | mao-assembly rerun / new raster | inside `monthly-refresh.bat` / `Rscript r/build_landcover_tiles.R` |
 | 8a | **Assessment Parcels vector tiles** | **monthly, scheduled** | `mb-parcelsearch-parcel-tiles` (16th, 03:00) → `rebuild-parcel-tiles.ps1 -IfStale -Publish`; register via `schedule_parcel_tiles.ps1` (**elevated**); `-IfStale` alone is a safe dry run, `-TestAlert` checks the alert path. See MAINTENANCE.md §1e |
 | 8 | Provincial land-cover inputs (mao-assembly) | ≥ annual | manual MB Open Data download into `mao-assembly/inputs/`, rerun mao-assembly (the snapshot path auto-downloads separately) |
@@ -1029,9 +1016,9 @@ provincial download becoming the archived source-of-record.
 | `r/pack_landcover_pmtiles.R` | pyramid → PMTiles archive; `--publish` to R2 | `mb-landcover.pmtiles` (→ R2) + `web/public/landcover-pmtiles-meta.json` |
 | `r/archive_snapshot.R` | archive provincial downloads (dated, append-only) + provenance sidecars | `…\MAOSnapshots\<year>\` + `<file>.meta.json` |
 | `r/build_historical_shards.R` | archive → per-snapshot per-muni shards + provenance manifests | `mb-parcel-history\<snapshot_id>\**` |
-| `r/build_lineage.R` | infer predecessor/successor across snapshots | `mb-parcel-history\lineage\**` |
+| `r/build_lineage.R` | version-based lineage tables (`--tables`) for the change shards | `history/lineage_*.parquet` |
 | `r/download_provincial_snapshot.R` | fetch the 3 provincial layers from ArcGIS (count-verified pagination + shrink guard) into staging for the automated publish | staging `inputs/` |
-| `semiannual-publish-wrapper.ps1` | end-to-end automated publish (download → archive → shards → lineage → push → repin app); task `mb-parcelsearch-semiannual-archive` | data repo + app repin |
+| `semiannual-publish-wrapper.ps1` | end-to-end automated publish (download → archive → shards → push → repin app); task `mb-parcelsearch-semiannual-archive` | data repo + app repin |
 | `history-staleness-check.ps1` / `schedule_history_check.ps1` | dead-man watchdog: alert if the newest built/pinned snapshot is overdue / register the daily `mb-parcelsearch-history-staleness` task | email + ntfy |
 | `r/build_ortho_tiles.ps1` | tile a downloaded aerial ortho mosaic (ECW/GeoTIFF) → raster PMTiles for the optional "Aerial" basemap (§10.1) | `<name>.pmtiles` (→ R2) |
 | `r/build_mli_ortho.ps1` | acquire and mosaic the complete MLI southern-Manitoba Ortho Refresh source set | `D:\MBOrtho\mb-mli-ortho-2007-2013.pmtiles` |
