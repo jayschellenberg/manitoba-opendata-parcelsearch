@@ -1,9 +1,9 @@
 {
  "version": 1,
  "metadata": {
-  "generated_at": "2026-11-04T15:37:08.959Z",
+  "generated_at": "2026-12-02T15:36:28.178Z",
   "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-  "source_modified": "2026-11-02T11:02:30.485Z",
+  "source_modified": "2026-12-02T07:37:07.377Z",
   "precision": "month",
   "row_count": 186
  },
@@ -148,8 +148,8 @@
    "muni_no": "110",
    "name": "BROKENHEAD (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -172,8 +172,8 @@
    "muni_no": "409",
    "name": "CARMAN (TOWN)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -268,8 +268,8 @@
    "muni_no": "118",
    "name": "DAUPHIN (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-25",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -372,8 +372,8 @@
    "muni_no": "126",
    "name": "ETHELBERT (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -508,8 +508,8 @@
    "muni_no": "609",
    "name": "HARRISON PARK (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -548,8 +548,8 @@
    "muni_no": "739",
    "name": "ILFORD (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 12
   },
   {
@@ -580,8 +580,8 @@
    "muni_no": "138",
    "name": "LA BROQUERIE (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -596,8 +596,8 @@
    "muni_no": "333",
    "name": "LAC DU BONNET (TOWN)",
    "region": "Southeast",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -660,8 +660,8 @@
    "muni_no": "146",
    "name": "MACDONALD (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -676,8 +676,8 @@
    "muni_no": "762",
    "name": "MANIGOTAGAN (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 12
   },
   {
@@ -780,8 +780,8 @@
    "muni_no": "154",
    "name": "MOSSEY RIVER (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -796,8 +796,8 @@
    "muni_no": "700",
    "name": "MUNICIPAL AND NORTHERN RELATIONS (700)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 12
   },
   {
@@ -844,8 +844,8 @@
    "muni_no": "437",
    "name": "NEEPAWA (TOWN)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -916,8 +916,8 @@
    "muni_no": "789",
    "name": "PELICAN RAPIDS (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 12
   },
   {
@@ -964,16 +964,16 @@
    "muni_no": "162",
    "name": "PIPESTONE (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
    "muni_no": "550",
    "name": "PORTAGE LA PRAIRIE (CITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -1092,8 +1092,8 @@
    "muni_no": "169",
    "name": "ROLAND (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -1228,8 +1228,8 @@
    "muni_no": "177",
    "name": "ST FRANCOIS XAVIER (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -1292,8 +1292,8 @@
    "muni_no": "453",
    "name": "STONEWALL (TOWN)",
    "region": "Interlake",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-03",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -1316,8 +1316,8 @@
    "muni_no": "193",
    "name": "SWAN VALLEY WEST (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -1348,8 +1348,8 @@
    "muni_no": "715",
    "name": "THICKET PORTAGE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 12
   },
   {
@@ -1412,8 +1412,8 @@
    "muni_no": "199",
    "name": "WALLACE-WOODWORTH (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
@@ -1428,8 +1428,8 @@
    "muni_no": "185",
    "name": "WEST INTERLAKE (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-01",
    "cadence_months": 6
   },
   {
@@ -1484,8 +1484,8 @@
    "muni_no": "206",
    "name": "WOODLANDS (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-02",
    "cadence_months": 6
   },
   {
