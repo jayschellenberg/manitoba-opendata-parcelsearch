@@ -1,17 +1,19 @@
 {
-  "built": "2026-11-16",
-  "source_file": "RollEntry_20261115.gpkg",
-  "snapshot_date": "2026-11-15",
-  "features_exported": 438370,
-  "features_tiled": 438370,
-  "label_points": 438370,
+  "built": "2026-12-02",
+  "source_file": "RollEntry_20261129.gpkg",
+  "snapshot_date": "2026-11-29",
+  "features_exported": 438411,
+  "features_tiled": 438411,
+  "label_points": 438411,
+  "du_points": 207633,
   "dropped_duplicates": 0,
   "dropped_no_geometry": 0,
-  "size_mb": 363.6,
+  "size_mb": 369.6,
   "min_zoom": 8,
   "max_zoom": 16,
   "layers": [
     "parcels",
-    "parcels-labels"
+    "parcels-labels",
+    "parcels-du"
   ]
 }
