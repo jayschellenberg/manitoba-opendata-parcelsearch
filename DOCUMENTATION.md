@@ -213,8 +213,8 @@ of JSON, 17,329 features, three main-thread passes per toggle.
 ```
 RollEntry_*.gpkg
   → r/export_rollentry_geojson.R        GDAL vectortranslate, 438k features → 12s
-  → web/scripts/build-parcel-tiles.js   streams, derives fields, writes both layers
-  → tippecanoe (WSL)                    parcels + parcels-labels → parcels.pmtiles
+  → web/scripts/build-parcel-tiles.js   streams, derives fields, writes the three layers
+  → tippecanoe (WSL)                    parcels + parcels-labels + parcels-du → parcels.pmtiles
   → Cloudflare R2                       VITE_PARCEL_TILES_URL
 ```
 
@@ -224,7 +224,9 @@ reimplementing them in R. A value baked into a tile that disagreed with what
 the live path stamps would look like a data problem for a whole rebuild
 cadence.
 
-**Two layers in one archive.** `parcels` (polygons) and `parcels-labels` (one
+**Three layers in one archive.** `parcels-du` (one Point per location with
+dwelling units, added 2026-12-02 for the Dwelling Units layer, §10.0.2a),
+`parcels` (polygons) and `parcels-labels` (one
 Point per parcel). The Point layer exists because MapLibre places a polygon
 symbol at the centroid of each *tile-clipped* piece, so a parcel crossing a
 tile boundary would draw its roll number 2–6× at high zoom.
@@ -1052,7 +1054,7 @@ provincial download becoming the archived source-of-record.
 | `web/src/lib/workFile.js` | the charts page's work-file zip: CSV (Excel formula guard, BOM), `summary.html`, entry names (§10.0.2) | — |
 | `web/src/lib/salesWater.js` / `salesWaterfall.js` / `salesMapColors.js` / `criteriaLine.js` / `basemapStyle.js` | water analysis; filter waterfall; map colouring; subtitle criteria line; the charts map's basemap (held to `map.js` by `basemapStyle.test.js`) | — |
 | `r/export_rollentry_geojson.R` | gpkg → newline-delimited GeoJSON for the tile build (GDAL vectortranslate, ~12s) | `tiles-build/rollentry.geojsons` |
-| `web/scripts/build-parcel-tiles.js` | derives `_rollDisplay`/`_civicAddress`/`_acres`, writes both tile layers, runs tippecanoe, band-checks and promotes. `--promote-only` finishes a run whose tiling already succeeded | `web/public/parcels.pmtiles` + `parcels-pmtiles-meta.json` |
+| `web/scripts/build-parcel-tiles.js` | derives `_rollDisplay`/`_civicAddress`/`_acres`, writes the three tile layers (`parcels`, `parcels-labels`, `parcels-du`), runs tippecanoe, band-checks and promotes. `--promote-only` finishes a run whose tiling already succeeded | `web/public/parcels.pmtiles` + `parcels-pmtiles-meta.json` |
 | `rebuild-parcel-tiles.ps1` | both steps with logging + failure alerts. `-IfStale` skips when the gpkg is unchanged, `-Publish` uploads to R2 and size-verifies, `-TestAlert` proves the alert path | `logs/parcel-tiles-*.log` |
 | `schedule_parcel_tiles.ps1` | registers `mb-parcelsearch-parcel-tiles` (16th, 03:00, S4U). **Run elevated** | — |
 | `web/src/lib/mlsAreaLookup.js` | MLS area at a point, for the MLS Area line in parcel popups and chart tooltips | — |
@@ -1666,8 +1668,10 @@ Two more from the same sync:
   Winnipeg reads the counts from its parcel file; here they ride in the
   parcel tiles as a third source-layer, `parcels-du`, which
   `build-parcel-tiles.js` writes from the roll export's `Dwelling_Units`
-  (about 208,000 locations, 253,000 units). **The layer needs an archive
-  built after 2026-12-02**: the button checks the archive's layer list and,
+  (about 208,000 locations, 253,000 units). The archive carrying it was
+  built from `RollEntry_20261129.gpkg` and published to R2 on 2026-12-02
+  (207,633 locations), so the live site has the layer. **A local or older
+  archive without `parcels-du` does not**: the button checks the archive's layer list and,
   on an older one, says the layer appears after the next tile build rather
   than drawing nothing. [`lib/dwellingUnits.js`](web/src/lib/dwellingUnits.js)
   (tested).
