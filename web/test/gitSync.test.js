@@ -56,12 +56,17 @@ const SCHEDULED = [
 
 // A git push, in each of the forms these scripts use.
 const PUSH = /(&\s*git\b[^\n]*\spush\b|^\s*git\s+push\b|Invoke-HistGit\s+push\b|@\('push')/gm;
-// A call (not the definition) of the sync helper or a script's wrapper of it.
-const SYNC = /Sync-(?:Git)?BeforePush\s+\$/g;
-// A call of Push-GitWithRetry (git-sync-lib.ps1) or a script's wrapper of it:
-// a push that syncs first by itself, and syncs and retries if origin moves
-// mid-push. Counts as a push that needs no separate sync.
-const RETRY_PUSH = /Push-(?:Git)?WithRetry\s+\$/g;
+// Push-GitWithRetry (git-sync-lib.ps1) syncs first, pushes, and syncs and
+// retries if origin moves mid-push. Pushes each script makes through the retry helper: every unattended push
+// site. A count that drops means a push went back to a bare `git push`.
+const EXPECTED_RETRY_PUSHES = {
+  'publish-history-changes.ps1': 2,      // history repo + app re-pin
+  'auto-publish-indexes.ps1': 1,
+  'update-cdn-pin.ps1': 1,
+  'traffic-refresh-check.ps1': 1,
+  'semiannual-publish-wrapper.ps1': 2,   // history repo + app pin/Wayback
+  'du-snapshot-wrapper.ps1': 1,
+};
 
 for (const name of SCHEDULED) {
   const src = stripPsComments(fs.readFileSync(path.join(repo, name), 'utf8'));
@@ -71,28 +76,20 @@ for (const name of SCHEDULED) {
       `${name} must dot-source the shared sync helper`);
   });
 
-  test(`${name}: every push is preceded by a sync`, () => {
-    const pushes = [...src.matchAll(PUSH)].map((m) => m.index);
-    const syncs = [...src.matchAll(SYNC)].map((m) => m.index);
-    const retryPushes = [...src.matchAll(RETRY_PUSH)].length;
-    assert.ok(pushes.length + retryPushes >= 1, `${name}: found no git push -- has the push moved?`);
-    let prev = -1;
-    for (const at of pushes) {
-      const line = src.slice(0, at).split('\n').length;
-      assert.ok(syncs.some((s) => s > prev && s < at),
-        `${name}:${line} pushes with no Sync-GitBeforePush since the previous push`);
-      prev = at;
+  test(`${name}: every push goes through Push-GitWithRetry`, () => {
+    for (const m of src.matchAll(PUSH)) {
+      const line = src.slice(0, m.index).split('\n').length;
+      assert.fail(`${name}:${line} is a bare git push -- use Push-GitWithRetry so it syncs and retries`);
     }
+    // A script-local wrapper (Push-WithRetry) adds one Push-GitWithRetry call
+    // of its own; count call sites of whichever the script uses.
+    const wrapperCalls = [...src.matchAll(/Push-WithRetry\s+\$/g)].length;
+    const libCalls = [...src.matchAll(/Push-GitWithRetry\s+\$/g)].length;
+    const sites = wrapperCalls || libCalls;
+    assert.equal(sites, EXPECTED_RETRY_PUSHES[name],
+      `${name}: expected ${EXPECTED_RETRY_PUSHES[name]} retry push site(s), found ${sites} -- has a push moved?`);
   });
 }
-
-test('publish-history-changes.ps1 pushes with retry (origin can move mid-push)', () => {
-  const src = stripPsComments(fs.readFileSync(path.join(repo, 'publish-history-changes.ps1'), 'utf8'));
-  assert.equal([...src.matchAll(/Push-WithRetry\s+\$/g)].length, 2,
-    'both the history push and the app re-pin push should go through Push-WithRetry');
-  assert.match(src, /Push-GitWithRetry\s+\$/, 'Push-WithRetry should wrap Push-GitWithRetry');
-  assert.equal([...src.matchAll(PUSH)].length, 0, 'a bare git push here would skip the retry');
-});
 
 test('the lib checks for conflicted autostash (git exits 0 there)', () => {
   const lib = stripPsComments(fs.readFileSync(path.join(repo, 'git-sync-lib.ps1'), 'utf8'));

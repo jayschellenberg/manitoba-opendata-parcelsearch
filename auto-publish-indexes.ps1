@@ -143,12 +143,13 @@ try {
              -m 'Rebuilt from the current mao-scrape parquets; new GitHub Release + manifest. Unattended via auto-publish-indexes.ps1.' `
              -m 'Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>' *>> $log
   if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit $LASTEXITCODE)" }
-  # Rebase onto origin first: PR merges leave main behind and the push is rejected (git-sync-lib.ps1).
-  $sync = Sync-GitBeforePush $root
-  $sync.Output | ForEach-Object { Log "  $_" }
-  if (-not $sync.Ok) { throw "not pushed: $($sync.Reason)" }
-  git push origin HEAD *>> $log   # explicit remote+ref: works even when the branch has no upstream set
-  if ($LASTEXITCODE -ne 0) { throw "git push failed (exit $LASTEXITCODE)" }
+  # Rebase onto origin, push, and retry if origin moves in between: PR merges
+  # leave main behind and the push is rejected (git-sync-lib.ps1). Pushes
+  # origin HEAD, so it works even when the branch has no upstream set.
+  $push = Push-GitWithRetry $root
+  $push.Output | ForEach-Object { Log "  $_" }
+  if (-not $push.Ok) { throw "not pushed: $($push.Reason)" }
+  Log $push.Reason
   Log "pushed -- Vercel will redeploy; the Data Sources 'Data refreshed' date updates once the deploy is live."
 
   # 6. Prune superseded Releases (weekly runs add ~170 MB each). After the push,

@@ -87,14 +87,14 @@ try {
       & git commit -m $Message
     }
     if ($LASTEXITCODE -ne 0) { throw 'git commit failed' }
-    # Rebase onto origin first: a push from another PC leaves this clone behind
-    # and the push is rejected (git-sync-lib.ps1).
-    $sync = Sync-GitBeforePush $DataRepo
-    $sync.Output | ForEach-Object { Write-Host $_ }
-    if (-not $sync.Ok) { throw "not pushed: $($sync.Reason)" }
+    # Rebase onto origin, push, and retry if origin moves in between: a push
+    # from another PC leaves this clone behind and the push is rejected
+    # (git-sync-lib.ps1).
     Write-Host 'Pushing to origin ...'
-    & git push origin HEAD
-    if ($LASTEXITCODE -ne 0) { throw 'git push failed' }
+    $push = Push-GitWithRetry $DataRepo
+    $push.Output | ForEach-Object { Write-Host $_ }
+    if (-not $push.Ok) { throw "not pushed: $($push.Reason)" }
+    Write-Host $push.Reason
     $headSha = (& git rev-parse HEAD).Trim()
     Write-Host "New HEAD: $headSha"
   }

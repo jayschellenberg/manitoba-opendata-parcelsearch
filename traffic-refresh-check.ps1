@@ -262,21 +262,16 @@ try {
   if ($NoPush) {
     Log 'committed; -NoPush given, leaving the push to a human'
   } else {
-    # Rebase onto origin first: PR merges leave main behind and the push is rejected (git-sync-lib.ps1).
-    $sync = Sync-GitBeforePush $root
-    $sync.Output | Add-Content -Path $LogFile
-    if (-not $sync.Ok) {
-      Log "!! not pushed: $($sync.Reason)"
-      Send-FailureAlert $root $NtfyTopic 'Traffic rebuild: push blocked' "The rebuild is committed locally but not deployed: $($sync.Reason) Log: $LogFile" | Out-Null
+    # Rebase onto origin, push, and retry if origin moves in between: PR merges
+    # leave main behind and the push is rejected (git-sync-lib.ps1).
+    $push = Push-GitWithRetry $root
+    $push.Output | Add-Content -Path $LogFile
+    if (-not $push.Ok) {
+      Log "!! not pushed: $($push.Reason)"
+      Send-FailureAlert $root $NtfyTopic 'Traffic rebuild: push failed' "The rebuild is committed locally but not deployed: $($push.Reason) Log: $LogFile" | Out-Null
       exit 1
     }
-    & git push origin HEAD *>> $LogFile
-    if ($LASTEXITCODE -ne 0) {
-      Log "!! git push failed (exit $LASTEXITCODE)"
-      Send-FailureAlert $root $NtfyTopic 'Traffic rebuild: push failed' "The rebuild is committed locally but `git push` failed (exit $LASTEXITCODE), so it is not deployed. Log: $LogFile" | Out-Null
-      exit 1
-    }
-    Log 'pushed -- Vercel will deploy'
+    Log "$($push.Reason) -- Vercel will deploy"
   }
 
   # Success is worth an alert too: this runs unattended and a silent success
