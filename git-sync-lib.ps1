@@ -76,11 +76,15 @@ function Sync-GitBeforePush {
 # a hook -- fails at once: retrying would only delay the alert. A sync failure
 # (rebase conflict, fetch failure) also stops at once, without pushing.
 #
+# -Ref is what gets pushed: HEAD (the current branch) by default; a caller that
+# has always pushed a named branch (`git push origin main`) passes -Ref main.
+#
 # Returns the same shape as Sync-GitBeforePush: @{ Ok; Reason; Output }, with
 # Output covering every sync and push attempt, for the caller's log.
+# Kept in step with WpgOpenData\ParcelSearch\r\lib_git.ps1.
 function Push-GitWithRetry {
   param([Parameter(Mandatory = $true)][string]$Repo, [string]$Remote = 'origin',
-        [int]$Attempts = 3, [int]$DelaySeconds = 5)
+        [string]$Ref = 'HEAD', [int]$Attempts = 3, [int]$DelaySeconds = 5)
   $ErrorActionPreference = 'Continue'
   $out = New-Object System.Collections.Generic.List[string]
   $reason = ''
@@ -90,7 +94,7 @@ function Push-GitWithRetry {
     if (-not $s.Ok) {
       return [pscustomobject]@{ Ok = $false; Reason = $s.Reason; Output = $out.ToArray() }
     }
-    $push = @(& git -C $Repo push $Remote HEAD 2>&1 | ForEach-Object { "$_" })
+    $push = @(& git -C $Repo push $Remote $Ref 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $push | ForEach-Object { $out.Add($_) }
     if ($code -eq 0) {
