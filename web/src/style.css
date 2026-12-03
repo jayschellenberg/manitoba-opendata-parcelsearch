@@ -8133,6 +8133,20 @@ body.phone:has(.sidebar.sheet-full) #map .shape-tools { visibility: hidden; }
     transform: none;
   }
   body.phone .map-pane .map-legend { right: 56px; }
+  /* The Find list lives inside MapLibre's top-left control container,
+     which stacks below the draw row, so the list's own z-index cannot
+     lift it. While the list is open, raise the container instead; the
+     draw row comes back on top as soon as the list closes. */
+  body.phone #map .maplibregl-ctrl-top-left:has(.place-search-results:not([hidden])) { z-index: 7; }
+}
+/* At 400% zoom (~268px tall) the half sheet starts ~50px below the Find
+   box, too close for the list's heading and first hit (77px). While the
+   list is open there, the sheet drops to its peek height; it returns
+   when the list closes. Its snap state is not touched. */
+@media (max-height: 340px) {
+  body.phone:has(.place-search-results:not([hidden])) .sidebar:not(.sheet-full) {
+    height: var(--sheet-peek);
+  }
 }
 body.phone #map .shape-tool-btn {
   width: 40px;
