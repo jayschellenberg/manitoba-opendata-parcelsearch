@@ -2002,6 +2002,13 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
   color: #5c3a00;
 }
 .unmatched-panel[hidden] { display: none; }
+.results-status .results-status-link {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  color: inherit;
+}
+.results-status .results-status-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .unmatched-panel .unmatched-summary {
   cursor: pointer;
   font-weight: 600;
@@ -5950,7 +5957,11 @@ body {
      measured: table-pane padding + toolbar 76 px, header 31 px, 5 x 34 px
      nowrap rows, plus the grid's horizontal scrollbar. */
   --map-table-reserve: 300px;
-  max-width: min(100%, calc((100dvh - var(--topbar-height, 52px) - var(--map-table-reserve)) * 1950 / 1050));
+  /* Floor: never narrower than the width that goes with the 320px
+     min-height at 1950:1050 (594px). Browser zoom shrinks the viewport
+     HEIGHT in CSS px, and without the floor a 250% zoom left a strip 85px
+     wide and 320px tall with its controls clipped (2026-12-03). */
+  max-width: min(100%, max(calc(320px * 1950 / 1050), calc((100dvh - var(--topbar-height, 52px) - var(--map-table-reserve)) * 1950 / 1050)));
   background: #dfe6e2;
   border-bottom: 1px solid var(--ui-line);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.65);

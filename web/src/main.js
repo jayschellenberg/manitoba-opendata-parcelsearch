@@ -8574,6 +8574,15 @@ async function handleSalesUpload(file) {
  *   - 'Municipality not recognised: "<raw>"'    (normalizeMuniFromCsv → '')
  *   - 'Roll # not found in Roll_Entry for <muni>'  (API returned no match)
  */
+/** Open the skipped / unmatched rows panel and scroll it into view. */
+function revealUnmatchedPanel() {
+  const $panel = document.getElementById('unmatched-panel');
+  if (!$panel || $panel.hidden) return;
+  if (!$panel.classList.contains('nothing-skipped')) $panel.open = true;
+  $panel.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  $panel.querySelector('.unmatched-summary')?.focus({ preventScroll: true });
+}
+
 function renderUnmatchedPanel(unmatched, report = null) {
   const $panel = document.getElementById('unmatched-panel');
   const $summary = $panel?.querySelector('.unmatched-summary');
@@ -9643,9 +9652,17 @@ function refilterCsvIfActive() {
   const afNote = setChips.length
     ? ` · ⚠ Filters set: ${salesFilterChipText(setChips)}`
     : '';
+  // `total` is grid rows (one per parcel per sale). With nothing left, the
+  // empty state below counts SALES ("0 of 50 sales match"), so lead with the
+  // same figure; otherwise call rows rows when the two numbers differ.
+  const loadedSales = lastSalesWaterfall?.loaded || 0;
+  const distinctSales = new Set(csvFullRows.map((r, i) => r?.parcel?.properties?._saleGroupId ?? `row:${i}`)).size;
+  const lead = filtered.length === 0 && loadedSales
+    ? `0 of ${loadedSales} sales plotted (filtered)`
+    : `${filtered.length} of ${total} ${distinctSales !== total ? 'sale rows' : 'sales'} plotted (filtered)`;
   const msg = (filtered.length === total
     ? `${csvFullBaseMsg}${ffNote}`
-    : `${filtered.length} of ${total} sales plotted (filtered)${ffNote}`) + afNote + waterNote + changesNote;
+    : `${lead}${ffNote}`) + afNote + waterNote + changesNote;
   setCount(msg);
   renderTable(filtered);
   // The status line's row-derived notes (unticked, rows vs sales) were
@@ -15989,6 +16006,19 @@ function renderResultsStatus() {
     }
   }
   el.textContent = text;
+  // "(see panel)" points at the skipped-rows panel at the foot of the
+  // sidebar; make the words a button that opens it and brings it into view.
+  const cut = text.indexOf('see panel');
+  const $panel = document.getElementById('unmatched-panel');
+  if (cut >= 0 && $panel && !$panel.hidden) {
+    const $btn = document.createElement('button');
+    $btn.type = 'button';
+    $btn.className = 'results-status-link';
+    $btn.textContent = 'see panel';
+    $btn.addEventListener('click', revealUnmatchedPanel);
+    el.textContent = '';
+    el.append(text.slice(0, cut), $btn, text.slice(cut + 'see panel'.length));
+  }
   el.classList.toggle('is-empty', text === '');
   el.classList.toggle('results-status-error', looksLikeError);
   el.classList.toggle('results-status-busy', busy);

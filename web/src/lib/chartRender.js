@@ -864,7 +864,7 @@ export function drawChart(spec) {
     svg, title, subtitle, legend, stats, note, pngName, strip: statStrip(),
     restore: excludedRecs(usable), onRestore,
   });
-  wirePointInteraction({ figure, svg, cap, placed, tooltipRows, onPointClick });
+  wirePointInteraction({ figure, svg, placed, tooltipRows, onPointClick });
   return figure;
 }
 
@@ -959,7 +959,7 @@ function appendChartFooter(figure, { svg, title, subtitle, legend, stats, note, 
  * placed points ({cx, cy, rec, …} in viewBox units). Shared by the scatter
  * and the box plot.
  */
-function wirePointInteraction({ figure, svg, cap, placed, tooltipRows = () => [], onPointClick = null }) {
+function wirePointInteraction({ figure, svg, placed, tooltipRows = () => [], onPointClick = null }) {
   // Highlight ring for the hovered/focused point, drawn above everything.
   const highlight = el('circle', {
     r: 9, fill: 'none', stroke: INK.primary, 'stroke-width': 2, opacity: 0,
@@ -1011,9 +1011,13 @@ function wirePointInteraction({ figure, svg, cap, placed, tooltipRows = () => []
     const scale = rect.width / VB_W;
     const px = p.cx * scale;
     const py = p.cy * scale;
-    const capH = cap.offsetHeight || 0;
-    tip.style.left = `${px}px`;
-    tip.style.top = `${capH + py}px`;
+    // The figure is the tip's positioning parent, and the svg sits inside
+    // its padding below the caption. Measure that offset instead of assuming
+    // it: with the padding left out, the tip began at the point's centre and
+    // covered half of it (2026-12-03).
+    const host = figure.getBoundingClientRect();
+    tip.style.left = `${rect.left - host.left - figure.clientLeft + px}px`;
+    tip.style.top = `${rect.top - host.top - figure.clientTop + py}px`;
     tip.classList.toggle('flip-x', px > rect.width * 0.6);
     tip.classList.toggle('flip-y', py < 90);
   }
@@ -1263,7 +1267,7 @@ export function drawBoxChart(spec) {
     svg, title, subtitle, legend, stats, note, pngName, strip: statStripEl(stats),
     restore: excludedRecs(rows.flatMap((g) => g.points)), onRestore,
   });
-  wirePointInteraction({ figure, svg, cap, placed, tooltipRows, onPointClick });
+  wirePointInteraction({ figure, svg, placed, tooltipRows, onPointClick });
   return figure;
 }
 

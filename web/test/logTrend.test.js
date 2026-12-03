@@ -30,7 +30,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; };
   const lt = logTrend(recs, 'ppa');
   ok(lt.lo < 0 && lt.hi > 0, 'a flat noisy market has a range spanning zero');
   ok(!lt.significant, 'and is not significant');
-  ok(logTrendWords(lt).startsWith('no measurable trend'), 'the words refuse to call it a trend');
+  ok(logTrendWords(lt) === 'Not measurable', 'the words refuse to call it a trend, and print no rate or range');
 }
 {
   // The motivating failure: bare land at $5,000/ac and house lots at

@@ -579,14 +579,16 @@ export function timeAdjustLog(record, metric, logPerDay, effectiveMs) {
   return raw * Math.exp(logPerDay * ((effectiveMs - record.dateMs) / MS_PER_DAY));
 }
 
-/** "+4.1% per year (95%: +1.2% to +7.0%)", or the no-trend wording. */
+/** "+4.1% per year (95%: +1.2% to +7.0%)", or "Not measurable" (no rate and
+ *  no range: a figure like +1937.7% a year reads as a finding even beside
+ *  "spans zero") when the range spans zero. */
 export function logTrendWords(lt) {
   if (!lt) return 'too few dated sales to measure a trend';
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
   const range = lt.lo != null ? ` (95%: ${f(lt.lo)} to ${f(lt.hi)})` : '';
   return lt.significant
     ? `${f(lt.pctPerYear)} per year${range}`
-    : `no measurable trend: ${f(lt.pctPerYear)} per year${range}, a range that spans zero`;
+    : 'Not measurable';
 }
 
 /**

@@ -340,8 +340,8 @@ main { padding: 18px 20px 0; }
   font-size: 12px;
 }
 .chart-tip.flip-x { transform: translate(calc(-100% - 16px), -50%); }
-.chart-tip.flip-y { transform: translate(16px, 12px); }
-.chart-tip.flip-x.flip-y { transform: translate(calc(-100% - 16px), 12px); }
+.chart-tip.flip-y { transform: translate(16px, 16px); }
+.chart-tip.flip-x.flip-y { transform: translate(calc(-100% - 16px), 16px); }
 
 .chart-tip-row {
   display: flex;

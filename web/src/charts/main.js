@@ -1048,7 +1048,7 @@ function adjusterFor(cms) {
         adjust: (rec) => rec[metric],
         adjusted: false,
         suffix: '',
-        note: `Nominal rates: ${logTrendWords(lt)}, so no adjustment is applied. `
+        note: `Nominal rates. Market trend: ${logTrendWords(lt)}, so no adjustment is applied. `
           + 'Choose "Rate per year…" to carry the sales at a stated rate.',
       };
     }
