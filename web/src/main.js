@@ -7323,6 +7323,13 @@ async function runSearch() {
     if (combinedLegalRecs.length > 0) {
       attachLegalMetadata(parcelFc, combinedLegalRecs);
     }
+    // Land / Buildings / Total and tax status on the result hover.
+    try {
+      await stampAssessmentOnFc(parcelFc);
+      if (searchSuperseded(searchGeneration)) return;
+    } catch (err) {
+      console.warn('Assessment stamp for search results failed (non-fatal):', err);
+    }
 
     // The civic-number boxes decide client-side (ArcGIS SQL can't
     // cleanly CAST the leading digits of Property_Address) — contains
@@ -8122,34 +8129,7 @@ async function handleSalesUpload(file) {
     // all in parallel here. When shards aren't available (older
     // builds without the per-muni JSONs), prefetch is a no-op and
     // the loop falls back to the full-index worker path.
-    const muniNos = new Set();
-    for (const f of parcelFc.features || []) {
-      const key = parcelLegalKey(f.properties || {});
-      if (!key) continue;
-      muniNos.add(Number(key.split('|')[0]));
-    }
-    if (muniNos.size > 0) {
-      try { await prefetchAssessmentShards([...muniNos]); } catch { /* non-fatal */ }
-    }
-
-    for (const f of parcelFc.features || []) {
-      const key = parcelLegalKey(f.properties || {});
-      if (!key) continue;
-      const [muniStr, rollStr] = key.split('|');
-      const rec = await lookupAssessment({
-        muni_no: Number(muniStr),
-        roll_no_txt: rollStr,
-      }).catch(() => null);
-      if (!rec) continue;
-      f.properties._asmtLand       = rec.land;
-      f.properties._asmtBuildings  = rec.buildings;
-      f.properties._asmtTotal      = rec.total;
-      f.properties._asmtYear       = rec.year;
-      f.properties._asmtPctBldg    = rec.pctBuildings;
-      f.properties._asmtClass      = rec.class || '';
-      f.properties._asmtStatus     = rec.tax_status || '';
-      f.properties._isVacantLand   = isVacantLand(rec);
-    }
+    await stampAssessmentOnFc(parcelFc, { vacantFlag: true });
 
     // Outline at sale: which outline each sale's roll had on its sale date,
     // from the weekly parcel change history. Bounded and non-fatal — the
@@ -10970,6 +10950,51 @@ function attachLegalMetadata(parcelFc, legalMatches) {
 }
 
 /**
+ * Stamp one assessment-index record onto a feature's properties: latest-year
+ * land / buildings / total, dominant class and tax status, and, for the few
+ * rolls carrying more than one status, the per-status split as a
+ * "STATUS=total;STATUS=total" string (feature properties cross to the map as
+ * JSON, so a string survives where an array would be flattened).
+ */
+function stampAssessmentProps(props, rec) {
+  props._asmtLand      = rec.land;
+  props._asmtBuildings = rec.buildings;
+  props._asmtTotal     = rec.total;
+  props._asmtYear      = rec.year;
+  props._asmtPctBldg   = rec.pctBuildings;
+  props._asmtClass     = rec.class || '';
+  props._asmtStatus    = rec.tax_status || '';
+  props._asmtStatusSplit = (rec.statusSplit || []).map((x) => `${x.status}=${x.total}`).join(';');
+}
+
+/**
+ * Stamp the latest-year assessment onto every feature of an FC. Prefetches
+ * each municipality's shard in parallel first, so the per-parcel lookups are
+ * in-memory. Used by the sales upload (with the vacant-land flag), Property
+ * Search results and the Assessment Parcels fabric, so all three hovers can
+ * show Land / Buildings / Total and tax status. Non-fatal throughout.
+ */
+async function stampAssessmentOnFc(fc, { vacantFlag = false } = {}) {
+  const feats = fc?.features || [];
+  const muniNos = new Set();
+  for (const f of feats) {
+    const key = parcelLegalKey(f.properties || {});
+    if (key) muniNos.add(Number(key.split('|')[0]));
+  }
+  if (muniNos.size === 0) return;
+  try { await prefetchAssessmentShards([...muniNos]); } catch { /* non-fatal */ }
+  for (const f of feats) {
+    const key = parcelLegalKey(f.properties || {});
+    if (!key) continue;
+    const [muniStr, rollStr] = key.split('|');
+    const rec = await lookupAssessment({ muni_no: Number(muniStr), roll_no_txt: rollStr }).catch(() => null);
+    if (!rec) continue;
+    stampAssessmentProps(f.properties, rec);
+    if (vacantFlag) f.properties._isVacantLand = isVacantLand(rec);
+  }
+}
+
+/**
  * Convenience wrapper: build a parcelLegalKey list from any FC, look
  * up the matching legal-index records, and stamp them onto each
  * feature's properties via attachLegalMetadata. Used by the muni-
@@ -10977,6 +11002,17 @@ function attachLegalMetadata(parcelFc, legalMatches) {
  * legal description) and any future bulk-parcel enrichment caller.
  */
 async function enrichFcWithLegals(fc) {
+  // The fabric from the Roll Entry snapshot carries Muni_Name_With_Typ but no
+  // "129 - RM OF GIMLI" Municipality field, and parcelLegalKey reads the
+  // number off that field, so every key came back null and neither the legal
+  // nor the assessment stamp ever reached the Assessment Parcels popup.
+  // Fill it from the picker's name -> number table (2026-12-03).
+  for (const f of fc?.features || []) {
+    const p = f?.properties;
+    if (!p || p.Municipality || !p.Muni_Name_With_Typ) continue;
+    const no = muniNumbers.get(p.Muni_Name_With_Typ);
+    if (Number.isFinite(no)) p.Municipality = `${no} - ${p.Muni_Name_With_Typ}`;
+  }
   const keys = [];
   for (const f of fc?.features || []) {
     const k = parcelLegalKey(f?.properties || {});
@@ -10985,6 +11021,12 @@ async function enrichFcWithLegals(fc) {
   if (keys.length === 0) return;
   const recs = await lookupLegalRecordsByParcelKeys(keys);
   if (recs.length > 0) attachLegalMetadata(fc, recs);
+  // Land / Buildings / Total and tax status for the Assessment Parcels
+  // hover and click popup. Separate try: a missing assessment shard must
+  // not undo the legal stamp above.
+  try { await stampAssessmentOnFc(fc); } catch (err) {
+    console.warn('Assessment stamp for parcel fabric failed (non-fatal):', err);
+  }
 }
 
 // ---------- Map / overlay helpers ----------
@@ -19781,13 +19823,7 @@ async function applySubjectFromInput() {
           roll_no_txt: rollStr,
         });
         if (rec) {
-          feat.properties._asmtLand      = rec.land;
-          feat.properties._asmtBuildings = rec.buildings;
-          feat.properties._asmtTotal     = rec.total;
-          feat.properties._asmtYear      = rec.year;
-          feat.properties._asmtPctBldg   = rec.pctBuildings;
-          feat.properties._asmtClass     = rec.class || '';
-          feat.properties._asmtStatus    = rec.tax_status || '';
+          stampAssessmentProps(feat.properties, rec);
         }
       }
     } catch (e) { /* non-fatal */ }

@@ -6975,22 +6975,7 @@ export function parcelHtml(p, { showJumpToList = false, hoverSoil = false, point
   // attached (_asmtTotal set). Class line is suppressed when empty
   // so urban parcels missing the dominant-class field don't carry
   // a `Class: ` line with nothing after it.
-  if (p._asmtTotal != null && Number(p._asmtTotal) > 0) {
-    const land = Number(p._asmtLand);
-    const bldg = Number(p._asmtBuildings);
-    const tot  = Number(p._asmtTotal);
-    const pct  = Number(p._asmtPctBldg);
-    const yr   = Number(p._asmtYear);
-    const moneyOrDash = (n) => Number.isFinite(n) && n > 0 ? '$' + Math.round(n).toLocaleString('en-US') : '$0';
-    const yrLabel = Number.isFinite(yr) ? ` (${yr})` : '';
-    lines.push(`<strong>Assessment${yrLabel}</strong>`);
-    const pctLabel = Number.isFinite(pct) ? ` · ${(pct * 100).toFixed(1)}% bldg` : '';
-    lines.push(`Land ${escapeHtml(moneyOrDash(land))} &nbsp;·&nbsp; Bldg ${escapeHtml(moneyOrDash(bldg))} &nbsp;·&nbsp; Total ${escapeHtml(moneyOrDash(tot))}${escapeHtml(pctLabel)}`);
-    if (p._asmtClass) {
-      const statusLabel = p._asmtStatus ? ` · ${p._asmtStatus}` : '';
-      lines.push(`<em>${escapeHtml(p._asmtClass)}${escapeHtml(statusLabel)}</em>`);
-    }
-  }
+  lines.push(...assessmentLines(p));
   // Bottom-anchored sale rate breakdown. Appears whenever a sale
   // price is present (single-parcel and multi-parcel sales alike) —
   // the lot count in parentheses behind Price/Lot makes single-vs-
@@ -8471,6 +8456,51 @@ export function setMuniParcelResolver(resolver) {
 }
 
 /** Best properties available right now, without waiting. */
+// Tax status as MAO spells it -> how the popup says it. Grant-in-lieu stays
+// its own label (government-owned, pays a grant instead of tax): Jason,
+// 2026-12-03, because it says who owns the land.
+const TAX_STATUS_LABEL = {
+  'TAXABLE': 'Taxable',
+  'EXEMPT': 'Exempt',
+  'GRANT-IN-LIEU': 'Grant-in-lieu',
+  'SCHOOL TAX EXEMPT': 'School tax exempt',
+  'PRE-DESIGNATED ASSMT': 'Pre-designated',
+};
+function taxStatusLabel(s) {
+  const k = String(s || '').trim().toUpperCase();
+  return TAX_STATUS_LABEL[k] || (k ? k.charAt(0) + k.slice(1).toLowerCase() : '');
+}
+
+/**
+ * Latest-year assessment lines for any parcel popup: Land / Bldg / Total,
+ * then class and tax status. A roll with more than one status shows the
+ * split ("Taxable $180,000 · Exempt $40,000") instead of one word, so a
+ * partly exempt parcel doesn't read as wholly one or the other. Empty when
+ * the parcel carries no stamped assessment.
+ */
+function assessmentLines(p) {
+  if (!(p && p._asmtTotal != null && Number(p._asmtTotal) > 0)) return [];
+  const out = [];
+  const land = Number(p._asmtLand);
+  const bldg = Number(p._asmtBuildings);
+  const tot  = Number(p._asmtTotal);
+  const pct  = Number(p._asmtPctBldg);
+  const yr   = Number(p._asmtYear);
+  const money = (n) => Number.isFinite(n) && n > 0 ? '$' + Math.round(n).toLocaleString('en-US') : '$0';
+  const yrLabel = Number.isFinite(yr) ? ` (${yr})` : '';
+  out.push(`<strong>Assessment${yrLabel}</strong>`);
+  const pctLabel = Number.isFinite(pct) ? ` · ${(pct * 100).toFixed(1)}% bldg` : '';
+  out.push(`Land ${escapeHtml(money(land))} &nbsp;·&nbsp; Bldg ${escapeHtml(money(bldg))} &nbsp;·&nbsp; Total ${escapeHtml(money(tot))}${escapeHtml(pctLabel)}`);
+  const split = String(p._asmtStatusSplit || '').split(';').filter(Boolean).map((part) => {
+    const i = part.lastIndexOf('=');
+    return `${taxStatusLabel(part.slice(0, i))} ${money(Number(part.slice(i + 1)))}`;
+  });
+  const status = split.length > 1 ? split.join(' · ') : taxStatusLabel(p._asmtStatus);
+  const bits = [p._asmtClass, status].filter(Boolean).map(escapeHtml);
+  if (bits.length) out.push(`<em>${bits.join(' · ')}</em>`);
+  return out;
+}
+
 function muniParcelPropsNow(p) {
   if (!muniParcelResolver?.peek) return p;
   try { return muniParcelResolver.peek(p) || p; } catch { return p; }
@@ -8548,7 +8578,12 @@ function muniParcelHtml(p, { withReportLink = false, overlay = null, soil = unde
   if (landSize) lines.push(`<strong>Land Size</strong> ${landSize}`);
   const muniRollSize = formatRollSizeField(p.Frontage_or_Area);
   if (muniRollSize) lines.push(`<strong>Roll States</strong> ${escapeHtml(muniRollSize)}`);
-  if (p.Total_Value) {
+  const asmt = assessmentLines(p);
+  if (asmt.length) {
+    lines.push(...asmt);
+  } else if (p.Total_Value) {
+    // Not stamped yet (fabric not resolved) or no assessment record: Roll
+    // Entry's own total, as before.
     const cleaned = String(p.Total_Value).replace(/[^0-9.]/g, '');
     const n = Number(cleaned);
     if (Number.isFinite(n) && n > 0) {

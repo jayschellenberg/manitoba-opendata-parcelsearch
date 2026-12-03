@@ -12,6 +12,9 @@ const FIELD = {
   total:       5,
   class:       6,
   tax_status:  7,
+  // Present only on rolls with more than one tax status:
+  // "TAXABLE=180000;EXEMPT=40000", largest first.
+  status_split: 8,
 };
 
 export const VACANT_BUILDING_PCT = 0.02;
@@ -61,6 +64,15 @@ export function isVacantLand(rec) {
   return (buildings / total) < VACANT_BUILDING_PCT;
 }
 
+/** "TAXABLE=180000;EXEMPT=40000" -> [{ status, total }, ...]; [] when absent. */
+export function parseStatusSplit(v) {
+  if (typeof v !== 'string' || !v) return [];
+  return v.split(';').map((part) => {
+    const i = part.lastIndexOf('=');
+    return { status: part.slice(0, i), total: Number(part.slice(i + 1)) };
+  }).filter((x) => x.status && Number.isFinite(x.total));
+}
+
 function rowToRecord(row) {
   if (!Array.isArray(row)) return null;
   const total = Number(row[FIELD.total]);
@@ -75,5 +87,6 @@ function rowToRecord(row) {
     pctBuildings: total > 0 && Number.isFinite(buildings) ? (buildings / total) : NaN,
     class:       String(row[FIELD.class] || ''),
     tax_status:  String(row[FIELD.tax_status] || ''),
+    statusSplit: parseStatusSplit(row[FIELD.status_split]),
   };
 }

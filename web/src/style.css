@@ -8607,7 +8607,9 @@ body.phone .topbar-title .app-build { display: none; }
    line-join puts after it dropped so the block leaves no blank line. */
 .parcel-sales-history-wrap { display: none; margin: 6px 0; padding: 6px 0; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
 .parcel-sales-history-wrap.is-on { display: block; }
-.parcel-sales-history-wrap + br { display: none; }
+/* Only while the box shows (it is a block then, so the <br> would add a blank
+   line). Hidden, the <br> is the only line break after GPS Coordinates. */
+.parcel-sales-history-wrap.is-on + br { display: none; }
 
 /* Sales-by-category legend (lib/saleCategoryColors.js). The subject's row
    wears the parcel's own look: a red outline on a light wash. */

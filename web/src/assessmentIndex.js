@@ -9,6 +9,7 @@ import {
   lookupAssessment as lookupCore,
   isVacantLand,
   VACANT_BUILDING_PCT,
+  parseStatusSplit,
 } from './assessmentIndex.core.js';
 import {
   lookupInShards,
@@ -228,6 +229,7 @@ function packedRowToRecord(row) {
     pctBuildings: total > 0 && Number.isFinite(buildings) ? (buildings / total) : NaN,
     class:       String(row[6] || ''),
     tax_status:  String(row[7] || ''),
+    statusSplit: parseStatusSplit(row[8]),
   };
 }
 

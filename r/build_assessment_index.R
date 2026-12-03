@@ -143,6 +143,23 @@ dominant <- latest |>
     .groups = "drop"
   )
 
+# Status split, only for rolls carrying more than one tax status in the
+# latest year (~1,100 of ~438,000: part Taxable, part Exempt, or Exempt +
+# Grant-in-lieu). The dominant status above hides the smaller part, and a
+# partly exempt parcel shown as plain TAXABLE misleads. Stored as
+# "STATUS=total;STATUS=total", largest first; "" for single-status rolls
+# (the shard row then simply omits the field).
+split <- latest |>
+  group_by(muni_no, roll_no_txt, tax_year, tax_status) |>
+  summarise(st_total = sum(total, na.rm = TRUE), .groups = "drop") |>
+  group_by(muni_no, roll_no_txt, tax_year) |>
+  filter(n() > 1) |>
+  arrange(desc(st_total), tax_status, .by_group = TRUE) |>
+  summarise(status_split = paste0(tax_status, "=", format(round(st_total), scientific = FALSE, trim = TRUE),
+                                  collapse = ";"),
+            .groups = "drop")
+message("[assessment-index] rolls with more than one tax status: ", nrow(split))
+
 agg <- latest |>
   group_by(muni_no, roll_no_txt, tax_year) |>
   summarise(
@@ -152,6 +169,7 @@ agg <- latest |>
     .groups = "drop"
   ) |>
   left_join(dominant, by = c("muni_no", "roll_no_txt", "tax_year")) |>
+  left_join(split, by = c("muni_no", "roll_no_txt", "tax_year")) |>
   filter(is.finite(total) & total > 0) |>
   mutate(
     muni_no = as.integer(muni_no),
@@ -160,7 +178,8 @@ agg <- latest |>
     buildings = as.numeric(buildings),
     total = as.numeric(total),
     class = as.character(class),
-    tax_status = as.character(tax_status)
+    tax_status = as.character(tax_status),
+    status_split = ifelse(is.na(status_split), "", as.character(status_split))
   )
 
 message(
@@ -197,10 +216,12 @@ message("[assessment-index] top statuses: ",
 # `class` and `tax_status` are stored at the end so older clients that
 # don't know about them still read [muni, roll, year, land, bldg, total]
 # correctly (the trailing fields are ignored when out of range).
-fields <- c("muni_no", "roll_no_txt", "year", "land", "buildings", "total", "class", "tax_status")
+# `status_split` (9th) is present only on rows that have one; readers treat a
+# missing trailing field as "single status".
+fields <- c("muni_no", "roll_no_txt", "year", "land", "buildings", "total", "class", "tax_status", "status_split")
 
 rows <- unname(lapply(seq_len(nrow(agg)), function(i) {
-  list(
+  r <- list(
     agg$muni_no[i],
     as.character(agg$roll_no_txt[i]),
     agg$tax_year[i],
@@ -210,6 +231,8 @@ rows <- unname(lapply(seq_len(nrow(agg)), function(i) {
     if (is.na(agg$class[i])) "" else agg$class[i],
     if (is.na(agg$tax_status[i])) "" else agg$tax_status[i]
   )
+  if (nzchar(agg$status_split[i])) r[[9]] <- agg$status_split[i]
+  r
 }))
 
 payload <- list(
@@ -280,7 +303,7 @@ for (m in unique_munis) {
   shard_rows <- agg[agg$muni_no == m, , drop = FALSE]
   if (nrow(shard_rows) == 0) next
   shard_packed <- unname(lapply(seq_len(nrow(shard_rows)), function(i) {
-    list(
+    r <- list(
       shard_rows$muni_no[i],
       as.character(shard_rows$roll_no_txt[i]),
       shard_rows$tax_year[i],
@@ -290,6 +313,8 @@ for (m in unique_munis) {
       if (is.na(shard_rows$class[i])) "" else shard_rows$class[i],
       if (is.na(shard_rows$tax_status[i])) "" else shard_rows$tax_status[i]
     )
+    if (nzchar(shard_rows$status_split[i])) r[[9]] <- shard_rows$status_split[i]
+    r
   }))
   shard_payload <- list(
     version = 1,
