@@ -3897,7 +3897,7 @@ function syncControls() {
   els.adjHint.textContent = opts.adjBasis === 'override'
     ? 'Percent per year. "5" and "0.05" both mean 5%.'
     : opts.adjBasis === 'pct'
-      ? 'Percent per year, measured from the sales on screen; not applied when its 95% range spans zero.'
+      ? 'Percent per year, measured from the sales on screen; not applied when the trend is not measurable.'
       : 'Dollars per day, measured from the sales on screen (the R template\'s basis).';
 
   // Never write .value into a field the user is currently typing in.

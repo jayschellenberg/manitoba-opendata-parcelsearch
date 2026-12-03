@@ -15996,13 +15996,16 @@ function renderResultsStatus() {
   // The grid has one row per parcel per sale, so a multi-parcel sale is
   // several rows here and ONE sale on the Sales Charts page. Say so whenever
   // the two numbers differ, or "55 sales" here sits beside "50 sales" there.
-  if (text && !busy && !looksLikeError && $resultsTable?.classList.contains('sales-mode')) {
+  // The wording rule holds while overlays are still loading too (the busy
+  // line used to say "55 of 55 sales" and then switch); only the longer
+  // explanation waits for the finished line.
+  if (text && !looksLikeError && $resultsTable?.classList.contains('sales-mode')) {
     const ticked = currentRows.filter(rowIsSelected);
     const ids = new Set(ticked.map((r, i) => r?.parcel?.properties?._saleGroupId ?? `row:${i}`));
     if (ids.size > 0 && ids.size !== ticked.length) {
       // The lead count is grid rows; call it that here, where it differs.
       text = text.replace(/^(\d+ of \d+) sales (plotted|shown)/, '$1 sale rows $2');
-      text += ` · ${ticked.length} rows are ${ids.size} sales on the charts (a multi-parcel sale has one row per parcel)`;
+      if (!busy) text += ` · ${ticked.length} rows are ${ids.size} sales on the charts (a multi-parcel sale has one row per parcel)`;
     }
   }
   el.textContent = text;
