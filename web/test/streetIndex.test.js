@@ -161,6 +161,13 @@ test('a picked street matches that street only, not one containing it', () => {
   assert.equal(addressOnStreet('12 MAIN ST', ''), false);
 });
 
+test('a spelled-out type finds the abbreviated street', () => {
+  const list = [{ n: 'VICTORIA AVE', c: 199 }, { n: 'VICTORIA ST', c: 5 }];
+  assert.deepEqual(suggestStreets(list, 'victoria avenue').map((e) => e.n), ['VICTORIA AVE']);
+  assert.deepEqual(suggestStreets(list, 'Victoria Street').map((e) => e.n), ['VICTORIA ST']);
+  assert.deepEqual(suggestStreets(list, 'victoria').map((e) => e.n), ['VICTORIA AVE', 'VICTORIA ST']);
+});
+
 const failed = results.filter((r) => r.status === 'fail');
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
 if (failed.length > 0) process.exit(1);

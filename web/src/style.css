@@ -8640,3 +8640,10 @@ body.phone .topbar-title .app-build { display: none; }
 #numbering-row .mode-btn { padding-left: 7px; padding-right: 7px; }
 #numbering-row .mode-btn[data-short] { font-size: 0; }
 #numbering-row .mode-btn[data-short]::after { content: attr(data-short); font-size: 12px; }
+
+/* Less air between the Hover / Number / Pins row and the Map Layers rule
+   (Jason, 2026-12-03): on desktop the empty phone results slot took a
+   flex gap of its own and the section added 9px on top. Now one 8px gap,
+   as in the Winnipeg app. */
+body:not(.phone) .phone-results-slot:empty { display: none; }
+body:not(.phone) .map-layers-section { margin-top: 0; }

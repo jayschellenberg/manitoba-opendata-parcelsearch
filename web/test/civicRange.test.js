@@ -165,6 +165,11 @@ test('FIRST does not drag in 21ST or 101ST', () => {
   assert.ok(!addressMatchesVariants('50 101ST ST', v));
 });
 
+test('a spelled-out street type also searches its abbreviation', () => {
+  assert.deepEqual(addressSearchVariants('Victoria Avenue'), ['VICTORIA AVENUE', 'VICTORIA AVE']);
+  assert.deepEqual(addressSearchVariants('victoria ave'), ['VICTORIA AVE']);
+});
+
 test('names that merely contain an ordinal word are left alone', () => {
   assert.deepEqual(addressSearchVariants('firstview dr'), ['FIRSTVIEW DR']);
   assert.deepEqual(addressSearchVariants('3rdline'), ['3RDLINE']);

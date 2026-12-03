@@ -22,6 +22,7 @@
  * snapshot into mb-parcel-data/streets/, one file per municipality.
  */
 
+import { otherTypeSpellings } from './civicRange.js';
 const DIRECTIONS = new Set(['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW']);
 const DIRECTION_WORDS = {
   NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W',
@@ -161,6 +162,20 @@ export function suggestKey(raw) {
 export function suggestStreets(list, query, limit = STREET_SUGGEST_LIMIT) {
   const q = suggestKey(query);
   if (q.length < STREET_SUGGEST_MIN_QUERY) return [];
+  const direct = rankStreets(list, q, limit);
+  if (direct.length) return direct;
+  // "VICTORIA AVENUE" where the roll says VICTORIA AVE: try the trailing
+  // type's other spellings (Jason, 2026-12-03).
+  const tokens = q.split(' ');
+  if (tokens.length < 2) return direct;
+  for (const t of otherTypeSpellings(tokens[tokens.length - 1])) {
+    const hits = rankStreets(list, [...tokens.slice(0, -1), t].join(' '), limit);
+    if (hits.length) return hits;
+  }
+  return direct;
+}
+
+function rankStreets(list, q, limit) {
   const hits = [];
   for (const entry of list || []) {
     const k = entry._k ?? (entry._k = suggestKey(entry.n));

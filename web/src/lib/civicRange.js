@@ -207,7 +207,13 @@ export function addressSearchVariants(raw) {
   const base = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (!base) return [];
   const out = [];
-  for (const form of [base, ...ordinalSpellings(base)]) {
+  // A trailing street type in its other spellings too ("VICTORIA AVENUE"
+  // also searches "VICTORIA AVE"); only the last token, where a type sits.
+  const tokens = base.split(' ');
+  const typeForms = tokens.length > 1
+    ? otherTypeSpellings(tokens[tokens.length - 1]).map((t) => [...tokens.slice(0, -1), t].join(' '))
+    : [];
+  for (const form of [base, ...typeForms, ...ordinalSpellings(base)]) {
     for (const v of [form, collapseCivicSpaces(form), groupCivicDigits(form)]) {
       if (v && !out.includes(v)) out.push(v);
     }
@@ -326,6 +332,21 @@ const STREET_TYPE_SYNONYMS = {
 };
 
 export const STREET_TYPES = Object.keys(STREET_TYPE_SYNONYMS);
+
+/**
+ * The shorter spellings of a spelled-out street-type token: 'AVENUE' ->
+ * ['AVE'], 'HIGHWAY' -> ['HWY', 'HW']; an abbreviation or any other token
+ * -> []. Lets "Victoria Avenue" find the roll's "VICTORIA AVE" (Jason,
+ * 2026-12-03). Only full -> short: an abbreviation is already searched as
+ * typed, so plain "MAIN ST" keeps its one SQL clause.
+ */
+export function otherTypeSpellings(token) {
+  const t = String(token || '').toUpperCase().replace(/\.$/, '');
+  for (const spellings of Object.values(STREET_TYPE_SYNONYMS)) {
+    if (spellings.includes(t)) return spellings.filter((x) => x.length < t.length);
+  }
+  return [];
+}
 export const STREET_DIRECTIONS = ['E', 'N', 'NE', 'NW', 'S', 'SE', 'SW', 'W'];
 
 const DIRECTION_SET = new Set(STREET_DIRECTIONS);
