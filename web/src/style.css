@@ -8628,6 +8628,9 @@ body.phone .topbar-title .app-build { display: none; }
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: flex-start;
+  margin-left: 0;
+  margin-right: auto;
   gap: 4px 14px;
 }
 #numbering-row .numbering-toggle[hidden] { display: none; }

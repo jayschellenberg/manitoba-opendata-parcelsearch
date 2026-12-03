@@ -6505,10 +6505,11 @@ if ($dimsToggle) {
 }
 
 // Map hover on/off: a browser preference (localStorage), not search state.
+// Off by default (Jason, 2026-12-03); on only once ticked ('0' = not off).
 const $hoverToggle = document.getElementById('hover-toggle');
 const HOVER_OFF_KEY = 'mb.mapHoverOff';
 if ($hoverToggle) {
-  try { $hoverToggle.checked = localStorage.getItem(HOVER_OFF_KEY) !== '1'; } catch { /* storage blocked */ }
+  try { $hoverToggle.checked = localStorage.getItem(HOVER_OFF_KEY) === '0'; } catch { /* storage blocked */ }
   setMapHoverEnabled($hoverToggle.checked);
   $hoverToggle.addEventListener('change', () => {
     setMapHoverEnabled($hoverToggle.checked);
