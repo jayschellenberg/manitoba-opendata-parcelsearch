@@ -224,7 +224,9 @@ assessed-value links open today's assessment on Manitoba Assessment Online
 (the hover says so; a retired roll has only the snapshot's archived report
 address, which MAO may no longer serve), and Legal and Title, which the
 snapshot does not carry, are marked `(today)`. The CSV export gains a
-`Record As Of` column whenever a row is as-of. A roll created after the
+`Record As Of` column whenever a row is as-of, and its header note then
+says which columns are the snapshot's instead of calling the rows live data.
+A roll created after the
 As of date is left out of the results (the status line counts those and names
 the first few), so everything listed and highlighted existed on that date.
 Switching Show on or off, or changing the As of date, re-runs the Property

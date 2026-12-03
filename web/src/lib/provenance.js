@@ -151,6 +151,9 @@ function normalizeHistorical(h) {
     active: true,
     snapshot: h.snap,
     layer_dates: { roll: d.roll || null, zoning: d.zoning || null, devplan: d.devplan || null },
+    // Exported rows a Historical search answered for the snapshot (they carry
+    // a Record As Of value). 0 when the rows are all today's.
+    as_of_rows: Number.isFinite(h.asOfRows) && h.asOfRows > 0 ? h.asOfRows : 0,
   };
 }
 
@@ -186,8 +189,17 @@ export function provenanceCsvLines(prov) {
     if (d.zoning) parts.push(`Zoning ${d.zoning}`);
     if (d.devplan) parts.push(`Dev Plan ${d.devplan}`);
     L.push(`# Historical overlay was active on map: as-of ${h.snapshot}${parts.length ? ` (${parts.join(' · ')})` : ''}`);
-    L.push('#   NOTE: the EXPORTED ROWS are current/live data, not this snapshot. Historical parcels are a');
-    L.push('#   simplified (~2-3 m) visualization — resolve measurements to the archived source-of-record.');
+    if (h.as_of_rows > 0) {
+      // A Property Search run with Historical on answers for the snapshot, so
+      // "the rows are live data" would be false for these.
+      L.push(`#   NOTE: ${h.as_of_rows} of the exported rows carry a Record As Of date. Their address, size, dwelling units,`);
+      L.push('#   assessed value, roll class, zoning and outline are from that snapshot; their other columns, and any');
+      L.push('#   row without a Record As Of date, are current/live data. Historical outlines are a simplified (~2-3 m)');
+      L.push('#   visualization — resolve measurements to the archived source-of-record.');
+    } else {
+      L.push('#   NOTE: the EXPORTED ROWS are current/live data, not this snapshot. Historical parcels are a');
+      L.push('#   simplified (~2-3 m) visualization — resolve measurements to the archived source-of-record.');
+    }
   }
   L.push(`# Disclaimer: ${prov.disclaimer}`);
   if (prov.water_rights_caveat) L.push(`# Water rights: ${prov.water_rights_caveat}`);

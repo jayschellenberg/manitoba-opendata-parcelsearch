@@ -134,6 +134,19 @@ await test('provenanceCsvLines — historical note present + warns rows are live
   assert.ok(lines.some((l) => l.includes('EXPORTED ROWS are current/live data')));
 });
 
+await test('provenanceCsvLines — as-of rows are not called live data', () => {
+  const p = buildProvenance({
+    rowCount: 3,
+    now: NOW,
+    historical: { active: true, snap: '2025-02-12', layerDates: { roll: '2025-02-12', zoning: null, devplan: null }, asOfRows: 2 },
+  });
+  assert.equal(p.historical.as_of_rows, 2);
+  const lines = provenanceCsvLines(p);
+  assert.ok(lines.some((l) => l.includes('2 of the exported rows carry a Record As Of date')));
+  assert.ok(!lines.some((l) => l.includes('EXPORTED ROWS are current/live data')));
+  assert.ok(lines.every((l) => l === '' || l.startsWith('#')));
+});
+
 await test('provenanceText — readable block with datasets + imagery + disclaimer', () => {
   const p = buildProvenance({
     rowCount: 12,

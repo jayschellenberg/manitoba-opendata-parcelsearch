@@ -20223,7 +20223,10 @@ function exportCsv(explicitRows) {
     starredOnly,
     manifest: getManifestSync(),
     historical: historicalActive
-      ? { active: true, snap: $historicalYear?.value, layerDates: historicalLayerDates($historicalYear?.value) }
+      ? {
+        active: true, snap: $historicalYear?.value, layerDates: historicalLayerDates($historicalYear?.value),
+        asOfRows: exportRows.filter((r) => r.parcel?.properties?._asOfSnapshot).length,
+      }
       : null,
     // Cite WALLAS only when a row was actually checked against it — both
     // stamps stay undefined until their enrichment runs, so this is false
