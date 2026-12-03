@@ -8119,6 +8119,21 @@ body.phone #map .shape-tools {
 }
 body.phone.sales-mode #map .shape-tools { display: flex; }
 body.phone:has(.sidebar.sheet-full) #map .shape-tools { visibility: hidden; }
+/* A short screen (a laptop at 300-400% browser zoom) leaves only ~100px of
+   map above the half sheet. The 178px column then rose over the Find box,
+   and the legend's right edge sat on the zoom buttons (2026-12-03). There
+   the draw tools become a row under the Find box, and the legend moves
+   left of the zoom column. Only `right` changes on the legend: its
+   `bottom` belongs to restackMapLegends(). */
+@media (max-height: 560px) {
+  body.phone #map .shape-tools {
+    top: 52px;
+    bottom: auto;
+    flex-direction: row;
+    transform: none;
+  }
+  body.phone .map-pane .map-legend { right: 56px; }
+}
 body.phone #map .shape-tool-btn {
   width: 40px;
   height: 40px;
