@@ -1730,34 +1730,37 @@
                The legend used to have a checkbox here too; it is now the
                "Map w/Legend" button beside Generate Map, since it decided
                one capture rather than a persistent mode. -->
-          <div id="numbering-row" class="numbering-row" hidden>
+          <div id="numbering-row" class="numbering-row">
             <!-- One pill over the two hidden boxes (lib/pillBinding.js):
                  Off / By muni / Entry order. main.js hides the whole row
                  (#numbering-toggle-label) until there is more than one
                  parcel, and the Entry order segment (#numbering-order-label)
                  unless the results came from a typed roll list. -->
+            <!-- Map hover popups on/off; always shown, remembered in this
+                 browser. Hover first, then Numbering and Pins, which come
+                 with results (same row as the Winnipeg app). -->
+            <label id="hover-toggle-label" class="numbering-toggle map-opt-check" title="Map hover popups: parcel details, municipal parcels, historical parcels, traffic and highway labels, sale-group highlight. Untick to stop them covering what you are looking at; clicking still opens the popup. Remembered in this browser.">
+              <input type="checkbox" id="hover-toggle" checked>
+              Hover
+            </label>
             <input type="checkbox" id="numbering-toggle" class="pill-backing" hidden>
             <input type="checkbox" id="numbering-order-toggle" class="pill-backing" hidden>
             <div id="numbering-toggle-label" class="mode-pill-row numbering-toggle" hidden title="Number the result parcels 1..N on the map (leader-line callouts) and show a matching # column in the grid. Sorted by municipality, then Roll #. The number stays fixed to each parcel and carries into the Generate Map image and the CSV export.">
               <span class="mode-pill-prefix">Numbering:</span>
               <div class="mode-pill" role="radiogroup" aria-label="Parcel numbering" data-pill="numbering">
                 <button type="button" class="mode-btn active mode-btn-off" data-mode="off" aria-pressed="true">Off</button>
-                <button type="button" class="mode-btn" data-mode="muni" aria-pressed="false" title="Number the parcels by municipality, then Roll #.">By muni</button>
-                <button id="numbering-order-label" type="button" class="mode-btn" data-mode="entry" aria-pressed="false" hidden title="Number the parcels in the order you typed them into the Roll # field, instead of by municipality then Roll #. Entering 154350, 154345 makes 154350 #1 and 154345 #2. Rolls joined with + & | still share one number. Only offered when the results came from a typed roll list.">Entry order</button>
+                <button type="button" class="mode-btn" data-mode="muni" data-short="Muni" aria-pressed="false" title="Number the parcels by municipality, then Roll #.">By muni</button>
+                <button id="numbering-order-label" type="button" class="mode-btn" data-mode="entry" data-short="Entry" aria-pressed="false" hidden title="Number the parcels in the order you typed them into the Roll # field, instead of by municipality then Roll #. Entering 154350, 154345 makes 154350 #1 and 154345 #2. Rolls joined with + & | still share one number. Only offered when the results came from a typed roll list.">Entry order</button>
               </div>
             </div>
             <!-- Numbering's counterpart, shown whenever the map holds parcels:
                  Pin swaps the parcel shapes for Google-style map pins (one per
                  group of parcels that sit together), which still read zoomed
                  out to the muni or province. -->
-            <input type="checkbox" id="pin-toggle" class="pill-backing" hidden>
-            <div id="pin-toggle-label" class="mode-pill-row numbering-toggle" hidden title="Show the parcels found as map pins instead of their shapes — easier to find when zoomed out to the municipality or province. Parcels that sit together (within about 250 m) share one pin. Clicking where a parcel is still opens it, and the pins are included in the Generate Map image and, for a multi-parcel subject, in the Addenda Pack neighbourhood and zoning maps.">
-              <span class="mode-pill-prefix">Locator:</span>
-              <div class="mode-pill" role="radiogroup" aria-label="Parcel locator" data-pill="locator">
-                <button type="button" class="mode-btn active mode-btn-off" data-mode="shape" aria-pressed="true">Shape</button>
-                <button type="button" class="mode-btn" data-mode="pin" aria-pressed="false">Pin</button>
-              </div>
-            </div>
+            <label id="pin-toggle-label" class="numbering-toggle map-opt-check" hidden title="Locator pins: show the parcels found as map pins instead of their shapes — easier to find when zoomed out to the municipality or province. Parcels that sit together (within about 250 m) share one pin. Clicking where a parcel is still opens it, and the pins are included in the Generate Map image and, for a multi-parcel subject, in the Addenda Pack neighbourhood and zoning maps.">
+              <input type="checkbox" id="pin-toggle">
+              Pins
+            </label>
           </div>
           <span id="count" class="count"></span>
           <details id="unmatched-panel" class="unmatched-panel" hidden>

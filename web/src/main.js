@@ -291,6 +291,7 @@ import {
   setParcelDimensionData,
   setParcelDimensionsVisible,
   setResultPin,
+  setMapHoverEnabled,
   setSubjectPerimeter,
   SUBJECT_RED,
   setCommunityMask,
@@ -6357,11 +6358,12 @@ function updateLegendAvailability({ sync = false } = {}) {
     : 'No legend on screen to include — turn on an overlay that has one (zoning, MASC, soil, land cover, traffic flow).');
 }
 
-/** The map-options row shows whenever the numbering or locator toggle does. */
+/** The map-options row: always shown (it carries the Hover pill). */
 function updateMapOptionsRow() {
   if (!$numberingRow) return;
-  const shown = (el) => el && !el.hidden;
-  $numberingRow.hidden = !(shown($numberingLabel) || shown($pinLabel));
+  // The Hover pill is always on this row, so the row always shows; the
+  // numbering and locator pills inside it still come and go.
+  $numberingRow.hidden = false;
 }
 
 /**
@@ -6502,6 +6504,17 @@ if ($dimsToggle) {
   });
 }
 
+// Map hover on/off: a browser preference (localStorage), not search state.
+const $hoverToggle = document.getElementById('hover-toggle');
+const HOVER_OFF_KEY = 'mb.mapHoverOff';
+if ($hoverToggle) {
+  try { $hoverToggle.checked = localStorage.getItem(HOVER_OFF_KEY) !== '1'; } catch { /* storage blocked */ }
+  setMapHoverEnabled($hoverToggle.checked);
+  $hoverToggle.addEventListener('change', () => {
+    setMapHoverEnabled($hoverToggle.checked);
+    try { localStorage.setItem(HOVER_OFF_KEY, $hoverToggle.checked ? '0' : '1'); } catch { /* storage blocked */ }
+  });
+}
 if ($pinToggle) {
   $pinToggle.addEventListener('change', () => {
     pinOn = $pinToggle.checked;

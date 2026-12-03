@@ -8618,3 +8618,22 @@ body.phone .topbar-title .app-build { display: none; }
   border-radius: 50%;
   width: 11px;
 }
+
+/* The map-options row on one line (2026-12-03, same as the Winnipeg app):
+   Hover and Pins are plain checkboxes, Numbering keeps its pill with short
+   labels ("Number:", "Muni", "Entry"). font-size:0 hides the long text but
+   keeps it in the accessibility tree. */
+.sidebar .action-row > #numbering-row,
+#numbering-row {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+#numbering-row .numbering-toggle[hidden] { display: none; }
+#numbering-row .map-opt-check { gap: 5px; white-space: nowrap; }
+#numbering-row .mode-pill-prefix { font-size: 0; margin-right: 5px; }
+#numbering-row .mode-pill-prefix::after { content: "Number:"; font-size: 12px; }
+#numbering-row .mode-btn { padding-left: 7px; padding-right: 7px; }
+#numbering-row .mode-btn[data-short] { font-size: 0; }
+#numbering-row .mode-btn[data-short]::after { content: attr(data-short); font-size: 12px; }

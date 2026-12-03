@@ -670,6 +670,16 @@ if (MLI_ORTHO_PMTILES_URL) {
   });
 }
 
+// Map hover on/off (the Hover pill left of Locator, Jason 2026-12-03; same
+// control as the Winnipeg app). Off stands every hover popup down (parcels,
+// municipal parcels, prior outlines, historical, traffic, highways) and the
+// sale-group lift, exactly as the measure / draw tools do; clicks still open
+// popups. The muni picker's tint is a click affordance and stays.
+let hoverOff = false;
+export function setMapHoverEnabled(on) { hoverOff = !on; }
+export function isMapHoverEnabled() { return !hoverOff; }
+const hoverStoodDown = () => hoverOff || isMeasuring() || isShapeDrawing();
+
 /**
  * True when a map TOOL already owns this click, so the layer handlers —
  * every popup, and both click-a-municipality pickers — must stand down.
@@ -3912,7 +3922,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         // down for the duration — this also clears a popup left showing
         // when the panel opened, on the first move after it opens, and
         // keeps the pointer cursor out of draw's crosshair.
-        if (isMeasuring() || isShapeDrawing()) {
+        if (hoverStoodDown()) {
           clearHover();
           return;
         }
@@ -4192,7 +4202,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         if (map.getLayoutProperty('muni-parcels-fill', 'visibility') !== 'visible') return;
         // Stands down with the rest of the hover while measuring — this
         // popup has its own handler, so the global guard doesn't cover it.
-        if (isMeasuring() || isShapeDrawing()) {
+        if (hoverStoodDown()) {
           muniHover.hide();
           setHoverCursor('');
           return;
@@ -4419,7 +4429,8 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           priorClickPopup.setLngLat(e.lngLat).setHTML(priorOutlineHtml(p, priorOutlineIndex)).addTo(map);
         });
         map.on('mousemove', layerId, (e) => {
-          if (map.getLayoutProperty(layerId, 'visibility') === 'none' || isMeasuring()) return;
+          if (map.getLayoutProperty(layerId, 'visibility') === 'none') return;
+          if (hoverStoodDown()) { priorHoverPopup.remove(); return; }
           if (priorClickPopup.isOpen()) return;
           const p = e.features?.[0]?.properties;
           if (!p) return;
@@ -4449,7 +4460,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       });
       const wireHistHover = (layerId, htmlFn, deferTo = []) => {
         map.on('mousemove', layerId, (e) => {
-          if (map.getLayoutProperty(layerId, 'visibility') !== 'visible' || isMeasuring() || isShapeDrawing()) {
+          if (map.getLayoutProperty(layerId, 'visibility') !== 'visible' || hoverStoodDown()) {
             histHoverPopup.remove();
             return;
           }
@@ -4481,7 +4492,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       hideAsOfHover = () => asOfHover.hide();
       map.on('mousemove', 'historical-parcels-hit', (e) => {
         const p = e.features?.[0]?.properties;
-        if (!p || isMeasuring() || isShapeDrawing()) { asOfHover.hide(); return; }
+        if (!p || hoverStoodDown()) { asOfHover.hide(); return; }
         histHoverPopup.remove();
         // A pinned popup for this same parcel already says all of it.
         if (histClickPopup.isOpen()) {
@@ -4753,7 +4764,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           if (map.getLayoutProperty(layerId, 'visibility') !== 'visible') return;
           // Stand down while the measuring tool owns the cursor, same as
           // the other hover popups.
-          if (isMeasuring()) {
+          if (hoverStoodDown()) {
             trafficHoverPopup.remove();
             setHoverCursor('');
             return;
@@ -4838,7 +4849,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       });
       map.on('mousemove', 'mb-highways-line', (e) => {
         if (map.getLayoutProperty('mb-highways-line', 'visibility') !== 'visible') return;
-        if (isMeasuring()) {
+        if (hoverStoodDown()) {
           highwaysHoverPopup.remove();
           setHoverCursor('');
           return;
