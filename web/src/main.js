@@ -77,7 +77,7 @@ import {
   dedupeSalesByRoll, expandFeaturesBySale, unmatchedSales,
   uniqueParcelFeatures, dedupeParcelFeaturesForMap,
 } from './lib/salesDedupe.js';
-import { parseSalesCsv } from './lib/salesCsvParse.js';
+import { parseSalesCsvWithReport } from './lib/salesCsvParse.js';
 import { saleRecordsFromRows, saleTagInput } from './lib/salesCharts.js';
 import {
   COMP_TAGS_KEY, EXCL_REASONS_KEY, EXCLUSION_REASONS, normalizeTags, normalizeReasons,
@@ -2889,7 +2889,7 @@ function setSalesPanelStatus(msg) {
   if (total && currentRows.length !== total) {
     const chips = renderSalesFiltersBadge();
     const af = chips.length ? ` (⚠ ${salesFilterChipText(chips)})` : '';
-    setCount(`${currentRows.length.toLocaleString()} of ${total.toLocaleString()} loaded sales shown (filtered)${af} · ${msg}`);
+    setCount(`${currentRows.length.toLocaleString()} of ${total.toLocaleString()} loaded sales plotted (filtered)${af} · ${msg}`);
     return;
   }
   setCount(msg);
@@ -5564,17 +5564,140 @@ if ($farFlungKm) {
 // Other Searches filters re-filters the displayed table + map subset
 // against the loaded sales without re-fetching. Outside CSV mode
 // these listeners are no-ops (Search button still drives the SQL).
-for (const el of [
+const SALES_REFILTER_INPUTS = [
   $zoneCategory, $changedStatus, $duMode, $duMin, $sizeLow, $sizeHigh, $vacantImproved,
   $saleDateFrom, $saleDateTo, $asmtClass, $zoningFilterEl, $zoneCatFilterEl,
   $primaryPropEl,
   $distanceMax, $salesPlan,
   $salesStreetName, $salesPpaLow, $salesPpaHigh, $saleAsmtMax,
   $salesPriceLow, $salesPriceHigh, $salesN1, $salesOutline, $salesCondo, $salesGroupSize, $excludeNominal,
-].filter(Boolean)) {
+].filter(Boolean);
+for (const el of SALES_REFILTER_INPUTS) {
   el.addEventListener('change', refilterCsvIfActive);
   el.addEventListener('input',  refilterCsvIfActive);
 }
+
+/**
+ * "Reset filters" on the filtered-to-zero empty state: put every text box and
+ * dropdown that narrows the loaded sales back to the value the page ships
+ * with, and empty the two zoning pickers. The on/off pills (Exclude nominal,
+ * Far-Flung Exclude) are left alone: on IS their default, and the size unit,
+ * the ticked municipalities and drawn shapes are not touched either. Whatever
+ * still hides sales afterwards is named in the empty state's breakdown.
+ */
+function resetSalesFilters() {
+  const changed = [];
+  for (const el of SALES_REFILTER_INPUTS) {
+    if (el.tagName === 'SELECT') {
+      const def = [...el.options].findIndex((o) => o.defaultSelected);
+      const idx = def < 0 ? 0 : def;
+      if (el.selectedIndex !== idx) { el.selectedIndex = idx; changed.push(el); }
+    } else if (el.tagName === 'INPUT' && el.type !== 'checkbox') {
+      if (el.value !== el.defaultValue) { el.value = el.defaultValue; changed.push(el); }
+    }
+  }
+  if (!zoningFilter.isEmpty()) zoningFilter.clear();
+  if (!zoneCatFilter.isEmpty()) zoneCatFilter.clear();
+  // 'change' rather than a bare refilter: other listeners on these controls
+  // (the active-filter badge, the saved URL state) must hear about it too.
+  for (const el of changed) el.dispatchEvent(new Event('change', { bubbles: true }));
+  refilterCsvIfActive();
+}
+
+/**
+ * The block under an empty grid. Three states: nothing searched yet
+ * (Property Search), no sales loaded (Sales Analysis: the two ways to load
+ * some), and sales loaded but all hidden by filters, which used to show the
+ * "Search by roll number… to begin" prompt as though nothing were loaded.
+ */
+function renderResultsEmpty(rowCount = currentRows.length) {
+  const $el = document.getElementById('results-empty');
+  if (!$el) return;
+  $el.hidden = rowCount > 0;
+  if (rowCount > 0) return;
+  const state = csvFullRows != null ? 'filtered'
+    : getActiveTab() === 'sales' ? 'sales' : 'property';
+  for (const $s of $el.querySelectorAll('[data-empty-state]')) {
+    $s.hidden = $s.dataset.emptyState !== state;
+  }
+  if (state === 'sales') {
+    // With a database connected the folder is already chosen; loading from
+    // it is the sidebar's Search, so say that instead of offering the picker.
+    const dbConnected = !!document.getElementById('sales-db-empty')?.hidden;
+    const $folder = document.getElementById('empty-choose-folder');
+    const $hint = document.getElementById('empty-sales-db-hint');
+    if ($folder) $folder.hidden = dbConnected;
+    if ($hint) $hint.hidden = !dbConnected;
+  }
+  if (state === 'filtered') {
+    const wf = lastSalesWaterfall;
+    const loaded = wf?.loaded || 0;
+    const $n = document.getElementById('empty-filtered-count');
+    if ($n) {
+      $n.textContent = loaded
+        ? `0 of ${loaded} ${loaded === 1 ? 'sale matches' : 'sales match'} these filters`
+        : '0 sales match these filters';
+    }
+    const steps = (wf?.steps || []).filter((s) => s.removed > 0);
+    const $why = document.getElementById('empty-filtered-why');
+    if ($why) {
+      $why.hidden = steps.length === 0;
+      $why.textContent = steps.length
+        ? `Hidden by: ${steps.map((s) => `${s.label} (${s.removed})`).join(', ')}`
+        : '';
+    }
+  }
+}
+// The sticky sidebar and the map sizing sit below the top bar by
+// --topbar-height. The bar grows when its labels wrap (narrow windows, browser
+// zoom), and with a fixed 52px it then covered the sidebar's tab strip; keep
+// the variable equal to the bar's real height. Phone mode sets its own value
+// on <body>, which still wins there.
+{
+  const $bar = document.querySelector('.topbar');
+  if ($bar && typeof ResizeObserver === 'function') {
+    const sync = () => document.documentElement.style.setProperty('--topbar-height', `${$bar.offsetHeight}px`);
+    new ResizeObserver(sync).observe($bar);
+    sync();
+  }
+}
+// Top-bar menus (Tools, Data): one open at a time, closed by a click
+// elsewhere, by Escape, and by choosing something inside the Tools list or
+// the Data panel's Property Data Status button.
+{
+  const menus = [...document.querySelectorAll('.topbar-details')];
+  const closeAll = (except) => { for (const m of menus) if (m !== except) m.open = false; };
+  for (const m of menus) {
+    m.addEventListener('toggle', () => { if (m.open) closeAll(m); });
+    m.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !m.open) return;
+      m.open = false;
+      m.querySelector('summary')?.focus();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const inside = e.target.closest?.('.topbar-details');
+    if (!inside) closeAll(null);
+    else if (e.target.closest('.topbar-menu-panel a, #data-status-open')) inside.open = false;
+  });
+}
+document.getElementById('empty-upload-sales')?.addEventListener('click', () => {
+  document.getElementById('sales-source-tab-manual')?.click();
+  $salesUploadInput?.click();
+});
+document.getElementById('empty-choose-folder')?.addEventListener('click', () => {
+  document.getElementById('sales-source-tab-db')?.click();
+  document.getElementById('sales-db-import')?.click();
+});
+document.getElementById('empty-reset-filters')?.addEventListener('click', resetSalesFilters);
+// Banners belong to the tab that raised them. With an empty grid the status
+// line is only ever a "nothing found" or leftover message from the tab being
+// left, so drop it; a line describing rows still on screen stays.
+onTabChange(() => {
+  if (currentRows.length === 0 && csvFullRows == null && !$search.disabled) setCount('');
+  renderResultsEmpty();
+});
+renderResultsEmpty();
 
 // ---------- "Additional filters" active-filter warning (Sales Analysis) ----------
 //
@@ -7044,7 +7167,11 @@ async function runSearch() {
   }
 
   setBusy(true);
-  setCount('Searching Roll Entry…');
+  // No municipality (and no imported list or roll numbers to aim the query)
+  // is the slow case, around 15 seconds: name it, and say what is faster.
+  const anyMuni = !inputs.municipality && !hasList && !inputs.roll;
+  setCount(anyMuni ? 'Searching all municipalities…' : 'Searching Roll Entry…');
+  showSearchProgress(anyMuni);
   clearTable();
   // After clearTable (which drops it): this result set is a Property Search,
   // so Historical being switched on, off or to another date re-runs it.
@@ -7117,6 +7244,9 @@ async function runSearch() {
       if (searchSuperseded(searchGeneration)) return;
     } catch (err) {
       console.error(err);
+      // A cancelled or replaced search must not report its failure over the
+      // status of whatever replaced it.
+      if (searchSuperseded(searchGeneration)) return;
       setCount(`Search failed: ${err.message}`);
       return;
     }
@@ -7326,7 +7456,7 @@ async function runSearch() {
     } else {
       countLabel = isBulkRollSearch
         ? `${n} of ${rollList.length} rolls matched`
-        : `${n} parcels found`;
+        : `${n} ${n === 1 ? 'parcel' : 'parcels'} found`;
     }
     // `let`: an active as-of date appends its highlight note once the first
     // setMapData push below reports what it swapped.
@@ -7610,7 +7740,7 @@ async function handleSalesUpload(file) {
     // Cache this CSV for the Recent uploads picker — only when the
     // text actually parsed to records (failed parses skip the cache
     // entirely so a malformed file doesn't pollute the history).
-    const records = parseSalesCsv(text);
+    const { records, skipped: parserSkipped } = parseSalesCsvWithReport(text);
     // The fallback source for the Sales history dialog (no database imported).
     loadedSalesRecords = records;
     if (records.length === 0) {
@@ -7660,10 +7790,19 @@ async function handleSalesUpload(file) {
       byMuni.get(muni).push(r);
     }
     const dropped = unmatchedRecords.length;
+    // The upload report: every row of the file is either loaded or listed in
+    // the panel with why. Rows the parser dropped never became records, so
+    // they join the panel here, after `dropped`, and stay out of the sale
+    // counts on the status line.
+    const uploadReport = { totalRows: records.length + parserSkipped.length };
+    const panelRows = () => [
+      ...unmatchedRecords,
+      ...parserSkipped.map((s) => ({ ...s, reason: 'Roll # or Municipality blank in CSV row' })),
+    ];
 
     if (byMuni.size === 0) {
       setCount(`Couldn't normalize any of the ${records.length} CSV rows to a known municipality.`);
-      renderUnmatchedPanel(unmatchedRecords);
+      renderUnmatchedPanel(panelRows(), uploadReport);
       return;
     }
 
@@ -7925,7 +8064,7 @@ async function handleSalesUpload(file) {
         setCount(`No matching parcels found for the ${records.length} CSV rows. ` +
                  `Check that municipality names and roll numbers match Roll_Entry.`);
       }
-      renderUnmatchedPanel(unmatchedRecords);
+      renderUnmatchedPanel(panelRows(), uploadReport);
       return;
     }
 
@@ -8063,8 +8202,9 @@ async function handleSalesUpload(file) {
     // below the count line — the panel surfaces the per-row reasons
     // (empty, muni-unrecognised, not-in-Roll-Entry) so the count text
     // doesn't have to break it down inline.
-    const unmatchedNote = unmatchedRecords.length > 0
-      ? ` · ${unmatchedRecords.length} unmatched (see panel)`
+    const nSkipped = unmatchedRecords.length + parserSkipped.length;
+    const unmatchedNote = nSkipped > 0
+      ? ` · ${nSkipped} ${nSkipped === 1 ? 'row' : 'rows'} skipped (see panel)`
       : '';
     // Sales, parcels and CSV rows are three different numbers and the
     // line now says so. The old text read "459 of 556 sales plotted",
@@ -8110,7 +8250,7 @@ async function handleSalesUpload(file) {
       : '';
     const baseMsg = `${totalMatched} of ${totalSales} sales plotted${parcelNote}`
                   + `${historyNote}${unmappedSaleNote}${dupeNote}${unmatchedNote}${failNote}${truncNote}${withheldNoteText}`;
-    renderUnmatchedPanel(unmatchedRecords);
+    renderUnmatchedPanel(panelRows(), uploadReport);
 
     // Auto-set the muni dropdown to a "dominant" muni — the one with
     // the most matched parcels in the upload. Single-muni uploads
@@ -8434,18 +8574,36 @@ async function handleSalesUpload(file) {
  *   - 'Municipality not recognised: "<raw>"'    (normalizeMuniFromCsv → '')
  *   - 'Roll # not found in Roll_Entry for <muni>'  (API returned no match)
  */
-function renderUnmatchedPanel(unmatched) {
+function renderUnmatchedPanel(unmatched, report = null) {
   const $panel = document.getElementById('unmatched-panel');
   const $summary = $panel?.querySelector('.unmatched-summary');
   const $tbody = $panel?.querySelector('.unmatched-table tbody');
   const $download = document.getElementById('unmatched-download');
   if (!$panel || !$summary || !$tbody || !$download) return;
+  // A sales upload passes `report` and always gets its line, skipped rows or
+  // not: "55 of 55 rows loaded" is the confirmation that nothing was left out.
+  $panel.classList.toggle('nothing-skipped', !!report && (!unmatched || unmatched.length === 0));
   if (!unmatched || unmatched.length === 0) {
-    $panel.hidden = true;
     $tbody.innerHTML = '';
+    $panel.open = false;
+    $panel.hidden = !report;
+    if (report) $summary.textContent = `${report.totalRows} of ${report.totalRows} rows loaded · 0 skipped`;
     return;
   }
-  $summary.textContent = `${unmatched.length} unmatched record${unmatched.length === 1 ? '' : 's'} — click to expand`;
+  if (report) {
+    // Reasons grouped by kind ("Municipality not recognised: "X"" counts
+    // under its part before the colon) so the line stays one line.
+    const kinds = new Map();
+    for (const u of unmatched) {
+      const kind = String(u.reason || 'no reason given').split(':')[0].trim();
+      kinds.set(kind, (kinds.get(kind) || 0) + 1);
+    }
+    const why = [...kinds].map(([k, n]) => `${n} ${k.charAt(0).toLowerCase()}${k.slice(1)}`).join('; ');
+    $summary.textContent = `${report.totalRows - unmatched.length} of ${report.totalRows} rows loaded · `
+      + `${unmatched.length} skipped (${why}) — click to see them`;
+  } else {
+    $summary.textContent = `${unmatched.length} unmatched record${unmatched.length === 1 ? '' : 's'} — click to expand`;
+  }
   // Build the body as one big string instead of per-row appendChild —
   // the unmatched lists are usually small (<20) but this stays fast at
   // the top of the range too. esc() keeps the source CSV's quirks
@@ -9487,9 +9645,13 @@ function refilterCsvIfActive() {
     : '';
   const msg = (filtered.length === total
     ? `${csvFullBaseMsg}${ffNote}`
-    : `${filtered.length} of ${total} sales shown (filtered)${ffNote}`) + afNote + waterNote + changesNote;
+    : `${filtered.length} of ${total} sales plotted (filtered)${ffNote}`) + afNote + waterNote + changesNote;
   setCount(msg);
   renderTable(filtered);
+  // The status line's row-derived notes (unticked, rows vs sales) were
+  // computed by setCount from the rows of the PREVIOUS render; repaint now
+  // that the grid holds the filtered set.
+  renderResultsStatus();
   // Re-narrow the map's parcel highlight to the filtered subset.
   // Overlay sources (zoning / dev-plan) keep their full data so the
   // category fills still cover the whole muni context.
@@ -15814,8 +15976,20 @@ function renderResultsStatus() {
       : 'map/export';
     text += ` · ${culled} unticked, hidden from ${where}`;
   }
+  // The grid has one row per parcel per sale, so a multi-parcel sale is
+  // several rows here and ONE sale on the Sales Charts page. Say so whenever
+  // the two numbers differ, or "55 sales" here sits beside "50 sales" there.
+  if (text && !busy && !looksLikeError && $resultsTable?.classList.contains('sales-mode')) {
+    const ticked = currentRows.filter(rowIsSelected);
+    const ids = new Set(ticked.map((r, i) => r?.parcel?.properties?._saleGroupId ?? `row:${i}`));
+    if (ids.size > 0 && ids.size !== ticked.length) {
+      // The lead count is grid rows; call it that here, where it differs.
+      text = text.replace(/^(\d+ of \d+) sales (plotted|shown)/, '$1 sale rows $2');
+      text += ` · ${ticked.length} rows are ${ids.size} sales on the charts (a multi-parcel sale has one row per parcel)`;
+    }
+  }
   el.textContent = text;
-  el.hidden = text === '';
+  el.classList.toggle('is-empty', text === '');
   el.classList.toggle('results-status-error', looksLikeError);
   el.classList.toggle('results-status-busy', busy);
 }
@@ -15866,7 +16040,9 @@ function updateRollSummary() {
     if (Number.isFinite(r.value) && r.value > 0) value += r.value;
   }
   const n = rows.length;
-  const parts = [`${n} roll${n === 1 ? '' : 's'}`];
+  // "parcels", the word the status line uses for the same distinct rolls
+  // (2026-12-02: one vocabulary; the Copy button still copies roll numbers).
+  const parts = [`${n} parcel${n === 1 ? '' : 's'}`];
   if (ac > 0) {
     const sf = Math.round(ac * 43560).toLocaleString('en-CA');
     parts.push(`land ${sf} sf (${ac < 10 ? ac.toFixed(2) : ac.toFixed(1)} ac)`);
@@ -15878,9 +16054,9 @@ function updateRollSummary() {
   if (value > 0) parts.push(`assessed ${fmtCurrency(value)}`);
   text.textContent = parts.join(' · ');
   text.title = missing > 0
-    ? `Total area of ${n - missing} of ${n} rolls, as the grid's Acres column shows it; ${missing} have none.`
-    : `Total area of the ${n} distinct rolls in the ticked rows, as the grid's Acres column shows it.`;
-  text.title += ' Dwelling units and assessed value are the totals of the same rolls.';
+    ? `Total area of ${n - missing} of ${n} parcels (distinct rolls), as the grid's Acres column shows it; ${missing} have none.`
+    : `Total area of the ${n} parcels (distinct rolls) in the ticked rows, as the grid's Acres column shows it.`;
+  text.title += ' Dwelling units and assessed value are the totals of the same parcels.';
   box.hidden = false;
 }
 
@@ -15922,7 +16098,37 @@ function setCount(text) {
   $count.textContent = text;
   renderResultsStatus();
 }
+/** The Cancel row under the status line, for a running Property Search. */
+function showSearchProgress(anyMuni) {
+  const $row = document.getElementById('search-progress');
+  const $hint = document.getElementById('search-progress-hint');
+  if (!$row) return;
+  if ($hint) {
+    $hint.textContent = anyMuni
+      ? 'A province-wide search can take 15 seconds or more. Picking a municipality first is much faster.'
+      : '';
+  }
+  $row.hidden = false;
+}
+// Soft cancel: the requests already sent run to completion in the background,
+// but bumping the generation makes the search drop their results at its next
+// step (searchSuperseded), exactly as starting a newer search would. A
+// superseded run leaves the busy state alone, so it is cleared here.
+document.getElementById('search-cancel')?.addEventListener('click', () => {
+  salesEnrichmentGeneration += 1;
+  setBusy(false);
+  // Rows may already be in the grid, with only the zoning and soil lookups
+  // still running; say what is on screen rather than a bare "cancelled".
+  const n = currentRows.length;
+  setCount(n > 0
+    ? `Search cancelled · ${n} ${n === 1 ? 'parcel' : 'parcels'} shown, zoning and other lookups not finished`
+    : 'Search cancelled.');
+});
 function setBusy(busy) {
+  if (!busy) {
+    const $row = document.getElementById('search-progress');
+    if ($row) $row.hidden = true;
+  }
   $search.disabled = busy;
   // The idle label carries the same glyph index.html ships with; resetting
   // to bare 'Search' dropped the magnifier after the first search.
@@ -16472,8 +16678,7 @@ function renderTable(rows, { resetPage = true } = {}) {
   // Phase 7: toggle the empty-table state. Shown only when no rows
   // are rendered AND the user hasn't run a search yet (treated as
   // sorted.length === 0).
-  const $resultsEmpty = document.getElementById('results-empty');
-  if ($resultsEmpty) $resultsEmpty.hidden = sorted.length > 0;
+  renderResultsEmpty(sorted.length);
   renderPaginator(sorted.length);
   const salesExportAllowed = !document.body.classList.contains('sales-mode')
     || salesExportEnrichmentComplete;

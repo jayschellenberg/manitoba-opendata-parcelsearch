@@ -416,7 +416,7 @@ export function createSalesMap({ onPick, popupRows, popupActions = () => [], pin
     // its button, following the pointer. A DOM popup, so it never reaches
     // the PNG, which copies the WebGL canvas only.
     const hoverTip = new maplibregl.Popup({
-      closeButton: false, closeOnClick: false, maxWidth: '280px', offset: 10, className: 'map-hover-tip',
+      closeButton: false, closeOnClick: false, maxWidth: '280px', offset: 16, className: 'map-hover-tip',
     });
     let hoverId = null;
     const hideTip = () => { hoverTip.remove(); hoverId = null; };

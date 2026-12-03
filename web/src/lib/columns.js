@@ -585,6 +585,21 @@ export function isColumnVisible(key) {
   return visible == null ? true : visible.has(key);
 }
 
+// The preset the visible columns currently match, shown in the Columns
+// dropdown; null once a column is toggled by hand. Kept across reloads beside
+// the visible set it describes.
+const ACTIVE_PRESET_KEY = 'mbps.columnsActivePreset';
+let activePreset = null;
+function setActivePreset(name) {
+  activePreset = name || null;
+  try {
+    if (activePreset) localStorage.setItem(ACTIVE_PRESET_KEY, activePreset);
+    else localStorage.removeItem(ACTIVE_PRESET_KEY);
+  } catch { /* storage unavailable: the label just does not survive a reload */ }
+  const sel = typeof document !== 'undefined' ? document.getElementById?.('columns-preset') : null;
+  if (sel) sel.value = activePreset && [...sel.options].some((o) => o.value === activePreset) ? activePreset : '';
+}
+
 export function setColumnVisible(key, on) {
   // Leaving "Full detail" (null = everything). Seed the Set from every
   // known column, NOT from empty: unticking one box in full-detail mode
@@ -592,6 +607,7 @@ export function setColumnVisible(key, on) {
   if (visible == null) visible = new Set(listAllColumns().map((c) => c.key));
   if (on) visible.add(key);
   else visible.delete(key);
+  setActivePreset(null);
   writeStored();
   applyVisibility();
   emit();
@@ -608,6 +624,7 @@ export function applyParcelImportDefaults() {
   if (visible == null) return;
   visible.add('soil');
   visible.delete('zbl');
+  setActivePreset(null);
   writeStored();
   applyVisibility();
   emit();
@@ -629,6 +646,7 @@ export function applyPreset(name) {
       else localStorage.removeItem(ORDER_KEY);
     } catch { /* storage unavailable — order just doesn't survive a reload */ }
   }
+  setActivePreset(name);
   writeStored();
   applyVisibility();
   emit();
@@ -869,10 +887,11 @@ export function initColumns() {
       if (!name) return;
       applyPreset(name);
       buildChecklist();
-      // Reset to the blank label so the user can pick the same preset
-      // again to "re-apply" after manual tweaks.
-      presetSelect.value = '';
+      // The dropdown keeps showing the preset (applyPreset sets it). It goes
+      // back to "Preset…" when a column is ticked or unticked by hand, so
+      // the same preset can then be picked again to re-apply it.
     });
+    try { setActivePreset(localStorage.getItem(ACTIVE_PRESET_KEY)); } catch { /* storage unavailable */ }
   }
 
   // Initial apply.

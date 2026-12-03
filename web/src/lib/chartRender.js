@@ -139,6 +139,22 @@ const VB_H = 290;
 // Room for the template-sized axis text (ggplot 10pt at the 6.5in export
 // width is ~15 viewBox units) and full-dollar tick labels.
 const PAD = { top: 16, right: 20, bottom: 56, left: 96 };
+const BASE_PAD = PAD;
+// Left padding wide enough that the rotated y-axis title (centred on x=18)
+// clears the widest tick label. At the fixed 96px a label like "$10,000,000"
+// in the 14px tick face started at x=10 and ran through the title. Widths
+// are estimated (digits ~7.8px, punctuation ~3.9px) since the SVG is not in
+// the document yet to be measured; never narrower than the standard pad.
+function leftPadFor(tickLabels, hasTitle) {
+  if (!hasTitle) return PAD.left;
+  let widest = 0;
+  for (const s of tickLabels) {
+    let w = 0;
+    for (const ch of String(s)) w += /[,.\s]/.test(ch) ? 3.9 : 7.8;
+    if (w > widest) widest = w;
+  }
+  return Math.max(PAD.left, Math.ceil(30 + widest + 8));
+}
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(SVG_NS, name);
@@ -449,7 +465,7 @@ export function renderChartPng({ svg = null, raster = null, title, subtitle, leg
           'stroke-dasharray': item.dash ? '4 3' : null,
         }));
       }
-      root.appendChild(text(item.label, { x: x + 20, y: fy, 'font-size': 11.5, fill: INK.secondary }));
+      root.appendChild(text(item.label, { x: x + 20, y: fy, 'font-size': 12, fill: INK.secondary }));
     }
     fy += 3;
   }
@@ -637,6 +653,9 @@ export function drawChart(spec) {
   // decides WHERE the breaks fall.
   const xFmtTick = xIsDate ? fmtMonYear : xAxisFormat;
 
+  // Shadows the module's PAD for the rest of this chart: same pads, with the
+  // left one widened when the y tick labels need it (see leftPadFor).
+  const PAD = { ...BASE_PAD, left: leftPadFor(yScaleInfo.ticks.map((t) => yAxisFormat(t)), !!yLabel) };
   const plotW = VB_W - PAD.left - PAD.right;
   const plotH = VB_H - PAD.top - PAD.bottom;
   const xSpan = (xScaleInfo.hi - xScaleInfo.lo) || 1;

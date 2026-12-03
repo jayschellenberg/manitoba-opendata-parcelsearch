@@ -35,6 +35,7 @@ import { priceBuckets, yearColors, SIZE_RAMP } from '../lib/salesMapColors.js';
 import { createSalesMap, linkMaps } from './chartMap.js';
 import { LOCFX_MIN_N, ISO_MIN_N } from '../lib/locationMaps.js';
 import { criteriaText } from '../lib/criteriaLine.js';
+import { filteredSalesNote } from '../lib/salesWaterfall.js';
 import { masccolor } from '../masc.js';
 import { buildStoreZip } from '../lib/zipStore.js';
 import {
@@ -777,10 +778,14 @@ function trendStats(points, cms, fmt) {
     if (lt) {
       stats.push({
         label: cms.applied ? 'Per year (trimmed)' : 'Per year',
-        value: lt.significant ? f(lt.pctPerYear) : 'No trend',
+        // "Not measurable", the fit legend's own wording, and no range beside
+        // it: a range spanning zero on a handful of sales printed as
+        // "-85.7% to +290722.1%", a number nobody should read. The full
+        // wording, range included, stays in the hover title.
+        value: lt.significant ? f(lt.pctPerYear) : 'Not measurable',
         title: `Slope of log price on the sale date: ${logTrendWords(lt)}.`,
       });
-      if (lt.lo != null) stats.push({ label: '95% range', value: `${f(lt.lo)} to ${f(lt.hi)}` });
+      if (lt.significant && lt.lo != null) stats.push({ label: '95% range', value: `${f(lt.lo)} to ${f(lt.hi)}` });
     }
     if (cms.applied && cms.lt1) {
       stats.push({ label: 'Per year (all)', value: f(cms.lt1.pctPerYear), title: `On all ${cms.active.length} sales: ${logTrendWords(cms.lt1)}.` });
@@ -3442,10 +3447,17 @@ function renderStatus() {
     ? `${total} sales: ${n} ticked, ${nExcluded} unticked`
     : `${n} ${n === 1 ? 'sale' : 'sales'}`;
   const pc = data.meta.parcelCount;
-  const parcels = pc != null ? ` · ${pc} ticked ${pc === 1 ? 'parcel' : 'parcels'}` : '';
+  // `pc` is the grid's ticked ROW count: one row per parcel per sale, so it
+  // exceeds the sale count whenever a sale took in several parcels. It was
+  // labelled "ticked parcels", which read as more parcels than sales.
+  const parcels = pc != null && pc !== n
+    ? ` · ${pc} grid ${pc === 1 ? 'row' : 'rows'} ticked (one row per parcel sold)`
+    : '';
+  // What the filters on the main page left out, beside the number.
+  const hiddenNote = filteredSalesNote(data.meta.waterfall);
   els.status.textContent = opts.frozen
-    ? `Frozen — ${sales}${parcels}, as of ${when} · filter changes are being ignored.`
-    : `Live — ${sales}${parcels} · tracking the Sales Analysis filters · updated ${when}`;
+    ? `Frozen — ${sales}${parcels}${hiddenNote}, as of ${when} · filter changes are being ignored.`
+    : `Live — ${sales}${parcels}${hiddenNote} · tracking the Sales Analysis filters · updated ${when}`;
   els.status.classList.toggle('is-frozen', opts.frozen);
   renderSetNote();
 }

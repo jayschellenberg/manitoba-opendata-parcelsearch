@@ -70,10 +70,13 @@ async function loadFromUrls(urls) {
 // Local copy (dev) → R2 (prod) → edge-function proxy (fallback).
 async function fetchIndex({ localUrl, r2Url, proxyUrl }) {
   let json = null;
-  try {
-    const res = await fetch(localUrl);
-    if (res.ok) json = await res.json();
-  } catch { /* fall through to R2 */ }
+  // localUrl is null outside dev (see the *_INDEX_LOCAL_URL constants).
+  if (localUrl) {
+    try {
+      const res = await fetch(localUrl);
+      if (res.ok) json = await res.json();
+    } catch { /* fall through to R2 */ }
+  }
   if (!json && r2Url) {
     // R2 copy, gzip at rest; the proxy below is only the fallback.
     try {
@@ -86,7 +89,7 @@ async function fetchIndex({ localUrl, r2Url, proxyUrl }) {
     const res = await fetch(await versionedDatasetUrl(proxyUrl, 'legal_index'));
     if (!res.ok) {
       throw new Error(
-        `Legal index unavailable: ${localUrl} failed and ${proxyUrl} returned ${res.status}.`
+        `Legal index unavailable: ${localUrl || 'R2'} failed and ${proxyUrl} returned ${res.status}.`
       );
     }
     json = await res.json();

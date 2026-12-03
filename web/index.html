@@ -95,10 +95,10 @@
              keep the topbar compact; each title spells out the
              gesture. Wired by drawShapes.js. -->
         <span id="shape-tools" class="shape-tools" role="group" aria-label="Area selection tools">
-          <button type="button" id="shape-tool-circle" class="shape-tool-btn" title="Draw radius — click the centre on the map, then click again to set the radius. Click a finished shape to flip Include/Exclude; Esc cancels.">◯</button>
-          <button type="button" id="shape-tool-rectangle" class="shape-tool-btn" title="Draw rectangle — click one corner on the map, then the opposite corner. Click a finished shape to flip Include/Exclude; Esc cancels.">▭</button>
-          <button type="button" id="shape-tool-polygon" class="shape-tool-btn" title="Draw polygon — click vertices on the map; double-click or click the first vertex to close. Click a finished shape to flip Include/Exclude; Esc cancels.">⬠</button>
-          <button type="button" id="shape-tool-clear" class="shape-tool-btn" title="Clear all drawn shapes">⌫</button>
+          <button type="button" id="shape-tool-circle" class="shape-tool-btn" aria-label="Draw circle" title="Draw radius — click the centre on the map, then click again to set the radius. Click a finished shape to flip Include/Exclude; Esc cancels.">◯</button>
+          <button type="button" id="shape-tool-rectangle" class="shape-tool-btn" aria-label="Draw rectangle" title="Draw rectangle — click one corner on the map, then the opposite corner. Click a finished shape to flip Include/Exclude; Esc cancels.">▭</button>
+          <button type="button" id="shape-tool-polygon" class="shape-tool-btn" aria-label="Draw polygon" title="Draw polygon — click vertices on the map; double-click or click the first vertex to close. Click a finished shape to flip Include/Exclude; Esc cancels.">⬠</button>
+          <button type="button" id="shape-tool-clear" class="shape-tool-btn" aria-label="Clear shapes" title="Clear all drawn shapes">⌫</button>
         </span>
         <a
           class="topbar-link"
@@ -106,30 +106,6 @@
           target="_blank"
           rel="noreferrer"
         ><span aria-hidden="true">🏙️</span> Winnipeg Portal</a>
-        <!-- The Route Optimizer page (route.html): paste a list of stops, get the
-             fastest driving order, a map and a printable check-off list. -->
-        <a
-          class="topbar-link"
-          href="./route.html"
-          target="_blank"
-          title="Route Optimizer — put a list of stops in the fastest driving order and print a map and check-off list"
-        ><span aria-hidden="true">🧭</span> Route Optimizer</a>
-        <!-- Canada Post's Find a Postal Code page. A link, not an embedded
-             widget: the page refuses to be framed (X-Frame-Options SAMEORIGIN)
-             and its lookup API (AddressComplete) needs a paid key. -->
-        <a
-          class="topbar-link"
-          href="https://www.canadapost-postescanada.ca/cpc/en/tools/find-a-postal-code.page"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Postal Code Lookup — Canada Post's Find a Postal Code tool"
-        ><span aria-hidden="true">📮</span> Postal Code Lookup</a>
-        <a
-          class="topbar-link"
-          href="https://housing-economic-data.vercel.app/"
-          target="_blank"
-          rel="noreferrer"
-        ><span aria-hidden="true">📊</span> Housing/Data Portal</a>
         <a
           class="topbar-link"
           href="https://www.gov.mb.ca/mao/subscriber/login.aspx"
@@ -137,12 +113,45 @@
           rel="noreferrer"
           title="Manitoba Assessment Online — subscriber login"
         ><span aria-hidden="true">🔑</span> MAO Login</a>
-        <!-- Opens the Data Status dialog: when each data source behind the
-             site was last refreshed. Driven by src/dataStatusDialog.js.
-             Emoji are decoration, hidden from the accessible names. -->
-        <button type="button" class="topbar-link" id="data-status-open"><span aria-hidden="true">📅</span> Property Data Status</button>
+        <!-- Tools menu (2026-12-02): the three occasional links sit behind one
+             label so the bar's labels stop wrapping to two and three lines.
+             Winnipeg Portal and MAO Login stay out, one click away. -->
+        <details class="topbar-details topbar-menu" id="tools-menu">
+          <summary class="topbar-summary">Tools</summary>
+          <div class="topbar-panel topbar-menu-panel">
+            <!-- The Route Optimizer page (route.html): paste a list of stops, get the
+                 fastest driving order, a map and a printable check-off list. -->
+            <a
+              class="topbar-link"
+              href="./route.html"
+              target="_blank"
+              title="Route Optimizer — put a list of stops in the fastest driving order and print a map and check-off list"
+            ><span aria-hidden="true">🧭</span> Route Optimizer</a>
+            <!-- Canada Post's Find a Postal Code page. A link, not an embedded
+                 widget: the page refuses to be framed (X-Frame-Options SAMEORIGIN)
+                 and its lookup API (AddressComplete) needs a paid key. -->
+            <a
+              class="topbar-link"
+              href="https://www.canadapost-postescanada.ca/cpc/en/tools/find-a-postal-code.page"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Postal Code Lookup — Canada Post's Find a Postal Code tool"
+            ><span aria-hidden="true">📮</span> Postal Code Lookup</a>
+            <a
+              class="topbar-link"
+              href="https://housing-economic-data.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+            ><span aria-hidden="true">📊</span> Housing/Data Portal</a>
+          </div>
+        </details>
+        <!-- Data menu (2026-12-02): Property Data Status and the Data Sources
+             summary under one label. The button opens the Data Status dialog
+             (when each data source behind the site was last refreshed; driven
+             by src/dataStatusDialog.js). Emoji are decoration, hidden from the
+             accessible names. -->
         <details class="topbar-details" id="data-sources-details">
-          <summary class="topbar-summary">Data Sources</summary>
+          <summary class="topbar-summary">Data</summary>
           <!-- A short index, not the reference itself. This panel used to hold
                the whole 1,000-word account of every source and method, in six
                paragraphs, inside a 640px dropdown - unreadable, and the one
@@ -152,6 +161,7 @@
                list; what stays here is the summary plus the live refresh row.
                Nothing is duplicated between the two - keep it that way. -->
           <div class="topbar-panel" id="data-sources-panel">
+            <button type="button" class="topbar-link topbar-panel-action" id="data-status-open"><span aria-hidden="true">📅</span> Property Data Status</button>
             <section class="topbar-panel-section">
               <h2>About this tool</h2>
               <p>
@@ -380,21 +390,21 @@
                field, so infoIcon.js renders one ⓘ at the end of the
                line instead of one per box. -->
           <div class="address-row">
-            <span class="field address-from-field">
-              <input id="address-from" type="text" placeholder="From #" autocomplete="off" />
+            <span class="field address-from-field" data-label="From #">
+              <input id="address-from" aria-label="Civic number from" type="text" placeholder="From #" autocomplete="off" />
             </span>
-            <span class="field address-to-field">
-              <input id="address-to" type="text" placeholder="To #" autocomplete="off" />
+            <span class="field address-to-field" data-label="To #">
+              <input id="address-to" aria-label="Civic number to" type="text" placeholder="To #" autocomplete="off" />
             </span>
-            <span class="field address-street-field">
-              <input id="address-street" type="text" placeholder="Street" autocomplete="off" />
+            <span class="field address-street-field" data-label="Street">
+              <input id="address-street" aria-label="Street" type="text" placeholder="Street" autocomplete="off" />
             </span>
             <!-- Direction rides on the address row (Jason, 2026-10-22); it
                  sat in Additional Searches beside Street Type from
                  2026-10-06. Options are filled from civicRange.js's list
                  at boot, as before. -->
-            <span class="field address-dir-field">
-              <select id="address-dir">
+            <span class="field address-dir-field" data-label="Dir">
+              <select id="address-dir" aria-label="Street direction">
                 <option value="">Dir</option>
               </select>
               <span class="tip">Civic-address search. From # on its own is a "contains" match — 1106 finds "1 106 E ROAD 71 N" however the number is spaced. Fill To # as well for an exact number (same value; tabbing into To auto-fills it) or an inclusive range (different values). Street Name is a substring match against Property_Address (e.g. 'MAIN ST', 'DRURY', 'ROAD 96W'). Type two letters for a list of the chosen municipality's streets; pick one with the arrows and Enter (Enter also searches), or keep typing. Dir matches as its own word ("MAIN ST N"), glued to a rural grid number ("ROAD 96W") or spelled out at the end ("ROAD 80 NORTH"); it works best together with a street name.</span>
@@ -856,14 +866,14 @@
             <!-- "Date:" not "Date Range:" — the shorter label buys back a
                  whole button's width. The From/To boxes below say "range". -->
             <span class="date-presets-prefix">Date:</span>
-            <button type="button" class="date-preset-btn" data-months="3">3 mo</button>
-            <button type="button" class="date-preset-btn" data-months="6">6 mo</button>
-            <button type="button" class="date-preset-btn" data-months="12">12 mo</button>
-            <button type="button" class="date-preset-btn" data-months="24">24</button>
-            <button type="button" class="date-preset-btn" data-months="36">36</button>
-            <button type="button" class="date-preset-btn" data-months="48">48</button>
-            <button type="button" class="date-preset-btn" data-months="60">60</button>
-            <button type="button" class="date-preset-btn" data-months="72">72</button>
+            <button type="button" class="date-preset-btn" data-months="3" title="The last 3 months, to today">3 mo</button>
+            <button type="button" class="date-preset-btn" data-months="6" title="The last 6 months, to today">6 mo</button>
+            <button type="button" class="date-preset-btn" data-months="12" title="The last 12 months, to today">12 mo</button>
+            <button type="button" class="date-preset-btn" data-months="24" title="Last 2 calendar years: from Jan 1, 2 years back, to today">2 yr</button>
+            <button type="button" class="date-preset-btn" data-months="36" title="Last 3 calendar years: from Jan 1, 3 years back, to today">3 yr</button>
+            <button type="button" class="date-preset-btn" data-months="48" title="Last 4 calendar years: from Jan 1, 4 years back, to today">4 yr</button>
+            <button type="button" class="date-preset-btn" data-months="60" title="Last 5 calendar years: from Jan 1, 5 years back, to today">5 yr</button>
+            <button type="button" class="date-preset-btn" data-months="72" title="Last 6 calendar years: from Jan 1, 6 years back, to today">6 yr</button>
             <button type="button" class="date-preset-btn date-preset-clear" data-clear="1" title="Clear date range">×</button>
           </div>
           <div class="date-custom sales-only" role="group" aria-label="Custom date range">
@@ -1099,8 +1109,8 @@
                    `.tip` span for the same reason as the size boxes: a .tip
                    makes infoIcon.js inject an ⓘ button inside the field,
                    which would take 31px of a 65px control. -->
-              <span class="field sales-plan-field">
-                <input id="sales-plan" type="text" placeholder="Plan #" autocomplete="off" maxlength="12"
+              <span class="field sales-plan-field" data-label="Plan #">
+                <input id="sales-plan" aria-label="Plan number" type="text" placeholder="Plan #" autocomplete="off" maxlength="12"
                        title="Filter uploaded sales to rows whose plan number contains this string. Case-insensitive substring match against both the legal-index Plan field AND the raw &quot;Legal Description&quot; cell from the uploaded CSV." />
               </span>
               <!-- Unit for the two size boxes below. The boxes are read in
@@ -1109,7 +1119,7 @@
                    FF filters on the roll's stated FRONTAGE, which only about
                    37% of parcels carry — the rest state an area instead, and
                    drop out while FF is selected. -->
-              <span class="field size-uom-field">
+              <span class="field size-uom-field" data-label="Unit">
                 <select id="size-uom" aria-label="Size unit"
                         title="Ac / SF filter on parcel area. FF filters on the assessment roll's stated frontage in feet — parcels whose roll states an area instead (about 63%) drop out while FF is selected.">
                   <option value="acres" selected>Ac</option>
@@ -1123,12 +1133,12 @@
                    itself. The pill's own button titles already explain the
                    units, so the icon was costing two thirds of the control
                    to say something said elsewhere. -->
-              <span class="field size-low-field">
-                <input id="size-low" type="number" min="0" step="0.01" placeholder="Lo Ac"
+              <span class="field size-low-field" data-label="Min size">
+                <input id="size-low" aria-label="Minimum parcel size" type="number" min="0" step="0.01" placeholder="Lo Ac"
                        title="Minimum parcel size, in the unit lit on the Ac/SF/FF pill. Empty = no minimum." />
               </span>
-              <span class="field size-high-field">
-                <input id="size-high" type="number" min="0" step="0.01" placeholder="Hi Ac"
+              <span class="field size-high-field" data-label="Max size">
+                <input id="size-high" aria-label="Maximum parcel size" type="number" min="0" step="0.01" placeholder="Hi Ac"
                        title="Maximum parcel size, in the unit lit on the Ac/SF/FF pill. Empty = no maximum." />
               </span>
             </div>
@@ -1136,8 +1146,8 @@
                  Street Name takes the left half; the two PPA inputs
                  split the right half evenly. -->
             <div class="street-name-row">
-              <span class="field street-name-field">
-                <input id="sales-street-name" type="text" placeholder="Street name" autocomplete="off" />
+              <span class="field street-name-field" data-label="Street name">
+                <input id="sales-street-name" aria-label="Street name" type="text" placeholder="contains…" autocomplete="off" />
                 <span class="tip">Filter uploaded sales to rows whose Property Address contains this string. Case-insensitive substring match. Type two letters for suggestions from the ticked municipalities' streets.</span>
               </span>
               <!-- `title` rather than a `.tip` span: a .tip makes
@@ -1145,12 +1155,12 @@
                    ~31px that was most of a 69px control — the placeholder
                    "Min $/Ac" could not even render in what was left.
                    Street name keeps its icon; it has the width to spare. -->
-              <span class="field ppa-low-field">
-                <input id="sales-ppa-low" type="number" min="0" step="1" placeholder="Min $/Ac"
+              <span class="field ppa-low-field" data-label="Min $/Ac">
+                <input id="sales-ppa-low" aria-label="Minimum dollars per acre" type="number" min="0" step="1" placeholder="Min $/Ac"
                        title="Minimum $/Acre (group rate). Empty = no lower limit." />
               </span>
-              <span class="field ppa-high-field">
-                <input id="sales-ppa-high" type="number" min="0" step="1" placeholder="Max $/Ac"
+              <span class="field ppa-high-field" data-label="Max $/Ac">
+                <input id="sales-ppa-high" aria-label="Maximum dollars per acre" type="number" min="0" step="1" placeholder="Max $/Ac"
                        title="Maximum $/Acre (group rate). Empty = no upper limit. Use a high Min on its own to surface development-land sales." />
               </span>
               <!-- Street suggestions for the ticked municipalities. -->
@@ -1206,7 +1216,7 @@
                 </span>
               </span>
               <span class="sale-price-half">
-                <span class="sale-price-prefix">N1:</span>
+                <span class="sale-price-prefix" title="N1: the comparable-sales database these sales are cross-referenced to. Filters by whether a sale is linked to an N1 record.">N1:</span>
                 <span class="field">
                   <select id="sales-n1-filter" aria-label="N1 match filter"
                           title="Filter by N1 crosswalk status. Matched = sale carries an N1 ID; Unmatched = no N1 record linked yet — the data-entry queue. Pasted comp sets have no N1 column and read as entirely unmatched.">
@@ -1255,7 +1265,7 @@
                  distorts. -->
             <div class="far-flung-controls-row">
               <span class="far-flung-field">
-                <label for="far-flung-km">Far-Flung &gt;</label>
+                <label for="far-flung-km" title="Far-flung: a multi-parcel sale whose parcels lie farther apart than this many kilometres, typically a portfolio or estate sale whose blended $/Acre is not a local comparable. Such sales are flagged, and removed while Flagged is set to Exclude.">Far-Flung &gt;</label>
                 <input id="far-flung-km" type="number" min="0" step="1" />
                 <span class="far-flung-unit">km</span>
               </span>
@@ -2040,7 +2050,14 @@
            but lives next to the table so it's visible during a
            search even when the sidebar has scrolled away on
            narrow viewports. Hidden until a status message lands. -->
-      <div class="results-status" id="results-status" role="status" aria-live="polite" hidden></div>
+      <div class="results-status is-empty" id="results-status" role="status" aria-live="polite"></div>
+      <!-- While a Property Search runs: a Cancel button, and on a
+           province-wide search the hint that a municipality is faster.
+           Shown and hidden by showSearchProgress() / setBusy() in main.js. -->
+      <div class="search-progress" id="search-progress" hidden>
+        <span class="search-progress-hint" id="search-progress-hint"></span>
+        <button type="button" id="search-cancel" class="parcel-list-modal-btn">Cancel</button>
+      </div>
 
       <!-- Phase 5 table toolbar. Column preset dropdown on the left
            (Sales analysis / Zoning check / Full detail), gear button
@@ -2276,7 +2293,7 @@
             <th data-col="sf">SF</th>
             <th data-col="sides" title="Approximate side lengths in feet, measured from the assessment parcel polygon — clockwise, starting with the north side. Near-straight runs are merged into one side and a curve is one arc length, marked (arc). Where the assessment roll states a frontage and one side measures within 1 ft of it, that side shows the roll figure, marked (roll), and the other sides and the perimeter are scaled by the same ratio. A | separates the pieces of a multi-part parcel. The polygons are digitized, not surveyed: expect a few feet of error on an urban lot and more on large rural parcels. Turn on Dimensions above the map to label each side on the map.">Sides (ft, approx.)</th>
             <th data-col="perim" title="Approximate perimeter in feet, from the assessment parcel polygon (outer boundary only). Digitized, not surveyed.">Perimeter (ft)</th>
-            <th data-col="value" id="value-header" title="Click any value to open the parcel's Manitoba Assessment Online report">Assessment</th>
+            <th data-col="value" id="value-header" title="Total assessed value. The heading names the assessment year these rows carry (for example Assess-2027), and reads Assessment when no year is known. Click any value to open the parcel's Manitoba Assessment Online report">Assessment</th>
             <th data-col="perdu" title="Assessment divided by dwelling units — the assessed value per unit, for screening multi-family and checking assessment equity. Blank when the roll records no dwelling units.">Asmt $/DU</th>
             <th data-col="walk" title="Open this address on walkscore.com">Walkscore</th>
             <th data-col="flood" title="Flood zone this parcel sits in, with the share of the parcel inside it — strongest first where there is more than one. Statutory Designated Flood Areas outrank the 1-in-200 year extent, which outranks the observed 1997 / 2009 / 2011 extents. &quot;None&quot; means outside every layer screened here; blank means no data was loaded for that municipality. Joined at full resolution, so a boundary parcel can read differently from the simplified map overlay. The ↗ opens the parcel in the standalone flood tool for the appraisal paragraph and static exhibit. Screening aid, not a flood determination.">Flood</th>
@@ -2303,10 +2320,33 @@
       <!-- Phase 7 empty-table state. Hidden until renderTable
            confirms no rows; replaced when results land. -->
       <div id="results-empty" class="results-empty">
-        <p>
-          Search by roll number, address, legal description, or certificate of
-          title to begin. Or upload a sales CSV in the Sales analysis tab.
-        </p>
+        <!-- One of three states, picked by renderResultsEmpty() in main.js:
+             nothing searched (Property Search), no sales loaded (Sales
+             Analysis), or sales loaded but every one hidden by a filter. -->
+        <div data-empty-state="property">
+          <p>
+            Search by roll number, address, legal description, or certificate of
+            title to begin. Or upload a sales CSV in the Sales Analysis tab.
+          </p>
+        </div>
+        <div data-empty-state="sales" hidden>
+          <p><strong>No sales loaded yet.</strong> Load sales to begin.</p>
+          <div class="results-empty-actions">
+            <button type="button" id="empty-upload-sales" class="parcel-list-modal-btn primary">Upload sales CSV</button>
+            <button type="button" id="empty-choose-folder" class="parcel-list-modal-btn primary">Choose export folder…</button>
+          </div>
+          <p class="results-empty-hint" id="empty-sales-db-hint" hidden>
+            The MAO Sales Database is connected: set the Search form in the
+            sidebar and press Search to load sales from it.
+          </p>
+        </div>
+        <div data-empty-state="filtered" hidden>
+          <p><strong id="empty-filtered-count">0 sales match these filters</strong></p>
+          <p class="results-empty-hint" id="empty-filtered-why" hidden></p>
+          <div class="results-empty-actions">
+            <button type="button" id="empty-reset-filters" class="parcel-list-modal-btn primary">Reset filters</button>
+          </div>
+        </div>
       </div>
       <!-- Pagination controls — populated by renderPaginator() in
            main.js. Hidden when the result set fits on a single page

@@ -20,7 +20,9 @@ import {
 // shards once the matched-muni list is known.
 export { prefetchShards as prefetchAssessmentShards };
 
-const ASSESSMENT_INDEX_LOCAL_URL = `${import.meta.env?.BASE_URL || '/'}data/assessment-index.json`;
+// Dev only: the in-tree copy is not deployed, so asking for it in production
+// was a guaranteed 404 on every load before the R2 copy was tried.
+const ASSESSMENT_INDEX_LOCAL_URL = import.meta.env?.DEV ? `${import.meta.env?.BASE_URL || '/'}data/assessment-index.json` : null;
 // Production copy on R2 (gzip at rest, ~4 MB on the wire): see MAINTENANCE.md
 // §1b. The edge-function proxy stays as the fallback only.
 const ASSESSMENT_INDEX_R2_URL = 'https://pub-091058079bf6458da1681945177e1682.r2.dev/assessment-index.json';
@@ -105,10 +107,12 @@ async function loadDirect() {
   if (directIndexPromise) return directIndexPromise;
   directIndexPromise = (async () => {
     let json = null;
-    try {
-      const res = await fetch(ASSESSMENT_INDEX_LOCAL_URL);
-      if (res.ok) json = await res.json();
-    } catch { /* fall through to R2 */ }
+    if (ASSESSMENT_INDEX_LOCAL_URL) {
+      try {
+        const res = await fetch(ASSESSMENT_INDEX_LOCAL_URL);
+        if (res.ok) json = await res.json();
+      } catch { /* fall through to R2 */ }
+    }
     if (!json) {
       try {
         const res = await fetch(await versionedDatasetUrl(ASSESSMENT_INDEX_R2_URL, 'assessment_index'));

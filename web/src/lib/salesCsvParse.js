@@ -216,7 +216,7 @@ function pickValue(values, k) {
  * and the reassembled tokenization so parseSalesCsv can score them
  * against each other.
  */
-function recordsFromRows(rows, cols) {
+function recordsFromRows(rows, cols, skipped = null) {
   const out = [];
   let groupCounter = 0;
   let currentGroup = null;
@@ -272,7 +272,23 @@ function recordsFromRows(rows, cols) {
         ...(cols.n1Id           >= 0 ? { n1Id:           pickValue(n1Ids, k) }     : {}),
       });
     }
-    if (parcels.length === 0) continue;
+    if (parcels.length === 0) {
+      // A row that yields no parcel is dropped. Report it (for the upload
+      // report) unless it is simply blank: every Excel export ends in empty
+      // lines, and those are not rows anyone is missing.
+      if (skipped && row.some((c) => String(c ?? '').trim() !== '')) {
+        skipped.push({
+          line: r + 1,
+          saleDate,
+          consideration,
+          rollNumber: rolls[0] || '',
+          municipality: munis[0] || '',
+          streetAddress: addresses[0] || '',
+          legalDescription: legals[0] || '',
+        });
+      }
+      continue;
+    }
 
     // Multi-parcel sales: a row carrying a Sale Date or Consideration
     // starts a new sale group; a row with BOTH blank is a continuation
@@ -302,16 +318,21 @@ function recordsFromRows(rows, cols) {
  * Returns an array of `{saleDate, consideration, municipality,
  * rollNumber, streetAddress, legalDescription, primaryProperty,
  * groupId, isPrimary}`. Rows missing Roll Number or Municipality are
- * silently dropped, as is the whole input when either column is absent.
+ * dropped, as is the whole input when either column is absent.
+ *
+ * parseSalesCsvWithReport returns `{records, skipped}`, where `skipped` lists
+ * the non-blank rows that produced no record (`line` is the row's position in
+ * whichever tokenization won), so an upload can say what it left out.
  */
-export function parseSalesCsv(text) {
+export function parseSalesCsvWithReport(text) {
   const delimiter = detectSalesDelimiter(text);
   const naiveRows = tokenizeRows(text, delimiter);
-  if (naiveRows.length < 2) return [];
+  if (naiveRows.length < 2) return { records: [], skipped: [] };
   const cols = mapSalesColumns(naiveRows[0]);
-  if (!cols) return [];
+  if (!cols) return { records: [], skipped: [] };
 
-  let records = recordsFromRows(naiveRows, cols);
+  let skipped = [];
+  let records = recordsFromRows(naiveRows, cols, skipped);
 
   // Ragged output — some row narrower than the header — has two possible
   // causes, and they want opposite fixes:
@@ -330,8 +351,9 @@ export function parseSalesCsv(text) {
   if (width >= 2 && naiveRows.some((r) => r.length < width)) {
     const wideRows = tokenizeRowsFixedWidth(text, delimiter, width);
     if (wideRows.length >= 2) {
-      const reassembled = recordsFromRows(wideRows, cols);
-      if (reassembled.length > records.length) records = reassembled;
+      const sk = [];
+      const reassembled = recordsFromRows(wideRows, cols, sk);
+      if (reassembled.length > records.length) { records = reassembled; skipped = sk; }
     }
 
     // Third candidate, same scoring rule: shape 3b (stacked cells AND
@@ -345,11 +367,17 @@ export function parseSalesCsv(text) {
     if (cols.saleDate === 0) {
       const anchoredRows = tokenizeRowsDateAnchored(text, delimiter);
       if (anchoredRows.length >= 2) {
-        const anchored = recordsFromRows(anchoredRows, cols);
-        if (anchored.length > records.length) records = anchored;
+        const sk = [];
+        const anchored = recordsFromRows(anchoredRows, cols, sk);
+        if (anchored.length > records.length) { records = anchored; skipped = sk; }
       }
     }
   }
 
-  return records;
+  return { records, skipped };
+}
+
+/** The records alone: what every caller but the upload report wants. */
+export function parseSalesCsv(text) {
+  return parseSalesCsvWithReport(text).records;
 }

@@ -30,7 +30,9 @@ import {
 // in-tree copy in dev). The URLs below are passed to the worker —
 // keeping them here so they're easy to bump alongside other client
 // config.
-const LEGAL_INDEX_LOCAL_URL = `${import.meta.env?.BASE_URL || '/'}data/legal-index.json`;
+// Dev only: the in-tree copy is not deployed, so asking for it in production
+// was a guaranteed 404 on every load before the R2 copy was tried.
+const LEGAL_INDEX_LOCAL_URL = import.meta.env?.DEV ? `${import.meta.env?.BASE_URL || '/'}data/legal-index.json` : null;
 // Production copy on R2 (gzip at rest, ~17 MB on the wire): see MAINTENANCE.md
 // §1b. The edge-function proxy stays as the fallback only — it streams the
 // 130 MB file from GitHub on every cold browser and can never be edge-cached.
@@ -131,10 +133,12 @@ async function loadDirect() {
   if (directIndexPromise) return directIndexPromise;
   directIndexPromise = (async () => {
     let json = null;
-    try {
-      const res = await fetch(LEGAL_INDEX_LOCAL_URL);
-      if (res.ok) json = await res.json();
-    } catch { /* fall through to R2 */ }
+    if (LEGAL_INDEX_LOCAL_URL) {
+      try {
+        const res = await fetch(LEGAL_INDEX_LOCAL_URL);
+        if (res.ok) json = await res.json();
+      } catch { /* fall through to R2 */ }
+    }
     if (!json) {
       try {
         const res = await fetch(await versionedDatasetUrl(LEGAL_INDEX_R2_URL, 'legal_index'));

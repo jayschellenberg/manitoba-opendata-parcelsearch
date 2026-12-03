@@ -328,7 +328,10 @@ header small a {
   background: var(--color-neutral-100, #f4f4f5);
   border-bottom: 1px solid var(--color-neutral-200, #e4e4e7);
   position: sticky;
-  top: 0;
+  /* -14px, the sidebar's top padding: sticky offsets are measured from the
+     padding edge, so top:0 pinned the strip 14px down and scrolled controls
+     showed through the gap above it. */
+  top: -14px;
   z-index: 5;
   margin: -14px -16px 8px;
   padding: 6px 6px 0;
@@ -2045,11 +2048,14 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
   font-style: italic;
 }
 
-/* Reason column is hidden for now to keep the unmatched panel
-   visually focused on the row identity. The cell + data are still
-   emitted so a future toggle / preference can flip this rule off
-   and surface the reasons inline without touching the row builder. */
-.unmatched-panel .unmatched-table .reason-col { display: none; }
+/* The Reason column is shown (2026-12-02): the panel is the upload report,
+   and why a row was skipped is the point of opening it. */
+/* An upload that skipped nothing still shows its "N of N rows loaded" line,
+   with nothing under it to expand. */
+.unmatched-panel.nothing-skipped .unmatched-summary { cursor: default; list-style: none; }
+.unmatched-panel.nothing-skipped .unmatched-summary::-webkit-details-marker { display: none; }
+.unmatched-panel.nothing-skipped .unmatched-actions,
+.unmatched-panel.nothing-skipped .unmatched-table-wrap { display: none; }
 
 /* List-import mode flips the unmatched panel to show the reasons
    inline (the resolver's why-it-didn't-match is the main point of
@@ -2411,6 +2417,23 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
    the right of each field; hover, click, or focus the icon to
    reveal the .tip below. .tip text wraps naturally so longer
    strings stay readable. */
+/* Visible captions for the fields that had only a placeholder, which
+   vanishes on the first keystroke (2026-12-02). Drawn from data-label so the
+   rows keep their measured flex widths; the inputs carry aria-label for
+   screen readers. */
+.controls .field[data-label] { padding-top: 14px; }
+.controls .field[data-label]::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 0;
+  left: 1px;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+  color: var(--ui-muted, #6d7771);
+  white-space: nowrap;
+  pointer-events: none;
+}
 .controls .field .tip {
   display: none;
   position: absolute;
@@ -2924,6 +2947,12 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
 }
 
 .count:empty {
+  display: none;
+}
+/* The status line above the table (#results-status) carries this same text,
+   so the sidebar copy is hidden (2026-12-02). It still shows when it holds
+   the "Load zoning + dev-plan" button, which exists only here. */
+.count:not(:has(.inline-action)) {
   display: none;
 }
 
@@ -4253,7 +4282,25 @@ body:not(.has-max-km) #results td.subj-col {
   border-radius: 4px;
   font-variant-numeric: tabular-nums;
 }
-.results-status[hidden] { display: none; }
+/* An empty status keeps its line (2026-12-02): hidden outright, the toolbar
+   and table jumped down a line every time a status appeared. A class, not
+   the `hidden` attribute, because the reset's `[hidden]` rule is
+   display:none !important. Phone mode, where vertical room is scarce,
+   still collapses it. */
+.results-status { min-height: 31px; }
+.results-status.is-empty { visibility: hidden; }
+body.phone .results-status.is-empty { display: none; }
+.search-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--color-neutral-600, #52525b);
+}
+.search-progress[hidden] { display: none; }
+.search-progress button { flex: none; padding: 4px 12px; min-height: 0; }
 .results-status.results-status-error {
   background: #fef2f2;
   border-color: #fecaca;
@@ -4306,6 +4353,14 @@ body:not(.has-max-km) #results td.subj-col {
 }
 .results-empty[hidden] { display: none; }
 .results-empty p { margin: 0; }
+.results-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.results-empty-hint { margin-top: 8px !important; font-size: 12px; }
 
 /* Phase 5 results toolbar: column-preset dropdown on the left,
    gear button on the right. Sticks to the top of the table-pane
@@ -5705,6 +5760,37 @@ body {
   box-shadow: var(--ui-shadow-popover);
 }
 
+/* Tools menu: a short list of links in the same drop-down surface as the
+   Data panel. The links keep .topbar-link for their hover and focus rules
+   but take the panel's dark-on-light colours. */
+.topbar-menu-panel {
+  width: max-content;
+  max-width: 92vw;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.topbar-panel .topbar-link {
+  color: var(--ui-ink, #1a1a1a);
+  white-space: nowrap;
+  padding: 6px 10px;
+  gap: 6px;
+}
+.topbar-panel .topbar-link:hover {
+  color: var(--ui-ink, #1a1a1a);
+  background: var(--ui-accent-soft, #eef6fb);
+  border-color: transparent;
+}
+/* Property Data Status at the head of the Data panel. */
+.topbar-panel-action {
+  margin: -4px 0 10px -6px;
+  border: 1px solid var(--ui-line-strong, #d4d4d8) !important;
+}
+/* The bar's own labels never wrap; the menus are what make that fit. */
+.topbar-nav > .topbar-link,
+.topbar-summary { white-space: nowrap; }
+
 .topbar-panel {
   top: calc(100% + 8px);
   padding: 16px 18px;
@@ -5924,7 +6010,8 @@ body {
 .controls input[type="number"]::placeholder,
 .chip-input .chip-input-text::placeholder,
 .parcel-list-modal-textarea::placeholder {
-  color: #88938d;
+  /* 4.6:1 on white; #88938d was 3.2:1. Same grey as the map search box. */
+  color: #6d7771;
 }
 
 .controls input[type="text"]:hover,
@@ -6265,23 +6352,24 @@ body.sales-mode .sidebar .export-row > select.export-scope {
    Placed after the theme block above so it wins on source order against
    the rules there that also match `.controls button`. */
 .controls button.danger {
-  background: #8b0000;
-  color: #fff;
+  /* Outline, not filled (2026-12-02): Search is the one filled button in
+     the row, and the Clears read as secondary. Still the same dark red, so
+     they stay different in kind from Search and Export. */
+  background: #fff;
+  color: #8b0000;
   border: 1px solid #8b0000;
   padding: 7px 12px;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .controls button.danger:hover:not(:disabled) {
-  background: #6f0000;
+  background: #fbeaea;
   border-color: #6f0000;
-  color: #fff;
+  color: #6f0000;
 }
 .controls button.danger:disabled {
-  background: #e7ebe7;
+  background: #fff;
   color: #8b958f;
   border-color: var(--ui-line);
-  box-shadow: none;
 }
 
 /* Disconnect (sales-database panel) — the same destructive dark red as
@@ -7753,8 +7841,10 @@ body.phone .map-pane .map-legend {
 }
 body.phone:has(.sidebar.sheet-full) .map-pane .map-legend { visibility: hidden; }
 body.phone .place-search-input {
-  width: 180px;
-  max-width: 52vw;
+  /* Wide enough for the whole placeholder at 16px, less the zoom buttons'
+     column on the right; at 180px it cut off at "Find a town or mu". */
+  width: min(250px, calc(100vw - 78px));
+  max-width: none;
   font-size: 16px;
 }
 /* MapLibre popups are sized for a 760px desktop map. Until the phone
@@ -7802,6 +7892,10 @@ body.phone .sidebar-tabs {
   z-index: 2;
   background: inherit;
 }
+/* The tab strip's negative side margins are sized for the desktop sidebar's
+   padding and overhang the sheet by 2px a side, which gave the sheet a
+   sideways scroll. */
+body.phone .sidebar { overflow-x: hidden; }
 
 /* Touch targets. 16px inputs stop iOS Safari zooming the page on
    focus; 44px is Apple's minimum tap height. */
