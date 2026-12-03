@@ -253,6 +253,24 @@ export function surveyFcToRows(fc) {
 // compact rating letter at zoom 11 without cluttering province-wide views.
 export const MASC_RATING_LABEL_MIN_ZOOM = 11;
 
+// A MASC rating is a crop-insurance rating for a quarter section: on a
+// small holding (acreage, yard site, town lot) it describes the farmland
+// around the parcel, not the parcel. Parcel popups show it only at or above
+// this size. Same line as Land Cover's LAND_COVER_MIN_ACRES.
+export const MASC_PARCEL_MIN_ACRES = 10;
+
+/**
+ * Whether a parcel popup should carry the MASC rating, from the parcel's
+ * stamped acreage. Unknown acreage (no stamp) still shows it: hiding a
+ * rating because a size is missing would lose it on quarter sections too.
+ */
+export function mascShownForAcres(acres) {
+  if (acres == null || acres === '') return true;
+  const n = Number(acres);
+  if (!Number.isFinite(n)) return true;
+  return n >= MASC_PARCEL_MIN_ACRES;
+}
+
 // The official Risk Areas layer has only 17 features. Preserve its source
 // vertices instead of letting MapLibre simplify administrative boundaries.
 export const MASC_RISK_SOURCE_OPTIONS = Object.freeze({

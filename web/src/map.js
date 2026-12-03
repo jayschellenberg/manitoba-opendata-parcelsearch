@@ -84,6 +84,7 @@ import {
   MASC_RISK_SOURCE_OPTIONS,
   masccolor,
   mascDisplayRating,
+  mascShownForAcres,
   mascTextColor,
 } from './masc.js';
 import { SOIL_SURVEY_MAP_SOURCE_OPTIONS } from './soilSurvey.js';
@@ -7781,10 +7782,12 @@ export function landfactsTopLine(p) {
  * label ("C/F") with the chip coloured by the conservative code.
  *
  * Returns null when the parcel has no rating — urban parcels, and munis
- * with no MASC shard, simply don't get the section.
+ * with no MASC shard, simply don't get the section. So do parcels under
+ * MASC_PARCEL_MIN_ACRES: the quarter's rating says little about a 2-acre lot.
  */
 export function mascRatingParcelHtml(p) {
   const rating = p?._soilRating;
+  if (!mascShownForAcres(p?._acres)) return null;
   if (!rating) return null;
   const code = p?._soilRatingCode || mascDisplayRating({ ratings: rating });
   const chipTitle = String(rating).includes('/')

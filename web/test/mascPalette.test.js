@@ -16,7 +16,9 @@ import {
   masccolor,
   mascDisplayRating,
   mascRatingLabel,
+  mascShownForAcres,
   mascTextColor,
+  MASC_PARCEL_MIN_ACRES,
   quarterPolygon,
 } from '../src/masc.js';
 
@@ -149,6 +151,28 @@ test('mascTextColor tolerates case, padding and no rating at all', () => {
   assert.equal(mascTextColor(''), '#1a1a1a');
   assert.equal(mascTextColor(null), '#1a1a1a');
   assert.equal(mascTextColor(undefined), '#1a1a1a');
+});
+
+console.log('\nMASC rating on parcel popups');
+
+test('parcel popups show MASC from 10 acres up', () => {
+  assert.equal(MASC_PARCEL_MIN_ACRES, 10);
+  assert.equal(mascShownForAcres(160), true);
+  assert.equal(mascShownForAcres(10), true);
+  assert.equal(mascShownForAcres('12.5'), true);
+});
+
+test('parcel popups hide MASC under 10 acres', () => {
+  assert.equal(mascShownForAcres(9.99), false);
+  assert.equal(mascShownForAcres(2), false);
+  assert.equal(mascShownForAcres(0.15), false);
+});
+
+test('unknown acreage still shows MASC', () => {
+  assert.equal(mascShownForAcres(undefined), true);
+  assert.equal(mascShownForAcres(null), true);
+  assert.equal(mascShownForAcres(''), true);
+  assert.equal(mascShownForAcres('n/a'), true);
 });
 
 const failed = results.filter((r) => r.status === 'fail');
