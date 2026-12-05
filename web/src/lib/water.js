@@ -209,6 +209,41 @@ export function waterCsvCells(w, loaded) {
   ];
 }
 
+/**
+ * Water frontage — the length of the lot's water-facing edge, from the
+ * mao-assembly V6.7 measurement (Dec 2026). Shard keys: `f` whole feet, `m`
+ * how it was measured. Only waterfront parcels of 40 acres or less carry it;
+ * returns null otherwise (including every shard built before V6.7).
+ *
+ * Same null guard as waterDistance: Number(null) is 0, and "0 ft of
+ * frontage" is a claim, not an absence.
+ */
+const FRONTAGE_METHODS = {
+  S: 'shore edge',
+  B: 'water-facing edge, across the reserve or gap',
+  T: 'creek through the lot, one bank; the lot owns both',
+  N: 'none measured',
+};
+
+export function waterFrontage(w) {
+  const raw = w?.f;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const ft = Number(raw);
+  if (!Number.isFinite(ft)) return null;
+  return { ft, method: FRONTAGE_METHODS[w.m] ? w.m : null };
+}
+
+/** Tooltip line for the frontage, or '' when there is none. */
+export function frontageLine(w) {
+  const fr = waterFrontage(w);
+  if (!fr) return '';
+  if (fr.method === 'N' || fr.ft <= 0) {
+    return 'Water frontage: none measured (a corner touch, or water across a wide reserve)';
+  }
+  const how = fr.method ? ` (${FRONTAGE_METHODS[fr.method]})` : '';
+  return `Water frontage: ${Math.round(fr.ft)} ft${how}`;
+}
+
 /** Hover detail — class, water body and type, one per line. */
 export function waterTooltip(w) {
   const c = waterClass(w);
@@ -225,6 +260,11 @@ export function waterTooltip(w) {
     // guessed instead of taken on trust.
     out.push(`Distance to water: ${formatWaterDistance(d)} (parcel boundary)`);
   }
+  // Frontage is the measure that prices a waterfront lot: 5 ft of pond edge
+  // and 200 ft of lakeshore are both "Direct". It errs low across a wide
+  // public reserve; see docs in mao-assembly (methodology, V6.7).
+  const fl = frontageLine(w);
+  if (fl) out.push(fl);
   if (!c.frontage) {
     out.push(c.key === 'No Corroboration'
       ? 'Near an unnamed water feature that could not be confirmed against a named one.'

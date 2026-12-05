@@ -12,6 +12,8 @@ import {
   waterCellText,
   waterSortRank,
   waterTooltip,
+  waterFrontage,
+  frontageLine,
   waterDistance,
   formatWaterDistance,
   waterCsvCells,
@@ -179,5 +181,23 @@ assert.deepEqual(
   waterCsvCells({ i: 'Yes', c: 'Waterfront', b: 'Lake Winnipeg' }, true),
   ['Yes', 'Waterfront', 'Lake Winnipeg', '', ''],
 );
+
+// ---- water frontage (V6.7) -------------------------------------------------
+// Absent on pre-V6.7 shards and on lots over 40 ac: no line, never "0 ft".
+assert.equal(waterFrontage({ c: 'Direct' }), null);
+assert.equal(waterFrontage({ c: 'Direct', f: null }), null);
+assert.equal(frontageLine({ c: 'Direct' }), '');
+assert.equal(waterTooltip({ c: 'Direct', b: 'Red River' }).includes('Water frontage'), false);
+assert.deepEqual(waterFrontage({ c: 'Direct', f: 175, m: 'S' }), { ft: 175, method: 'S' });
+assert.equal(frontageLine({ c: 'Direct', f: 175, m: 'S' }), 'Water frontage: 175 ft (shore edge)');
+// Through lots are one bank, and the line says so.
+assert.match(frontageLine({ c: 'Direct', f: 415, m: 'T' }), /415 ft \(creek through the lot, one bank/);
+assert.match(frontageLine({ c: 'Waterfront', f: 65, m: 'B' }), /65 ft \(water-facing edge, across the reserve/);
+// Measured none: say so rather than "0 ft".
+assert.match(frontageLine({ c: 'Reserve Separated', f: 0, m: 'N' }), /none measured/);
+// An unknown method code still shows the length.
+assert.equal(frontageLine({ c: 'Direct', f: 80, m: 'X' }), 'Water frontage: 80 ft');
+// It reaches the hover.
+assert.match(waterTooltip({ c: 'Direct', b: 'Bunns Creek', d: 0, f: 5750, m: 'T' }), /Water frontage: 5750 ft/);
 
 console.log('water.test.js: all assertions passed');

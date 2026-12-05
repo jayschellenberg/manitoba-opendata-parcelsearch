@@ -17,6 +17,8 @@
 #   WaterBody            Name, e.g. "Red River", "Lake Manitoba",
 #                        "Retention Pond"
 #   WaterDistanceFt      Parcel boundary -> nearest water, whole feet (V6.2)
+#   WaterFrontageFt      Water-facing edge length, whole feet (V6.7; Yes
+#   WaterFrontageMethod  parcels <= 40 ac) and how it was measured
 #
 # The class matters for appraisal and is NOT reducible to the Yes/No flag:
 # "Road Separated" and "Corridor Blocked" are parcels near water with no
@@ -56,7 +58,8 @@
 #   <mb-parcel-data>/water/<MUNI_KEY>.json
 #       Flat dictionary keyed by Roll_No_Txt. Compact keys to keep the payload
 #       small across ~180 shards:
-#         { "3600.000": { "i":"Yes", "c":"Direct", "t":"Lake", "b":"Lake Winnipeg" } }
+#         { "3600.000": { "i":"Yes", "c":"Direct", "t":"Lake", "b":"Lake Winnipeg",
+#                         "d":0, "f":175, "m":"S" } }
 #   <mb-parcel-data>/water/_index.json
 #       { "<Muni_Name_With_Typ>": { "file": "...", "count": N } }
 #
@@ -145,9 +148,24 @@ if (length(missing_cols)) {
        paste(missing_cols, collapse = ", "),
        "\nIt predates the waterfront detection — re-run the pipeline.")
 }
+# Water frontage (mao-assembly V6.7, Dec 2026): the length of the lot's
+# water-facing edge in feet and how it was measured. Only Yes parcels of 40
+# acres or less carry it. Optional: a Parquet from before V6.7 lacks both
+# columns, and the shards then simply ship without them.
+frontage_cols <- intersect(c("WaterFrontageFt", "WaterFrontageMethod"), names(pq))
+if (length(frontage_cols) < 2L) {
+  cat("  NOTE: no WaterFrontageFt/WaterFrontageMethod in this Parquet (pre-V6.7) — shards ship without frontage
+")
+  frontage_cols <- character(0)
+}
 pq <- pq |>
-  dplyr::select(dplyr::all_of(c("MuniCode", "Municipality", "TaxID", water_cols))) |>
+  dplyr::select(dplyr::all_of(c("MuniCode", "Municipality", "TaxID", water_cols, frontage_cols))) |>
   dplyr::collect()
+if (!length(frontage_cols)) {
+  pq$WaterFrontageFt <- NA_real_
+  pq$WaterFrontageMethod <- NA_character_
+}
+water_cols <- c(water_cols, "WaterFrontageFt", "WaterFrontageMethod")
 cat("  parcels in Parquet:", format(nrow(pq), big.mark = ","), "\n")
 
 # ----------------------------------------------------------------------
@@ -232,6 +250,8 @@ manifest  <- list()
 muni_keys <- sort(unique(joined$muni_key))
 cat("Writing", length(muni_keys), "shards ...\n")
 
+FRONTAGE_CODE <- list("Shore edge" = "S", "Set back" = "B", "Through lot" = "T", "None" = "N")
+
 # Drop empty strings to null so the frontend can test one way for "absent".
 nz <- function(x) if (is.na(x) || !nzchar(x)) NULL else x
 
@@ -249,7 +269,13 @@ for (key in muni_keys) {
         # moved the same Kingsley lots by up to 4 ft, which is the real error
         # bar — so a decimal would only imply precision the sources lack.
         d = if (is.na(rows$WaterDistanceFt[i])) NULL
-            else as.integer(round(as.numeric(rows$WaterDistanceFt[i])))
+            else as.integer(round(as.numeric(rows$WaterDistanceFt[i]))),
+        # Water frontage, whole feet, and how it was measured as one letter:
+        # S shore edge, B set back (across a reserve or gap), T through lot
+        # (creek inside the lot, one bank), N none measured.
+        f = if (is.na(rows$WaterFrontageFt[i])) NULL
+            else as.integer(round(as.numeric(rows$WaterFrontageFt[i]))),
+        m = FRONTAGE_CODE[rows$WaterFrontageMethod[i]][[1]]
       ))
     }),
     rows$Roll_No_Txt
