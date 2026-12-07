@@ -331,7 +331,7 @@ import {
 import { rowPassesChangesFilter, changesFilterInert, zoningBylawText } from './lib/amendment.js';
 import { fitText } from './lib/textFit.js';
 import {
-  specialPlanningArea, bylawCellText, fetchSpecialPlanningAreas, setSpaData, setSpaVisible, spaInBounds,
+  specialPlanningArea, bylawCellText, fetchSpecialPlanningAreas, fetchWinnipegCentrePort, setSpaData, setSpaVisible, spaInBounds,
 } from './lib/specialPlanningAreas.js';
 import {
   fetchNewPlans, setNewPlansData, setNewPlansVisible, withAgeBins, filterByLots,
@@ -12095,9 +12095,14 @@ const AUX_META = {
   unitLabels:  { btn: () => $unitLabelsToggle,   on: 'Unit Labels', off: 'Unit Labels', busy: 'Loading…',
                  fetch: async () => null,                      setData: () => {}, setVis: setUnitLabelsVisible },
   // Special Planning Area outline (CentrePort, M.R. 48/2016), a static
-  // same-origin file (lib/specialPlanningAreas.js). Its legend row rides along.
+  // same-origin file (lib/specialPlanningAreas.js), plus CentrePort's City
+  // of Winnipeg part in teal. Their legend rows ride along.
   spa:         { btn: () => $spaToggle,          on: 'CentrePort SPA', off: 'CentrePort SPA', busy: 'Loading…',
-                 fetch: () => fetchSpecialPlanningAreas(),     setData: (m, fc) => setSpaData(m, fc),
+                 fetch: async () => {
+                   const [spa, wpg] = await Promise.all([fetchSpecialPlanningAreas(), fetchWinnipegCentrePort()]);
+                   return { spa, wpg };
+                 },
+                 setData: (m, d) => setSpaData(m, d.spa, d.wpg),
                  setVis: (m, v) => { setSpaVisible(m, v); if ($spaLegend) $spaLegend.hidden = !v; } },
   // Dwelling Units (lib/dwellingUnits.js): counts baked into the parcel
   // tiles, so nothing to fetch, but an archive built before the layer

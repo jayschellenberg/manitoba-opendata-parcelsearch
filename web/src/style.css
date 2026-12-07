@@ -3792,6 +3792,8 @@ body.shape-drawing .maplibregl-canvas {
   border: 2px dashed #6d28d9;
   box-sizing: border-box;
 }
+/* CentrePort's City of Winnipeg part (WPG_CENTREPORT_COLOR). */
+.map-legend .swatch.swatch-dashed.swatch-dashed-wpg { border-color: #0f766e; }
 
 .map-legend .swatch.parcel {
   background: rgba(178, 34, 34, 0.32);

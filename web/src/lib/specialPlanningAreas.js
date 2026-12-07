@@ -17,6 +17,14 @@
 //
 // The outline overlay reads public/special-planning-areas.geojson, built by
 // r/build_special_planning_areas.R from the weekly zoning snapshot.
+//
+// The same button also draws the City of Winnipeg part of CentrePort (teal),
+// so both halves read on one map (Jason, 2026-12-07). Winnipeg's part is
+// zoned under the Winnipeg Zoning By-law, not a regulation, so it is a
+// separate source with its own popup and never feeds specialPlanningArea()
+// or spaInBounds(). public/centreport-winnipeg.geojson is a copy written by
+// the Winnipeg app's build script (WpgOpenData/ParcelSearch/web,
+// `npm run refresh:centreport`), traced from CentrePort Canada's own map.
 
 import { realStr } from './cellFormat.js';
 
@@ -70,6 +78,12 @@ export const SPA_LAYERS = ['spa-fill', 'spa-line'];
  *  amber "changes" highlight. */
 export const SPA_COLOR = '#6d28d9';
 
+export const WPG_CENTREPORT_URL = '/centreport-winnipeg.geojson';
+export const WPG_CENTREPORT_SOURCE = 'centreport-wpg';
+export const WPG_CENTREPORT_LAYERS = ['centreport-wpg-fill', 'centreport-wpg-line'];
+/** Teal, as in the Winnipeg app's CentrePort overlay. */
+export const WPG_CENTREPORT_COLOR = '#0f766e';
+
 const emptyFc = () => ({ type: 'FeatureCollection', features: [] });
 
 /** Add the (empty, hidden) source and layers. The fill is near-transparent
@@ -98,15 +112,38 @@ export function addSpaLayers(map, { beforeId } = {}) {
       'line-opacity': 0.95,
     },
   }, before);
+  // CentrePort's City of Winnipeg part: same shape, teal.
+  map.addSource(WPG_CENTREPORT_SOURCE, { type: 'geojson', data: emptyFc() });
+  map.addLayer({
+    id: 'centreport-wpg-fill',
+    type: 'fill',
+    source: WPG_CENTREPORT_SOURCE,
+    layout: { visibility: 'none' },
+    paint: { 'fill-color': WPG_CENTREPORT_COLOR, 'fill-opacity': 0.04 },
+  }, before);
+  map.addLayer({
+    id: 'centreport-wpg-line',
+    type: 'line',
+    source: WPG_CENTREPORT_SOURCE,
+    layout: { visibility: 'none', 'line-join': 'round' },
+    paint: {
+      'line-color': WPG_CENTREPORT_COLOR,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 12, 2.5, 16, 3.5],
+      'line-dasharray': [4, 2],
+      'line-opacity': 0.95,
+    },
+  }, before);
 }
 
-export function setSpaData(map, fc) {
+/** `wpgFc`: the Winnipeg part; omitted, that source is left as it is. */
+export function setSpaData(map, fc, wpgFc) {
   map.getSource(SPA_SOURCE)?.setData(fc || emptyFc());
+  if (wpgFc !== undefined) map.getSource(WPG_CENTREPORT_SOURCE)?.setData(wpgFc || emptyFc());
 }
 
 export function setSpaVisible(map, visible) {
   const v = visible ? 'visible' : 'none';
-  for (const id of SPA_LAYERS) {
+  for (const id of [...SPA_LAYERS, ...WPG_CENTREPORT_LAYERS]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
   }
 }
@@ -120,6 +157,18 @@ export function fetchSpecialPlanningAreas(fetchFn = globalThis.fetch, url = SPA_
       .catch((err) => { cached = null; throw err; });
   }
   return cached;
+}
+
+let wpgCached = null;
+/** Fetch the Winnipeg part once per page. Never rejects: a missing file
+ *  resolves to null so the SPA outline still draws without it. */
+export function fetchWinnipegCentrePort(fetchFn = globalThis.fetch, url = WPG_CENTREPORT_URL) {
+  if (!wpgCached) {
+    wpgCached = fetchFn(url)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`centreport winnipeg ${r.status}`))))
+      .catch((err) => { console.warn('CentrePort (Winnipeg part) unavailable', err); wpgCached = null; return null; });
+  }
+  return wpgCached;
 }
 
 /** True when any outline's bounding box overlaps `bounds`, given as
@@ -153,4 +202,11 @@ export function spaPopupHtml(props = {}) {
     + (reg ? `<br>Manitoba Regulation ${esc(reg)}` : '')
     + (props.muni ? `<br><em>RM of ${esc(props.muni)}</em>` : '')
     + '<br><small style="color:#666">Zoning and development plan are set by the regulation, not the municipal by-law.</small></div>';
+}
+
+/** Popup body for a click inside the Winnipeg part. */
+export function wpgCentrePortPopupHtml() {
+  return '<div style="max-width:260px;line-height:1.4"><strong>CentrePort Canada — City of Winnipeg part</strong>'
+    + '<br>Zoned under the Winnipeg Zoning By-law, not M.R. 48/2016.'
+    + '<br><small style="color:#666">Outline from CentrePort Canada\'s interactive map: approximate, not a legal boundary.</small></div>';
 }

@@ -21,7 +21,7 @@
 import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
 import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addUnitLabelLayers } from './lib/unitLabels.js';
-import { addSpaLayers, spaPopupHtml, specialPlanningArea, spaBylawLine } from './lib/specialPlanningAreas.js';
+import { addSpaLayers, spaPopupHtml, wpgCentrePortPopupHtml, specialPlanningArea, spaBylawLine } from './lib/specialPlanningAreas.js';
 import { addNewPlanLayers, newPlanPopupHtml } from './lib/newPlans.js';
 import { addDwellingUnitLayers, dwellingUnitHtml } from './lib/dwellingUnits.js';
 import maplibregl from 'maplibre-gl';
@@ -4666,6 +4666,10 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         const p = e.features?.[0]?.properties;
         if (!p) return;
         spaPopup.setLngLat(e.lngLat).setHTML(spaPopupHtml(p)).addTo(map);
+      });
+      onLayerClick(map, 'centreport-wpg-fill', (e) => {
+        if (map.getLayoutProperty('centreport-wpg-fill', 'visibility') !== 'visible') return;
+        spaPopup.setLngLat(e.lngLat).setHTML(wpgCentrePortPopupHtml()).addTo(map);
       });
 
       // Click a dwelling-unit count -> the total and how it was reached.
