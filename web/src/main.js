@@ -845,6 +845,7 @@ function rebuildZoningLegend(zoningFc, { subjectCodes = null } = {}) {
   }
   for (const { code, label, color } of legend) {
     const li = document.createElement('li');
+    li.dataset.code = code;
     // The subject's zones on the Addenda Pack zoning map: the capture draws
     // them bold in an outline box (lib/mapLegend.js).
     if (subjectCodes?.has(code)) { li.dataset.subject = '1'; li.classList.add('legend-subject'); }
@@ -854,6 +855,30 @@ function rebuildZoningLegend(zoningFc, { subjectCodes = null } = {}) {
     li.appendChild(sw);
     li.appendChild(document.createTextNode(label));
     ul.appendChild(li);
+  }
+  // On the live map (no capture asking for its own set), box the zones the
+  // searched parcels are in, so the subject's code is findable in a long
+  // list (Jason, 2026-12-08).
+  if (!subjectCodes) markZoningLegendSubject();
+}
+
+/**
+ * Bold-and-box the live zoning legend's rows for the result parcels' own
+ * zone codes (the grid's Zoning column, `_zoneCode`). Skipped when that
+ * would mark every row, as on a whole-municipality search or in the
+ * selection mode, whose legend is only those codes. Re-run once the
+ * search's zoning join has stamped the codes.
+ */
+function markZoningLegendSubject() {
+  const items = [...($zoningLegend?.querySelectorAll('li[data-code]') || [])];
+  if (!items.length) return;
+  const codes = new Set(resultZoneCodes());
+  const marked = items.filter((li) => codes.has(li.dataset.code));
+  const on = marked.length > 0 && marked.length < items.length;
+  for (const li of items) {
+    const subject = on && codes.has(li.dataset.code);
+    li.classList.toggle('legend-subject', subject);
+    if (subject) li.dataset.subject = '1'; else delete li.dataset.subject;
   }
 }
 
@@ -10932,6 +10957,8 @@ async function enrichOverlays(parcelFc, inputs, baseMsg, { skipDevPlan = false }
 
   renderTable(rows);
   setMapData(parcelFc, zoningFc, devPlanFc);
+  // The rows carry their zone codes now; box the subject's in the legend.
+  markZoningLegendSubject();
   // A search with no municipality chosen fetched only the zones touching
   // the parcels. If the Zoning / Dev Plan layer is already on (shaded or
   // labels, not the parcel-only selection mode), widen it to the results'
