@@ -138,6 +138,8 @@ const PERSISTENT = {
   listUnresolvedRows: 'travels with listParcelKeys — runSearch preserves the panel in list mode',
   listImportNotices: 'travels with listParcelKeys',
   listSiteByKey: 'travels with listParcelKeys',
+  listSource: 'travels with listParcelKeys (import or kept, for the pill wording)',
+  keepBtnPainter: 'the Kept parcels Keep-button painter, set once at startup; the cart itself is this visit only',
   exportColumnMismatchWarned: 'warn-once-per-session flag; resetting it would nag',
   summaryHistoryToken: 'monotonic race guard for the summary card History row; only ever increments',
   currentSort: "the user's sort preference, not a property of the results",

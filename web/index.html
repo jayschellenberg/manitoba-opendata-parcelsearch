@@ -428,6 +428,8 @@
                  several properties in one muni; Clear All is the full
                  page reset it always was. -->
             <button id="search" data-icon="🔍" type="button" class="primary">Search</button>
+            <button id="roll-keep-btn" type="button" disabled
+                    title="Add this search's ticked parcels to Kept parcels (below), so the next search can be mapped together with them"><span class="keep-pin" aria-hidden="true">📌</span><span class="keep-label">Keep</span></button>
             <button id="clear-roll-address" type="button" class="danger"
                     title="Clear the Roll # and address fields and the results, keeping the municipality">Clear Roll/Addy</button>
             <button id="clear" data-icon="🗑️" type="button" class="danger"
@@ -1309,6 +1311,26 @@
              results toolbar, table and paginator) in here so a search
              and its results share the bottom sheet. Empty on desktop. -->
         <div id="phone-results-slot" class="phone-results-slot"></div>
+
+        <!-- Kept parcels (ported from Winnipeg, 2026-12-08): a cart built up
+             one search at a time (Keep beside Search, or Keep in a parcel,
+             result or sale popup), drawn on the map in magenta while later
+             searches run, and mapped together by Show all. Outside the tab
+             panels so a Keep from a Sales Analysis popup shows here too.
+             This visit only. main.js (wireKeptParcels) owns it; hidden
+             while empty. -->
+        <section class="kept-tray" id="kept-tray" hidden aria-label="Kept parcels">
+          <div class="kept-tray-head">
+            <strong id="kept-tray-title">Kept parcels</strong>
+            <span class="kept-tray-hint">this visit only</span>
+          </div>
+          <ul class="kept-tray-list" id="kept-tray-list"></ul>
+          <div class="kept-tray-actions">
+            <button type="button" id="kept-show-all" title="Search every kept parcel together in Property Search: one grid, one map, totals, export and Addenda Pack for the set">Show all</button>
+            <button type="button" id="kept-copy" class="secondary" title="Copy the kept roll numbers, separated by |">Copy rolls</button>
+            <button type="button" id="kept-clear" class="secondary" title="Empty the kept list">Clear</button>
+          </div>
+        </section>
 
         <!-- ===================================================
              Map layers — always visible below the active tab.

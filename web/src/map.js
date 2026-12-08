@@ -75,9 +75,12 @@ import {
   currentAadt, currentAadtYear, withAnnualizedChange,
 } from './arcgis.js';
 import { openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
+import { keptParcels } from './lib/keptParcels.js';
 
 /** The subject parcel's colour: outline, marker, radius ring, popup tag. */
 export const SUBJECT_RED = '#d32f2f';
+// Kept parcels (sidebar cart) outline; matches .kept-tray in style.css.
+export const KEPT_MAGENTA = '#c026d3';
 import {
   MASC_PALETTE,
   MASC_RATING_LABEL_MIN_ZOOM,
@@ -2857,6 +2860,27 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // for every OBJECTID in `_saleGroupRollIds`. Setting f.id at the
       // GeoJSON-Feature level alone wasn't reliably picked up after
       // tile re-generation, so promoteId is the canonical path.
+      // Kept parcels (the sidebar cart, lib/keptParcels.js): magenta
+      // outlines that stay on the map while later searches run, so the
+      // set can be seen growing. Added BEFORE the search-result layers so
+      // the current results draw on top; magenta because no result,
+      // subject, category or overlay colour uses it. Fed by setKeptData
+      // (main.js), which leaves out kept parcels in the current results.
+      map.addSource('kept', { type: 'geojson', data: emptyFc() });
+      map.addLayer({
+        id: 'kept-fill',
+        type: 'fill',
+        source: 'kept',
+        paint: { 'fill-color': KEPT_MAGENTA, 'fill-opacity': 0.12 },
+      });
+      map.addLayer({
+        id: 'kept-line',
+        type: 'line',
+        source: 'kept',
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': KEPT_MAGENTA, 'line-width': 2.5, 'line-dasharray': [2, 1] },
+      });
+
       map.addSource('parcels', { type: 'geojson', data: emptyFc(), promoteId: 'OBJECTID' });
       map.addLayer({
         id: 'parcel-fill',
@@ -4338,9 +4362,13 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           wireCoordsCopy(muniClickPopup, center);
           wireRollCopy(muniClickPopup);
         };
+        // addTo BEFORE the first render: getElement() is null until the
+        // popup is on the map, so wiring a not-yet-added popup silently did
+        // nothing, and a parcel whose record was already cached (no second
+        // render) kept dead Copy Roll / GPS / Keep links.
         muniClickPopup.setLngLat(e.lngLat);
-        render();
         muniClickPopup.addTo(map);
+        render();
 
         // ONE token for this click, taken before either async path starts.
         // Both compare against it, so neither invalidates the other — an
@@ -5516,6 +5544,11 @@ export function setMbHighwaysVisible(map, visible) {
 
 /** Push the subject parcel onto its dedicated map layer. Pass an
  *  empty FC (or null) to clear the highlight. */
+/** Kept parcels' outlines (lib/keptParcels.js toFeatureCollection). */
+export function setKeptData(map, fc) {
+  map.getSource('kept')?.setData(fc || emptyFc());
+}
+
 export function setSubjectData(map, fc) {
   const empty = { type: 'FeatureCollection', features: [] };
   const src = map.getSource('subject');
@@ -6043,10 +6076,47 @@ function wireCoordsCopy(popup, lngLat) {
 function wireRollCopy(popup) {
   for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-roll-copy') || []) {
     wireCopyAnchor(anchor, anchor.dataset.roll || '');
+    addKeepLink(anchor);
   }
   // Rides along here because every popup that wires Copy Roll draws the
   // Sales history link under it.
   wireSalesHistory(popup);
+}
+
+/**
+ * A "Keep" link beside each Copy Roll in a popup: adds the parcel to Kept
+ * parcels (the sidebar cart), so a neighbour or a sale can join the set
+ * without a search of its own. Every popup with Copy Roll gets one: a
+ * search result, a sale in Sales Analysis, an All Assessment Parcels
+ * parcel. Municipality + roll + address only; main.js fetches the outline.
+ * Skipped when the popup's record carries no municipality number, since a
+ * Manitoba roll alone does not name a parcel.
+ */
+function addKeepLink(copyAnchor) {
+  const { muniNo, rollTxt, muni, address } = copyAnchor.dataset;
+  if (!muniNo || !rollTxt) return;
+  if (copyAnchor.parentElement?.querySelector('.parcel-keep')) return;
+  const keep = document.createElement('a');
+  keep.href = '#';
+  keep.className = 'parcel-keep';
+  keep.setAttribute('role', 'button');
+  const label = copyAnchor.dataset.roll || rollTxt;
+  const paint = () => {
+    const kept = keptParcels.has(muniNo, rollTxt);
+    keep.textContent = kept ? 'Kept ✓' : 'Keep';
+    keep.classList.toggle('parcel-keep-done', kept);
+    keep.title = kept
+      ? `Roll ${label} is in Kept parcels (sidebar). Click to take it out.`
+      : `Add roll ${label} to Kept parcels (sidebar), to map it together with other searches`;
+  };
+  paint();
+  keep.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (keptParcels.has(muniNo, rollTxt)) keptParcels.remove(muniNo, rollTxt);
+    else keptParcels.add([{ muniNo, roll: rollTxt, muni, address }]);
+    paint();
+  });
+  copyAnchor.after(document.createTextNode('  ·  '), keep);
 }
 
 /** Show and wire the popup's Sales history link where there are sales. */
@@ -6099,7 +6169,15 @@ function rollCopyLink(p) {
   const roll = rollDisplayFor(p);
   if (!roll) return null;
   const safe = escapeHtml(roll);
-  return `<a href="#" class="parcel-roll-copy" role="button" data-roll="${safe}"`
+  // Municipality number + the raw roll ride along for the Keep link
+  // (addKeepLink): a Manitoba roll alone does not name a parcel.
+  const m = String(p?.Municipality || '').match(/^\s*(\d+)\s*-/);
+  const keep = m && p?.Roll_No_Txt != null
+    ? ` data-muni-no="${m[1]}" data-roll-txt="${escapeHtml(String(p.Roll_No_Txt))}"`
+      + ` data-muni="${escapeHtml(String(p.Muni_Name_With_Typ || ''))}"`
+      + ` data-address="${escapeHtml(String(p.Property_Address || p._address || ''))}"`
+    : '';
+  return `<a href="#" class="parcel-roll-copy" role="button" data-roll="${safe}"${keep}`
     + ` title="Copy roll number ${safe} to the clipboard">Copy Roll</a>`;
 }
 

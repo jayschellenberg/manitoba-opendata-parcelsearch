@@ -8217,6 +8217,7 @@ body.phone .maplibregl-ctrl-group button {
    line of its own under the buttons rather than squeezing in beside
    them. */
 #tab-panel-property > .action-row > #search,
+#tab-panel-property > .action-row > #roll-keep-btn,
 #tab-panel-property > .action-row > #clear-roll-address,
 #tab-panel-property > .action-row > #clear {
   /* Search / Clear Roll/Addy / Clear All (Jason, 2026-10-06): one line
@@ -8649,3 +8650,82 @@ body.phone .topbar-title .app-build { display: none; }
    as in the Winnipeg app. */
 body:not(.phone) .phone-results-slot:empty { display: none; }
 body:not(.phone) .map-layers-section { margin-top: 0; }
+
+/* Kept parcels tray (sidebar, above Map layers; ported from Winnipeg,
+   2026-12-08). Magenta ties it to the kept outlines on the map
+   (map.js KEPT_MAGENTA). */
+.kept-tray {
+  margin: 6px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid #e9a8f0;
+  border-left: 4px solid #c026d3;
+  border-radius: 6px;
+  background: #fdf4ff;
+  font-size: 12px;
+}
+.kept-tray[hidden] { display: none; }
+.kept-tray-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.kept-tray-head strong { color: #86198f; }
+.kept-tray-hint { color: #8b8b95; font-size: 11px; }
+.kept-tray-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.kept-tray-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid #f3d6f7;
+}
+.kept-tray-list li:last-child { border-bottom: none; }
+.kept-tray-addr { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kept-tray-roll { color: #6b6b75; font-variant-numeric: tabular-nums; }
+/* .sidebar prefix: the sidebar's own button rule is otherwise more
+   specific and paints this as a full dark button. */
+.sidebar .kept-tray .kept-tray-remove {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  box-shadow: none;
+  border: none;
+  background: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.sidebar .kept-tray .kept-tray-remove:hover { color: #b91c1c; background: none; }
+.kept-tray-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sidebar .kept-tray-actions button { flex: 1 1 auto; font-size: 12px; padding: 4px 8px; min-height: 0; }
+/* Keep, beside Search: outlined in the kept magenta, so it reads as
+   belonging to the Kept parcels tray rather than as a second Search. */
+.sidebar button#roll-keep-btn:not(:disabled) {
+  background: #fff;
+  color: #86198f;
+  border: 1px solid #e9a8f0;
+  box-shadow: none;
+}
+.sidebar button#roll-keep-btn:hover:not(:disabled) {
+  background: #fdf4ff;
+  border-color: #c026d3;
+}
+.parcel-keep-done { color: #86198f; }
+/* Keep's own spacing (📌 Keep 2). Under ~330px of row (the usual 288px
+   sidebar), four labelled buttons with icons do not fit on one line and
+   Clear All wrapped onto its own. So there Keep drops its word (📌 2 /
+   📌 ✓; tooltip and aria-label still say Keep) and Search / Clear All drop
+   their 🔍 / 🗑️ icons: 54 + 41 + 108 + 63 px + gaps = 278 of 288. Wider
+   sidebars keep every label and icon. */
+#roll-keep-btn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+#tab-panel-property > .action-row { container-type: inline-size; }
+@container (max-width: 330px) {
+  #roll-keep-btn .keep-label { display: none; }
+  #tab-panel-property > .action-row > #search::before,
+  #tab-panel-property > .action-row > #clear::before { content: none; display: none; }
+}

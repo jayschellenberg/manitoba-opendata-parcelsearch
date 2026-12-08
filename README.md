@@ -1,6 +1,6 @@
 # Manitoba Open Data Parcel Search
 
-Status: Active | Next: on real work, check the live zoning legend lists every zone in the RM (also with "Any municipality") and boxes the searched parcel's own zone in bold (both 2026-12-08, St Clements roll 244340); check the CentrePort SPA button now also draws CentrePort's Winnipeg part in teal (2026-12-07); after the 2026-12-06 mao-assembly run and the next water shard build, hover a waterfront lot's Water cell and check the new "Water frontage: N ft (shore edge / across the reserve / creek through the lot, one bank)" line (added 2026-12-04, needs a deploy and V6.7 shards; pre-V6.7 shards show no line); glance at the reordered Tools menu (Housing/Data Portal, Postal Code Lookup, Route Optimizer, 2026-12-04); check a small rural lot (under 10 acres) hover no longer shows the MASC rating while a quarter section still does (2026-12-03); try typing a spelled-out street type ("Victoria Avenue" finds VICTORIA AVE) and the tighter gap above Map Layers; try the one-line Hover / Number / Pins row (Hover checkbox always shown, off by default, row left-aligned, 2026-12-03, same as Winnipeg) on real work; after the next assessment shard publish (Wed 10:30 or the 15th), check a mixed-status roll's hover shows the Taxable/Exempt split (Land/Bldg/Total + tax status on Property Search and Assessment Parcels hovers added 2026-12-03); with Show historical on, try the main Search on a retired roll from a real sale and check the grid reads as of that date (as-of rows in Search added 2026-12-02, with the snapshot's record, zoning and lot lines for surviving rolls and a re-run on Show / date change; the separate find box, its search.json.gz lookup and the unread semiannual lineage/ JSON were removed the same day); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); and the 2026-12-02 design fixes: Tools/Data menus, Sales Analysis empty and filtered-to-zero states, the upload report in the unmatched panel, soft Cancel on a province-wide search, and the 2026-12-03 follow-ups (map width under browser zoom, chart tooltip clear of the point, see-panel link, phone-sheet map controls and Find list clear of each other at 300-400% zoom, 5cbe08e; real Chrome zoom check passed on 6d75e03); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-08
+Status: Active | Next: try Kept parcels on real work (📌 Keep beside Search or Keep in a result, Assessment Parcels or sale popup, magenta only on kept parcels outside the current search, Show all maps the set across RMs; this visit only, 2026-12-08); on real work, check the live zoning legend lists every zone in the RM (also with "Any municipality") and boxes the searched parcel's own zone in bold (both 2026-12-08, St Clements roll 244340); check the CentrePort SPA button now also draws CentrePort's Winnipeg part in teal (2026-12-07); after the 2026-12-06 mao-assembly run and the next water shard build, hover a waterfront lot's Water cell and check the new "Water frontage: N ft (shore edge / across the reserve / creek through the lot, one bank)" line (added 2026-12-04, needs a deploy and V6.7 shards; pre-V6.7 shards show no line); glance at the reordered Tools menu (Housing/Data Portal, Postal Code Lookup, Route Optimizer, 2026-12-04); check a small rural lot (under 10 acres) hover no longer shows the MASC rating while a quarter section still does (2026-12-03); try typing a spelled-out street type ("Victoria Avenue" finds VICTORIA AVE) and the tighter gap above Map Layers; try the one-line Hover / Number / Pins row (Hover checkbox always shown, off by default, row left-aligned, 2026-12-03, same as Winnipeg) on real work; after the next assessment shard publish (Wed 10:30 or the 15th), check a mixed-status roll's hover shows the Taxable/Exempt split (Land/Bldg/Total + tax status on Property Search and Assessment Parcels hovers added 2026-12-03); with Show historical on, try the main Search on a retired roll from a real sale and check the grid reads as of that date (as-of rows in Search added 2026-12-02, with the snapshot's record, zoning and lot lines for surviving rolls and a re-run on Show / date change; the separate find box, its search.json.gz lookup and the unread semiannual lineage/ JSON were removed the same day); also try Sales history from a hover popup, Reload, the category colours, the New Plans overlay, Zoning labels-only, the zoomed-out sale dots, Dwelling Units and a Preliminary Report's zoning-changes table on real work (merged to main and deployed 2026-12-02); and the 2026-12-02 design fixes: Tools/Data menus, Sales Analysis empty and filtered-to-zero states, the upload report in the unmatched panel, soft Cancel on a province-wide search, and the 2026-12-03 follow-ups (map width under browser zoom, chart tooltip clear of the point, see-panel link, phone-sheet map controls and Find list clear of each other at 300-400% zoom, 5cbe08e; real Chrome zoom check passed on 6d75e03); older open items are under Open follow-ups below | Blocked: census section waits on the Housing & Economic Data census-summary deploy | Updated: 2026-12-08
 
 A firm-facing web tool for researching Manitoba properties (excluding Winnipeg, which has its [own portal](https://winnipeg-opendata-parcelsearch.vercel.app/)) by **municipality + civic address + roll # + legal description**, with each result enriched from provincial open-data sources and rendered on an interactive map. Pulls together what would otherwise be a multi-tab workflow — Manitoba Assessment Online, the provincial Zoning By-Laws layer, the Development Plan Designations layer, the MHTIS traffic-flow layer, MASC soil ratings, Water Rights Licensing (tile drainage + irrigation), and the Contaminated Sites Registry — into one search window with a single CSV export.
 
@@ -332,6 +332,57 @@ the trigger reports the acquisition year at the map centre. See
 - **Flood** — deep-links into the sister [Manitoba flood-mapping tool](https://mb-flood-mapping.vercel.app/) with `?lat=<centroid>&lon=<centroid>&label=<address>`. Falls back to `?address=…` when geometry is missing.
 
 All columns sortable; CSV export carries the same column order plus legal detail, parsed Lot / Block / Plan, certificate-of-title text, raw coverage ratios, and the URLs for Walkscore / Flood / MAO Report.
+
+## Kept parcels
+
+Import parcel list wants the whole list up front. **Kept parcels** (2026-12-08,
+ported from the Winnipeg app) builds the same set one search at a time, when
+each parcel is easiest found on its own (one by civic address, the next by
+roll, a third by clicking it on the map):
+
+1. Search, then click **📌 Keep**, between Search and Clear Roll/Addy. It adds
+   the search's ticked rows. It is greyed out until a Property Search has
+   results, reads **📌 ✓** once they are all kept, and is off while Sales
+   Analysis results are showing.
+2. Search the next and Keep it too. A parcel can also be kept from its map
+   popup: a **Keep** link sits beside Copy Roll on a search result, on an All
+   Assessment Parcels parcel and on a sale in Sales Analysis (Jason,
+   2026-12-08). It reads **Kept ✓** for a parcel already kept; clicking it
+   again takes the parcel out.
+3. The **Kept parcels** box above Map layers lists them (address and roll, ×
+   to remove one; hover for the municipality), with **Show all**, **Copy
+   rolls** (joined by `|`) and **Clear**. It sits outside the two tabs, so a
+   Keep from a sale popup shows there too.
+4. **Show all** switches to Property Search, clears the Roll #, address and
+   municipality fields, and runs the kept set through the Import list path
+   (`listParcelKeys`), so the grid, totals, numbering, CSV export and Addenda
+   Pack see an ordinary multi-parcel result. The pill reads "Kept parcels: N
+   parcels across M municipalities"; × on it leaves list mode as usual (the
+   kept set itself stays).
+
+A Manitoba roll number repeats across municipalities, so a kept parcel is
+municipality number + roll (`600|38800.000`), never the roll alone, and one
+kept set can span several RMs. A popup Keep is skipped where the record
+carries no municipality number.
+
+On the map, a kept parcel **outside** the current results is drawn with a
+magenta dashed outline and a light magenta wash under the results, so the set
+can be seen growing while later searches run. A kept parcel that **is** in the
+current results keeps the regular shading, so after Show all there is no
+magenta (Winnipeg, Jason 2026-12-08).
+
+**This visit only.** The cart is held in memory, never in `localStorage` or a
+job file; a reload empties it, so the browser asks before a reload or a tab
+close while it is not empty. A new search does not touch it; only Clear or
+removing every parcel does. A popup Keep arrives as municipality + roll; the
+tray shows "(address pending)" until a Roll Entry lookup returns the address
+and outline. The cart is [`lib/keptParcels.js`](web/src/lib/keptParcels.js)
+(pure, unit tested in `test/keptParcels.test.js`).
+
+On the usual 288px sidebar the four buttons only fit on one line with Keep as
+📌 alone and Search / Clear All without their 🔍 / 🗑️ icons; a container
+query in `style.css` does that below 330px of row, and wider sidebars keep
+every label.
 
 ## MASC coverage limits
 
