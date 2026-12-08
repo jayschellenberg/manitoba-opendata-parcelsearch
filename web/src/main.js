@@ -10932,6 +10932,13 @@ async function enrichOverlays(parcelFc, inputs, baseMsg, { skipDevPlan = false }
 
   renderTable(rows);
   setMapData(parcelFc, zoningFc, devPlanFc);
+  // A search with no municipality chosen fetched only the zones touching
+  // the parcels. If the Zoning / Dev Plan layer is already on (shaded or
+  // labels, not the parcel-only selection mode), widen it to the results'
+  // whole municipality, the same as toggling it on would (overlayMuniScope).
+  if (!overlayLoadKey && $zoningToggle.getAttribute('aria-pressed') !== 'mixed') {
+    refreshOverlayLayersForMuniChange();
+  }
   setCount(baseMsg);
   return rows;
 }
@@ -11641,10 +11648,7 @@ async function toggleOverlay(which) {
   // covers EVERY matched muni; outside sales mode it's the dropdown's
   // single value. The cache key is the joined muni list so a dropdown
   // change within sales mode doesn't trigger a refetch.
-  const munisRaw = (csvMatchedMunis && csvMatchedMunis.length > 0)
-    ? csvMatchedMunis.slice()
-    : ($municipality.value ? [$municipality.value] : []);
-  const munis = [...new Set(munisRaw.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const munis = overlayMuniScope();
   // Selected-only keys its cache on the parcel set, not the muni list —
   // filtering the table changes what "selected" means, and the layer has
   // to follow. Without the distinct prefix the two modes would share a
@@ -11738,6 +11742,26 @@ async function toggleOverlay(which) {
   applyOverlayVisibility(which, true);
 }
 
+/**
+ * The municipalities the Zoning / Dev Plan layers load in full: every
+ * matched muni of a sales import, else the dropdown's muni, else the
+ * municipalities of the current results. The last case is a roll or
+ * address search run with "Any municipality": the search itself only
+ * fetches the zones touching the parcels (fetchSpatialOverlap), so without
+ * it the layer showed just the subject's own zone (roll 244340 in
+ * St Clements showed CH alone, Jason 2026-12-08).
+ */
+function overlayMuniScope() {
+  let raw = (csvMatchedMunis && csvMatchedMunis.length > 0)
+    ? csvMatchedMunis.slice()
+    : ($municipality.value ? [$municipality.value] : []);
+  if (raw.length === 0) {
+    raw = (lastResultFc?.features || [])
+      .map((f) => String(f?.properties?.Muni_Name_With_Typ || '').trim());
+  }
+  return [...new Set(raw.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
 /** Apply the visible/hidden styling for the zoning or dev-plan overlay
  *  layers, including the floating zoning legend. Where that legend sits
  *  relative to the others is restackMapLegends()' job — this only decides
@@ -11769,9 +11793,7 @@ async function refreshOverlayLayersForMuniChange() {
   // matched muni; otherwise just the dropdown's value. The loadKey is
   // the joined muni list so a dropdown change inside sales mode is a
   // no-op (the multi-muni overlay stays loaded).
-  const munis = (csvMatchedMunis && csvMatchedMunis.length > 0)
-    ? csvMatchedMunis.slice()
-    : ($municipality.value ? [$municipality.value] : []);
+  const munis = overlayMuniScope();
   const loadKey = munis.join('|');
   await mapReady;
 
