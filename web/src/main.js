@@ -321,6 +321,7 @@ import { loadAreaMaps, pickAreaMap, prepareAreaMap } from './lib/areaMaps.js';
 import { clusterPinPoints } from './lib/pinClusters.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
 import { buildStoreZip } from './lib/zipStore.js';
+import { packFilesAs, pngBytesToJpeg, jpgName } from './lib/packImageFormat.js';
 import { assessmentPerDu } from './lib/assessmentRates.js';
 import {
   dominantBucket, cultFraction, LAND_COVER_BUCKETS, LAND_COVER_MIN_ACRES,
@@ -5134,7 +5135,10 @@ async function runParcelPack(sets) {
 
 function openPackReview({ title, files, zipName, stale = [], note = '' }) {
   const modal = document.getElementById('pack-review-modal');
-  if (!modal) { downloadBlob(buildStoreZip(files), zipName); return; }
+  if (!modal) {
+    packFilesAs(files, packFormat()).then((out) => downloadBlob(buildStoreZip(out), zipName));
+    return;
+  }
   const grid = document.getElementById('pack-review-grid');
   const sum = document.getElementById('pack-review-summary');
   const zoom = document.getElementById('pack-review-zoom');
@@ -5184,17 +5188,29 @@ function openPackReview({ title, files, zipName, stale = [], note = '' }) {
     dl.type = 'button';
     dl.className = 'parcel-list-modal-btn pack-review-dl';
     dl.textContent = 'Download';
-    dl.addEventListener('click', () => downloadBlob(new Blob([f.data], { type: typeOf(f.name) }), f.name));
+    dl.addEventListener('click', () => packBusy(dl, async () => {
+      if (packFormat() === 'jpg' && /\.png$/i.test(f.name)) {
+        downloadBlob(new Blob([await pngBytesToJpeg(f.data)], { type: 'image/jpeg' }), jpgName(f.name));
+      } else {
+        downloadBlob(new Blob([f.data], { type: typeOf(f.name) }), f.name);
+      }
+    }));
     cap.appendChild(dl);
     card.append(thumb, cap);
     grid.appendChild(card);
   }
   const mb = files.reduce((n, f) => n + (f.data?.length || 0), 0) / 1048576;
-  const noun = images.every((f) => /\.jpe?g$/i.test(f.name)) ? 'photo' : 'map';
-  sum.textContent = `${images.length} ${noun}${images.length === 1 ? '' : 's'}, ${mb.toFixed(1)} MB`
+  const allJpeg = images.every((f) => /\.jpe?g$/i.test(f.name));
+  const noun = allJpeg ? 'photo' : 'map';
+  // The Aerial Pack is JPEG already; the Save as choice is only for PNG packs.
+  const fmtWrap = document.getElementById('pack-review-format-wrap');
+  if (fmtWrap) fmtWrap.hidden = allJpeg;
+  sum.textContent = `${images.length} ${noun}${images.length === 1 ? '' : 's'}, ${mb.toFixed(1)} MB${allJpeg ? '' : ' as PNG'}`
     + (stale.length ? ` · ${stale.length} may be incomplete` : '')
     + (note ? ` · ${note}` : '');
-  allBtn.onclick = () => downloadBlob(buildStoreZip(files), zipName);
+  allBtn.onclick = () => packBusy(allBtn, async () => {
+    downloadBlob(buildStoreZip(await packFilesAs(files, packFormat())), zipName);
+  });
   zoom.hidden = true;
   zoom.onclick = () => { zoom.hidden = true; };
   const release = () => {
@@ -5208,9 +5224,42 @@ function openPackReview({ title, files, zipName, stale = [], note = '' }) {
   allBtn.focus();
 }
 
+// JPG (each map under 1 MB) or PNG for the Addenda / Parcel Pack downloads;
+// remembered. Same as Winnipeg (2026-12-07, lib/packImageFormat.js).
+const PACK_FORMAT_KEY = 'mbps.packImageFormat';
+function packFormat() {
+  const sel = document.getElementById('pack-review-format');
+  return sel?.value === 'png' ? 'png' : 'jpg';
+}
+
+/** Run a download that may take a few seconds (JPEG encoding), the button
+ *  disabled and saying so meanwhile. */
+async function packBusy(btn, fn) {
+  if (btn.disabled) return;
+  const text = btn.textContent;
+  btn.disabled = true;
+  if (packFormat() === 'jpg') btn.textContent = 'Converting…';
+  try {
+    await fn();
+  } catch (err) {
+    console.error('pack download failed', err);
+    alert(`Could not save: ${err?.message || err}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = text;
+  }
+}
+
 function wirePackReview() {
   const modal = document.getElementById('pack-review-modal');
   if (!modal) return;
+  const fmt = document.getElementById('pack-review-format');
+  if (fmt) {
+    try { if (localStorage.getItem(PACK_FORMAT_KEY) === 'png') fmt.value = 'png'; } catch { /* private mode */ }
+    fmt.addEventListener('change', () => {
+      try { localStorage.setItem(PACK_FORMAT_KEY, fmt.value); } catch { /* private mode */ }
+    });
+  }
   for (const el of modal.querySelectorAll('[data-close]')) el.addEventListener('click', () => modal.close());
   // Escape closes the full-size view first, then the window.
   modal.addEventListener('cancel', (e) => {
