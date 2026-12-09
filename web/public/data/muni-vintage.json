@@ -1,9 +1,9 @@
 {
  "version": 1,
  "metadata": {
-  "generated_at": "2026-12-02T15:36:28.178Z",
+  "generated_at": "2026-12-09T15:38:07.556Z",
   "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-  "source_modified": "2026-12-02T07:37:07.377Z",
+  "source_modified": "2026-12-09T10:49:52.532Z",
   "precision": "month",
   "row_count": 186
  },
@@ -116,8 +116,8 @@
    "muni_no": "153",
    "name": "BOISSEVAIN-MORTON (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -132,8 +132,8 @@
    "muni_no": "109",
    "name": "BRENDA-WASKADA (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -149,7 +149,7 @@
    "name": "BROKENHEAD (RM)",
    "region": "Southeast",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -180,8 +180,8 @@
    "muni_no": "112",
    "name": "CARTIER (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-15",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -212,8 +212,8 @@
    "muni_no": "115",
    "name": "COLDWELL (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -300,8 +300,8 @@
    "muni_no": "205",
    "name": "DELORAINE-WINCHESTER (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -332,8 +332,8 @@
    "muni_no": "121",
    "name": "EAST ST PAUL (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -356,16 +356,16 @@
    "muni_no": "124",
    "name": "ELTON (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
    "muni_no": "127",
    "name": "EMERSON-FRANKLIN (MUNICIPALITY)",
    "region": "Southeast",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -420,16 +420,16 @@
    "muni_no": "129",
    "name": "GIMLI (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
    "muni_no": "187",
    "name": "GLENBORO-SOUTH CYPRESS (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -476,16 +476,16 @@
    "muni_no": "111",
    "name": "GRASSLAND (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-15",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
    "muni_no": "133",
    "name": "GREY (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -588,8 +588,8 @@
    "muni_no": "139",
    "name": "LAC DU BONNET (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -868,8 +868,8 @@
    "muni_no": "188",
    "name": "NORFOLK TREHERNE (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -884,8 +884,8 @@
    "muni_no": "156",
    "name": "NORTH NORFOLK (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-25",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -900,8 +900,8 @@
    "muni_no": "157",
    "name": "OAKLAND-WAWANESA (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -965,7 +965,7 @@
    "name": "PIPESTONE (RM)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -980,8 +980,8 @@
    "muni_no": "163",
    "name": "PORTAGE LA PRAIRIE (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1052,8 +1052,8 @@
    "muni_no": "165",
    "name": "RITCHOT (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-08",
    "cadence_months": 6
   },
   {
@@ -1084,8 +1084,8 @@
    "muni_no": "168",
    "name": "ROCKWOOD (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1164,8 +1164,8 @@
    "muni_no": "184",
    "name": "SIFTON (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1236,8 +1236,8 @@
    "muni_no": "178",
    "name": "ST LAURENT (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1260,8 +1260,8 @@
    "muni_no": "175",
    "name": "STE ANNE (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1380,16 +1380,16 @@
    "muni_no": "197",
    "name": "VICTORIA (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
    "muni_no": "198",
    "name": "VICTORIA BEACH (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1413,7 +1413,7 @@
    "name": "WALLACE-WOODWORTH (RM)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
@@ -1444,24 +1444,24 @@
    "muni_no": "200",
    "name": "WESTLAKE-GLADSTONE (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
    "muni_no": "202",
    "name": "WHITEHEAD (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
    "muni_no": "203",
    "name": "WHITEMOUTH (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-09",
    "cadence_months": 6
   },
   {
