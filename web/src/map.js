@@ -64,6 +64,7 @@ import {
 import { polygonBboxMidpoint } from './lib/polygonCentroid.js';
 import { salePointFeatures } from './lib/salePoints.js';
 import { createReachableHover } from './lib/reachableHover.js';
+import { fitStickyPopup } from './lib/stickyPopupFit.js';
 import { approxFitMaxZoom, unmappedPlacementText, maoLinkTitle } from './lib/unmappedRolls.js';
 import { yieldToOverlay, duLabelFilter, duLabelTextField } from './lib/overlayHighlight.js';
 import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
@@ -4122,6 +4123,10 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // focusAfterOpen:false also prevents MapLibre from changing the page's
       // scroll position while it focuses the newly opened popup.
       const parcelClickPopup = new maplibregl.Popup({ closeButton: true, focusAfterOpen: false, maxWidth: '760px' });
+      // Fits on open and on map resize (browser zoom): a tall popup scrolls
+      // inside the map instead of losing its Assessment / MLS Area lines
+      // past the bottom edge (lib/stickyPopupFit.js).
+      fitStickyPopup(map, parcelClickPopup);
       // Registered per layer rather than once: MapLibre 4's layer-scoped
       // Map#on takes a single layer id, and a withheld-boundary parcel is a
       // Point on 'parcel-pin' — without the second registration, clicking a
@@ -4322,6 +4327,9 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // copy the roll number, click the assessment-report link, etc).
       // Same content as the hover popup but with a close button.
       const muniClickPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '760px' });
+      // Refit after each render too: the record / zoning / soil lookups
+      // landing make the popup taller after it has opened.
+      const fitMuniClickPopup = fitStickyPopup(map, muniClickPopup);
       onLayerClick(map, 'muni-parcels-fill', (e) => {
         if (map.getLayoutProperty('muni-parcels-fill', 'visibility') !== 'visible') return;
         // Defer to the search-result click handler when both layers
@@ -4361,6 +4369,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           }));
           wireCoordsCopy(muniClickPopup, center);
           wireRollCopy(muniClickPopup);
+          fitMuniClickPopup();
         };
         // addTo BEFORE the first render: getElement() is null until the
         // popup is on the map, so wiring a not-yet-added popup silently did
