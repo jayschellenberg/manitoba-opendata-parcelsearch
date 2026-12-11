@@ -8608,6 +8608,9 @@ body.phone .topbar-title .app-build { display: none; }
 #sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
 #sales-history-choices[hidden] { display: none; }
 #sales-history-mao { white-space: nowrap; }
+/* N1 ID links to the Report Writer record: show them as links. */
+.sales-history-table td a { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+.sales-history-table td a:hover { color: #1e3a8a; }
 /* The map popup's Sales history line: hidden until wireSalesHistory finds
    sales to read, ruled off above and below, and the <br> the popup's
    line-join puts after it dropped so the block leaves no blank line. */

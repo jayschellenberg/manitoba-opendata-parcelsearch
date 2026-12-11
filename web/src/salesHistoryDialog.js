@@ -32,6 +32,7 @@ import { parseSaleDate } from './lib/saleDate.js';
 import { muniIdentitiesMatch } from './lib/muniIdentity.js';
 import { salesDbAvailable, describeImport, getSalesFor } from './lib/salesStore.js';
 import { safeExternalUrl } from './lib/safeUrl.js';
+import { appendN1Links } from './lib/n1Link.js';
 import { canonicalRoll } from './arcgis.js';
 
 const $ = (id) => document.getElementById(id);
@@ -146,13 +147,16 @@ function renderRows(entries) {
       uniq(s.map(sizeText).filter((t) => t !== '—')),
       uniq(s.map((m) => m.boundary)),
       uniq(e.parcels.map((m) => m.primaryProperty)),
-      e.n1Id || '—',
     ];
     for (const c of cells) {
       const td = document.createElement('td');
       td.textContent = c;
       tr.appendChild(td);
     }
+    // N1 ID: each id links to its Report Writer record (new tab).
+    const n1Td = document.createElement('td');
+    appendN1Links(document, n1Td, e.n1Id);
+    tr.appendChild(n1Td);
     if (e.dealParcels > 1) {
       tr.title = `One transaction covering rolls ${e.rolls.map(rollText).join(', ')} — the consideration is for all of them.`;
     }
