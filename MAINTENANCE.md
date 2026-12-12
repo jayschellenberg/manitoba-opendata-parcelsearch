@@ -1248,6 +1248,27 @@ unreadable, or the two buckets serve different builds. Both jobs share the
 ntfy topic `mbps-basemap-jks`; `task-health-check.ps1` picks the two tasks
 up automatically from their registrars.
 
+**North America cut (since 2026-12-11).** `basemap-north-america.pmtiles` on
+`mb-ortho` is a Canada + US cut (25 km past both borders and the coasts) that
+the appraisal R templates read for every job; neither website uses it. Same
+script, `-Region NorthAmerica`, scheduled as `mb-parcelsearch-basemap-na-refresh`
+(Jan 3 / Jul 3, 01:00, `schedule_basemap_na.ps1`, 8 h limit):
+```
+powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -Region NorthAmerica            # extract + verify only (~1 h 40 min, ~35 GB)
+powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -Region NorthAmerica -Publish   # ... and publish to mb-ortho
+```
+Differences from the Manitoba cut: it extracts with `--region=tools\na-region.geojson`
+(rebuild with `Rscript tools\build-na-region.R`, from the `maps` package world
+outline, buffered in a Lambert projection so the Aleutians do not wrap round
+the globe); size band 28-45 GB; it refuses to start under ~45 GB free; it sets
+`GODEBUG=http2client=0` for the extract (over HTTP/2 the first cut died twice
+with "stream error" and pmtiles cannot resume) and retries the extract once;
+the header check is bounds-reach (west past -170, south below 20 N, north past
+80 N) instead of a bbox match. It publishes `basemap-north-america.meta.json`,
+which the watchdog reads as a third sidecar. The first sidecar (2026-12-11) was
+backfilled from the hand-published archive's header, so its `sha256` is null.
+Storage ~$0.36/month; no egress charge on r2.dev.
+
 ### 8. Winnipeg MLS HPI — residential dashboard  (cadence: monthly, **scheduled**)
 `ResChartsV2.5.qmd` (in `D:\Dropbox\Appraisal\RProjects\appraisal-templates\residential`)
 reads CREA MLS HPI from `MLS_HPI_<Month>_<Year>` folders next to it; its loader
@@ -1568,6 +1589,7 @@ powershell -ExecutionPolicy Bypass -File schedule_hpi_check.ps1      # mb-parcel
 powershell -ExecutionPolicy Bypass -File schedule_task_health_check.ps1     # mb-parcelsearch-task-health         — daily 09:40 (reads every task's LastTaskResult)
 powershell -ExecutionPolicy Bypass -File schedule_post_refresh_report.ps1   # mb-parcelsearch-post-refresh-report — 15th monthly 08:00 (did the refresh actually publish?)
 powershell -ExecutionPolicy Bypass -File schedule_basemap.ps1        # mb-parcelsearch-basemap-refresh   — Jan 2 / Jul 2 03:00 (Protomaps streets basemap re-cut + publish, both buckets)
+powershell -ExecutionPolicy Bypass -File schedule_basemap_na.ps1     # mb-parcelsearch-basemap-na-refresh — Jan 3 / Jul 3 01:00 (North America cut for the appraisal templates, mb-ortho only)
 powershell -ExecutionPolicy Bypass -File schedule_basemap_check.ps1  # mb-parcelsearch-basemap-staleness — daily 09:15 (basemap dead-man watchdog, reads the public sidecars)
 powershell -ExecutionPolicy Bypass -File schedule_du_snapshot.ps1    # mb-parcelsearch-du-snapshot       — 14th monthly 03:40 (dwelling-unit snapshot; feeds the New Multi-Family layer, §6e)
 powershell -ExecutionPolicy Bypass -File schedule_publish.ps1       # mb-parcelsearch-publish-indexes    — 15th monthly 04:30 + Wed 10:30 (legal/assessment index Release + app push)

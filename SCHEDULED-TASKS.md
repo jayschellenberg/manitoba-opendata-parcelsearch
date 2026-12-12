@@ -42,6 +42,7 @@ Operational detail beyond scheduling is in `MAINTENANCE.md`.
 | mb-parcelsearch-traffic-refresh | 16th 05:30 | `schedule_traffic_check.ps1` | `traffic-refresh-check.ps1` |
 | mb-parcelsearch-semiannual-archive | 1 Jan and 1 Jul 04:30 | `schedule_semiannual.ps1` | `semiannual-publish-wrapper.ps1` |
 | mb-parcelsearch-basemap-refresh | 2 Jan and 2 Jul 03:00 | `schedule_basemap.ps1` | `rebuild-basemap.ps1 -IfStale -Publish` |
+| mb-parcelsearch-basemap-na-refresh | 3 Jan and 3 Jul 01:00 | `schedule_basemap_na.ps1` | `rebuild-basemap.ps1 -Region NorthAmerica -IfStale -Publish` |
 
 All sixteen: LogonType S4U, RunLevel Limited, `powershell.exe` 5.1 (except publish-indexes,
 which runs pwsh 7), StartWhenAvailable, allowed on battery, MultipleInstances IgnoreNew, no
@@ -91,8 +92,9 @@ is behind. Download runs 15 minutes before the check on purpose.
 app-pinned `mb-parcel-history` snapshot is older than 215 days. Needs git and the
 `mb-parcel-history` clone.
 
-**basemap-staleness.** Reads the basemap meta sidecar from both public r2.dev hosts; alerts
-if OSM data is older than 400 days or the buckets disagree. No credentials needed.
+**basemap-staleness.** Reads three meta sidecars from the public r2.dev hosts (Manitoba cut on
+both buckets, North America cut on mb-ortho); alerts if any OSM data is older than 400 days, a
+sidecar is unreadable, or the two Manitoba copies disagree. No credentials needed.
 
 **upstream-vintage.** Weekly reachability and vintage check of every provincial ArcGIS
 service referenced in `web\src\*.js`. Superseded or unreachable services alert at most
@@ -152,10 +154,16 @@ First scheduled fire is 2027-01-01. Watched by history-staleness.
 both R2 buckets. Sits one day behind the semiannual archive so they never overlap. First
 scheduled fire is 2027-01-02. Watched by basemap-staleness.
 
+**basemap-na-refresh.** Added 2026-12-11. Re-cuts `basemap-north-america.pmtiles` (Canada + US
++ 25 km, polygon `tools\na-region.geojson`, ~35 GB) for the appraisal R templates and publishes
+it to mb-ortho only. About 2-3 h; needs ~45 GB free in `%LOCALAPPDATA%\Temp`; 8 h time limit.
+First scheduled fire is 2027-01-03. Registered Interactive on 2026-12-11; **re-run the registrar
+elevated for S4U**. Watched by basemap-staleness.
+
 ## Timing rules (do not break these when editing)
 
 - Monthly chain: 14th 03:40 du-snapshot, 14th 22:00 landfacts (must finish before the publish), 15th 04:00 monthly-refresh, 15th 04:30 publish-indexes, 15th 08:00 post-refresh-report, 16th 03:00 parcel-tiles, 16th 05:30 traffic-refresh. The 16th jobs avoid the 15th's git activity.
-- Semiannual chain: 1 Jan / 1 Jul 04:30 archive, then 2 Jan / 2 Jul 03:00 basemap.
+- Semiannual chain: 1 Jan / 1 Jul 04:30 archive, then 2 Jan / 2 Jul 03:00 basemap, then 3 Jan / 3 Jul 01:00 North America basemap.
 - Morning watchdog order: 08:45 hpi-download, 09:00 hpi-staleness, 09:10 history, 09:15 basemap, 09:20 mbfloodmapping-staleness, 09:30 (Mon) upstream-vintage, 09:40 task-health.
 - Cross-project inputs: `mao-assembly-monthly-refresh` (Sun 03:00) produces the Parquet and gpkg that landfacts, monthly-refresh and parcel-tiles read; MAOChunkedDelta keeps `mao-scrape\results\*.parquet` fresh for du-snapshot and publish-indexes.
 

@@ -16,10 +16,14 @@
 # and the data is more than a year old -- roads do not change fast enough
 # for anything tighter to be worth a nag.
 #
-# Both buckets are checked. A missing or unreadable sidecar on either counts
-# as stale (it means the archive was published by hand without the sidecar,
-# or never published), and a build mismatch between the two buckets is
-# reported inside the alert.
+# Three sidecars are checked: basemap-manitoba on both buckets, and (since
+# 2026-12-11) basemap-north-america on mb-ortho -- the Canada + US cut the
+# appraisal templates read, refreshed by mb-parcelsearch-basemap-na-refresh
+# (rebuild-basemap.ps1 -Region NorthAmerica, Jan 3 / Jul 3). A missing or
+# unreadable sidecar counts as stale (it means the archive was published by
+# hand without the sidecar, or never published), and a build mismatch between
+# the two Manitoba copies is reported inside the alert. The North America cut
+# is allowed its own build.
 #
 # Robustness: a stamp file (logs\basemap-alert-stamp.txt) dedupes to at most
 # ONE reminder per calendar month; the stamp is written only on VERIFIED
@@ -45,12 +49,15 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'alert-lib.ps1')
 $NtfyTopic = 'mbps-basemap-jks'   # same topic as rebuild-basemap.ps1 -- one subscription
 $StampFile = Join-Path $root 'logs\basemap-alert-stamp.txt'
-$MetaName  = 'basemap-manitoba.meta.json'
 
-# Must match rebuild-basemap.ps1.
+# Must match rebuild-basemap.ps1. Group: rows in the same group must serve
+# the same build.
+$MbPublic  = 'https://pub-091058079bf6458da1681945177e1682.r2.dev'
+$WpgPublic = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev'
 $Targets = @(
-    @{ Name = 'Manitoba'; Public = 'https://pub-091058079bf6458da1681945177e1682.r2.dev' },
-    @{ Name = 'Winnipeg'; Public = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev' }
+    @{ Name = 'Manitoba';      Group = 'manitoba'; Public = $MbPublic;  Meta = 'basemap-manitoba.meta.json';      Task = 'mb-parcelsearch-basemap-refresh';    Rebuild = '-Publish' },
+    @{ Name = 'Winnipeg';      Group = 'manitoba'; Public = $WpgPublic; Meta = 'basemap-manitoba.meta.json';      Task = 'mb-parcelsearch-basemap-refresh';    Rebuild = '-Publish' },
+    @{ Name = 'North America'; Group = 'na';       Public = $MbPublic;  Meta = 'basemap-north-america.meta.json'; Task = 'mb-parcelsearch-basemap-na-refresh'; Rebuild = '-Region NorthAmerica -Publish' }
 )
 
 try { [Net.ServicePointManager]::SecurityProtocol =
@@ -66,7 +73,7 @@ if ($TestAlert) {
 $now = Get-Date
 $rows = @()
 foreach ($t in $Targets) {
-  $row = @{ Name = $t.Name; Url = "$($t.Public)/$MetaName"; Build = $null; OsmTime = $null; Age = $null; Desc = '(unreadable)' }
+  $row = @{ Name = $t.Name; Group = $t.Group; Task = $t.Task; Rebuild = $t.Rebuild; Url = "$($t.Public)/$($t.Meta)"; Build = $null; OsmTime = $null; Age = $null; Desc = '(unreadable)' }
   try {
     $m = Invoke-RestMethod -Uri $row.Url -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
     $row.Build = [string]$m.source_build
@@ -81,13 +88,13 @@ foreach ($t in $Targets) {
 }
 
 $staleRows = @($rows | Where-Object { ($null -eq $_.Age) -or ($_.Age -gt $MaxAgeDays) })
-$builds = @($rows | ForEach-Object { $_.Build } | Where-Object { $_ } | Sort-Object -Unique)
+$builds = @($rows | Where-Object { $_.Group -eq 'manitoba' } | ForEach-Object { $_.Build } | Where-Object { $_ } | Sort-Object -Unique)
 $mismatch = ($builds.Count -gt 1)
 
 foreach ($r in $rows) { Write-Host "$($r.Name): $($r.Desc)" }
 
 if ($staleRows.Count -eq 0 -and -not $mismatch) {
-  Write-Host "Basemap current on both buckets; threshold $MaxAgeDays days. No reminder."
+  Write-Host "All basemap sidecars current; threshold $MaxAgeDays days. No reminder."
   exit 0
 }
 
@@ -105,26 +112,30 @@ if ((Test-Path $StampFile) -and ((Get-Content $StampFile -Raw).Trim() -eq $stamp
 
 $why = @()
 foreach ($r in $staleRows) { $why += "$($r.Name): $($r.Desc)" }
-if ($mismatch) { $why += "the two buckets serve different builds ($($builds -join ' vs '))" }
+if ($mismatch) { $why += "the two buckets serve different Manitoba builds ($($builds -join ' vs '))" }
+$detail = @()
+foreach ($r in $rows) { $detail += ("  {0,-14}: {1}`n                  {2}" -f $r.Name, $r.Desc, $r.Url) }
+$tasks = @($staleRows | ForEach-Object { $_.Task })
+if ($mismatch) { $tasks += 'mb-parcelsearch-basemap-refresh' }
+$tasks = @($tasks | Sort-Object -Unique)
+$fix = @($staleRows | ForEach-Object { "     powershell -ExecutionPolicy Bypass -File `"$root\rebuild-basemap.ps1`" $($_.Rebuild)" } | Sort-Object -Unique)
+if ($mismatch -and -not $fix) { $fix = @("     powershell -ExecutionPolicy Bypass -File `"$root\rebuild-basemap.ps1`" -Publish") }
 
 $title = 'STALE - Protomaps streets basemap overdue'
 $body  = @"
 The self-hosted streets basemap looks overdue or inconsistent:
   $($why -join "`n  ")
 
-  Manitoba : $($rows[0].Desc)
-             $($rows[0].Url)
-  Winnipeg : $($rows[1].Desc)
-             $($rows[1].Url)
-  Threshold: $MaxAgeDays days (cadence is ~182: Jan 2 / Jul 2)
+$($detail -join "`n")
+  Threshold: $MaxAgeDays days (cadence is ~182: Manitoba Jan 2 / Jul 2, North America Jan 3 / Jul 3)
 
-The mb-parcelsearch-basemap-refresh task (Jan 2 / Jul 2, 03:00) probably did not run,
-or refused the build (tileset schema gate) -- check its log. To investigate:
+The refresh task(s) $($tasks -join ', ') probably did not run,
+or refused the build (tileset schema gate) -- check the log. To investigate:
 
-  1. Get-ScheduledTask -TaskName mb-parcelsearch-basemap-refresh | Get-ScheduledTaskInfo
+  1. Get-ScheduledTask -TaskName <task above> | Get-ScheduledTaskInfo
   2. Newest $root\logs\basemap-*.log
-  3. Run it by hand (5-30 min):
-     powershell -ExecutionPolicy Bypass -File "$root\rebuild-basemap.ps1" -Publish
+  3. Run it by hand (Manitoba 5-30 min; North America about 2-3 h, ~45 GB free):
+$($fix -join "`n")
 
 Checked $($now.ToString('s')) on $env:COMPUTERNAME by basemap-staleness-check.ps1.
 Stop these reminders:  Unregister-ScheduledTask -TaskName mb-parcelsearch-basemap-staleness -Confirm:`$false

@@ -39,6 +39,16 @@
 #   powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -IfStale -Publish   # what the schedule runs
 #   powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -Build 20260831     # pin a specific daily build
 #   powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -TestAlert          # prove the alert path
+#   powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -Region NorthAmerica -IfStale -Publish
+#
+# -Region NorthAmerica (added 2026-12-11) cuts basemap-north-america.pmtiles
+# instead: Canada + US + 25 km, from the polygon in tools\na-region.geojson
+# (rebuild it with tools\build-na-region.R), ~35 GB, mb-ortho bucket only --
+# the appraisal R templates read it; neither website does. Same schema gate,
+# verify and staged publish. What differs: the size band, a free-space check,
+# HTTP/1.1 for the extract (over HTTP/2 the first cut died twice with
+# "stream error" and pmtiles cannot resume), one retry of the extract, and
+# about two hours end to end instead of minutes.
 #
 # Exit codes: 0 clean (including "skipped, already current"), 1 a step failed
 # (alert sent). ASCII-only on purpose so Windows PowerShell 5.1 (the
@@ -60,9 +70,14 @@ param(
     # Daily build to use, YYYYMMDD. Default: newest one that exists.
     [string]$Build,
 
+    # Which cut. Manitoba (default, both websites) or NorthAmerica (the
+    # appraisal templates' Canada + US archive). See the header.
+    [ValidateSet('Manitoba', 'NorthAmerica')]
+    [string]$Region = 'Manitoba',
+
     # Where the extract lands. Default is local temp, deliberately outside
     # Dropbox.
-    [string]$WorkDir = (Join-Path $env:LOCALAPPDATA 'Temp\mb-basemap')
+    [string]$WorkDir
 )
 
 # ---- constants -------------------------------------------------------------
@@ -70,31 +85,56 @@ param(
 # thing actually subscribed in the ntfy app.
 $NtfyTopic = 'mbps-basemap-jks'
 
-# Both apps serve the identical archive from their own bucket (each CSP allows
-# only its own r2.dev host). Order matters only for the -IfStale check, which
-# reads the first target's sidecar.
-$Targets = @(
-    @{ Name = 'Manitoba'; Remote = 'r2-mb:mb-ortho'; Public = 'https://pub-091058079bf6458da1681945177e1682.r2.dev' },
-    @{ Name = 'Winnipeg'; Remote = 'r2:wpg-ortho';   Public = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev' }
-)
-$ObjectName = 'basemap-manitoba.pmtiles'
-$MetaName   = 'basemap-manitoba.meta.json'
+$BucketMb  = @{ Name = 'Manitoba'; Remote = 'r2-mb:mb-ortho'; Public = 'https://pub-091058079bf6458da1681945177e1682.r2.dev' }
+$BucketWpg = @{ Name = 'Winnipeg'; Remote = 'r2:wpg-ortho';   Public = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev' }
 
-# The cut. Manitoba plus a margin so neighbouring provinces/states draw at
-# province-wide zooms. z15 is the planet build's own maximum; MapLibre
-# overzooms it cleanly to z20.
-$Bbox    = '-102.5,48.5,-88.5,60.5'
+# z15 is the planet build's own maximum; MapLibre overzooms it cleanly to z20.
 $MaxZoom = 15
+
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+if ($Region -eq 'NorthAmerica') {
+    # Read by the appraisal R templates only, so one bucket.
+    $Targets    = @($BucketMb)
+    $ObjectName = 'basemap-north-america.pmtiles'
+    $MetaName   = 'basemap-north-america.meta.json'
+    $Bbox       = $null
+    $RegionFile = Join-Path $scriptRoot 'tools\na-region.geojson'
+    # First cut (2026-12-11 build) was 34.9 GB.
+    $MinBytes   = 28GB
+    $MaxBytes   = 45GB
+    # Extract output + headroom; the archive is written in place, not copied.
+    $NeedFree   = 45GB
+    $ExtractTries = 2
+    $ExtractNote  = 'about 1 h 40 min over HTTP/1.1'
+    $DefaultWork  = 'Temp\mb-basemap-na'
+} else {
+    # Both apps serve the identical archive from their own bucket (each CSP
+    # allows only its own r2.dev host). Order matters only for the -IfStale
+    # check, which reads the first target's sidecar.
+    $Targets    = @($BucketMb, $BucketWpg)
+    $ObjectName = 'basemap-manitoba.pmtiles'
+    $MetaName   = 'basemap-manitoba.meta.json'
+    # Manitoba plus a margin so neighbouring provinces/states draw at
+    # province-wide zooms.
+    $Bbox       = '-102.5,48.5,-88.5,60.5'
+    $RegionFile = $null
+    # Sanity band for the finished archive. First build was 1.09 GB.
+    $MinBytes   = 800MB
+    $MaxBytes   = 3GB
+    $NeedFree   = 5GB
+    $ExtractTries = 1
+    $ExtractNote  = 'about 3-4 min'
+    $DefaultWork  = 'Temp\mb-basemap'
+}
+# Local temp, deliberately outside Dropbox.
+if (-not $WorkDir) { $WorkDir = Join-Path $env:LOCALAPPDATA $DefaultWork }
+$Stem = [IO.Path]::GetFileNameWithoutExtension($ObjectName)
 
 # Schema gate. @protomaps/basemaps' layers() are written against the tileset
 # schema; the deployed package is 5.x, which targets tileset v4. Bump this
 # together with the npm package, never alone.
 $ExpectedTilesetMajor = 4
 $RequiredLayers = @('boundaries','buildings','earth','landcover','landuse','places','pois','roads','water')
-
-# Sanity band for the finished archive. First build was 1.09 GB.
-$MinBytes = 800MB
-$MaxBytes = 3GB
 
 # Pinned CLI. Bumping: update all three, and re-derive the hash from the
 # release zip (Get-FileHash -Algorithm SHA256).
@@ -143,7 +183,7 @@ function Fail([string]$what, [string]$detail) {
     if ($detail) { Write-Log $detail }
     try {
         Send-FailureAlert $root $NtfyTopic `
-            "FAILED - Protomaps basemap rebuild on $env:COMPUTERNAME" `
+            "FAILED - Protomaps basemap rebuild ($Region) on $env:COMPUTERNAME" `
             "$what`n`n$detail`n`nLog: $log" | Out-Null
     } catch {
         Write-Log "(alert delivery also failed: $($_.Exception.Message))"
@@ -162,7 +202,7 @@ function Invoke-Native([string]$exe, [string[]]$argv) {
 }
 
 $started = Get-Date
-Write-Log "Protomaps basemap rebuild starting"
+Write-Log "Protomaps basemap rebuild starting (region $Region -> $ObjectName)"
 Write-Log "Log: $log"
 
 if ($TestAlert) {
@@ -283,14 +323,49 @@ if ($IfStale) {
 
 # ---- Step 4: extract --------------------------------------------------------
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
-$archive = Join-Path $WorkDir "basemap-manitoba.$Build.pmtiles"
-$metaOut = Join-Path $WorkDir "basemap-manitoba.$Build.meta.json"
+$archive = Join-Path $WorkDir "$Stem.$Build.pmtiles"
+$metaOut = Join-Path $WorkDir "$Stem.$Build.meta.json"
 if (Test-Path $archive) { Remove-Item $archive -Force }
 
-Write-Log "Extracting bbox $Bbox to z$MaxZoom -> $archive (about 3-4 min)"
-$ex = Invoke-Native $pm @('extract', $buildUrl, $archive, "--bbox=$Bbox", "--maxzoom=$MaxZoom", '--download-threads=8')
-$ex.Lines | Select-Object -Last 6 | ForEach-Object { Write-Log "  $_" }
-if ($ex.Code -ne 0) { Fail "pmtiles extract exited $($ex.Code)" ($ex.Lines | Select-Object -Last 20 | Out-String) }
+# Free space on the extract drive, checked before a long download rather
+# than discovered at 90%.
+try {
+    $drive = Get-PSDrive -Name ((Resolve-Path $WorkDir).Path.Substring(0, 1)) -ErrorAction Stop
+    if ($drive.Free -lt $NeedFree) {
+        Fail "not enough free space for the extract" `
+             ("{0} has {1:N1} GB free; this cut needs about {2:N0} GB. Free space or pass -WorkDir on another drive." -f `
+              $WorkDir, ($drive.Free / 1GB), ($NeedFree / 1GB))
+    }
+} catch { Write-Log "(free-space check skipped: $($_.Exception.Message))" }
+
+if ($RegionFile) {
+    if (-not (Test-Path $RegionFile)) { Fail "region file missing" "$RegionFile -- rebuild it with: Rscript tools\build-na-region.R" }
+    $cut = "--region=$RegionFile"
+    $cutDesc = "region $RegionFile"
+} else {
+    $cut = "--bbox=$Bbox"
+    $cutDesc = "bbox $Bbox"
+}
+
+# HTTP/1.1 for the big cut: Go's HTTP/2 client died twice mid-extract
+# ("stream error") on the first North America run; HTTP/1.1 finished.
+$prevGodebug = $env:GODEBUG
+if ($Region -eq 'NorthAmerica') { $env:GODEBUG = 'http2client=0' }
+
+$ex = $null
+for ($try = 1; $try -le $ExtractTries; $try++) {
+    if (Test-Path $archive) { Remove-Item $archive -Force }
+    Write-Log "Extracting $cutDesc to z$MaxZoom -> $archive ($ExtractNote; attempt $try of $ExtractTries)"
+    $ex = Invoke-Native $pm @('extract', $buildUrl, $archive, $cut, "--maxzoom=$MaxZoom", '--download-threads=8')
+    $ex.Lines | Select-Object -Last 6 | ForEach-Object { Write-Log "  $_" }
+    if ($ex.Code -eq 0) { break }
+    Write-Log "extract attempt $try exited $($ex.Code)"
+}
+$env:GODEBUG = $prevGodebug
+if ($ex.Code -ne 0) {
+    if (Test-Path $archive) { Remove-Item $archive -Force -ErrorAction SilentlyContinue }
+    Fail "pmtiles extract exited $($ex.Code) after $ExtractTries attempt(s)" ($ex.Lines | Select-Object -Last 20 | Out-String)
+}
 if (-not (Test-Path $archive)) { Fail "pmtiles extract reported success but wrote nothing" "expected $archive" }
 
 # ---- Step 5: verify ---------------------------------------------------------
@@ -298,8 +373,10 @@ $bytes = (Get-Item $archive).Length
 $sizeMb = [math]::Round($bytes / 1MB, 1)
 Write-Log "Archive: $sizeMb MB"
 if ($bytes -lt $MinBytes -or $bytes -gt $MaxBytes) {
+    if (-not $Publish) { $keep = "Left on disk for inspection: $archive" } else {
+        Remove-Item $archive -Force -ErrorAction SilentlyContinue; $keep = 'Extract deleted.' }
     Fail "archive size $sizeMb MB is outside the sanity band ($([int]($MinBytes/1MB))-$([int]($MaxBytes/1MB)) MB)" `
-         "A short extract is the usual cause. Nothing was published."
+         "A short extract is the usual cause. Nothing was published. $keep"
 }
 $vf = Invoke-Native $pm @('verify', $archive)
 if ($vf.Code -ne 0) { Fail "pmtiles verify failed (exit $($vf.Code))" ($vf.Lines -join "`n") }
@@ -310,8 +387,19 @@ if ($sh.Code -ne 0) { Fail "pmtiles show failed on the extract (exit $($sh.Code)
 $hdr = $sh.Lines -join "`n"
 if ($hdr -notmatch "max zoom:\s*$MaxZoom\b") { Fail "extract header max zoom is not $MaxZoom" $hdr }
 if ($hdr -notmatch 'tile type:\s*mvt') { Fail "extract is not an MVT archive" $hdr }
-$bb = $Bbox -split ','
-if ($hdr -notmatch [regex]::Escape("long: $($bb[0])")) { Fail "extract bounds do not start at bbox west $($bb[0])" $hdr }
+if ($Bbox) {
+    $bb = $Bbox -split ','
+    if ($hdr -notmatch [regex]::Escape("long: $($bb[0])")) { Fail "extract bounds do not start at bbox west $($bb[0])" $hdr }
+} else {
+    # Region cut: the header bounds are the data's, not the polygon's, so
+    # check only that it reaches the Aleutians in the west (east is 180 for
+    # the same reason), the Arctic islands in the north and Hawaii in the south.
+    if ($hdr -notmatch 'bounds: \(long: (-?[\d.]+), lat: (-?[\d.]+)\) \(long: (-?[\d.]+), lat: (-?[\d.]+)\)') {
+        Fail "could not read the extract's bounds" $hdr
+    }
+    $w = [double]$Matches[1]; $s = [double]$Matches[2]; $n = [double]$Matches[4]
+    if ($w -gt -170 -or $s -gt 20 -or $n -lt 80) { Fail "extract bounds (west $w, south $s, north $n) do not span Canada + US" $hdr }
+}
 
 $sha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLower()
 
@@ -325,7 +413,9 @@ $sidecar = [ordered]@{
     source_url      = $buildUrl
     osm_data_time   = $osmTime
     tileset_version = $tilesetVersion
+    region          = $Region
     bbox            = $Bbox
+    region_file     = $(if ($RegionFile) { 'tools/na-region.geojson' } else { $null })
     maxzoom         = $MaxZoom
     size_bytes      = $bytes
     sha256          = $sha256
@@ -340,12 +430,12 @@ Write-Log "Built and verified in $mins min"
 
 if (-not $Publish) {
     Write-Log ""
-    Write-Log "NEXT: re-run with -Publish (or -Build $Build -Publish) to stage + swap it into both buckets."
+    Write-Log "NEXT: re-run with -Publish (or -Build $Build -Publish) to stage + swap it into: $(($Targets | ForEach-Object { $_.Name }) -join ', ')."
     Write-Log "DONE"
     exit 0
 }
 
-# ---- Step 7: staged publish, both buckets -----------------------------------
+# ---- Step 7: staged publish, each target bucket ------------------------------
 function Get-RemoteSize([string]$obj) {
     $j = & rclone lsjson $obj 2>&1
     if ($LASTEXITCODE -ne 0) { return $null }
@@ -411,7 +501,7 @@ foreach ($t in $Targets) {
     $published += $t.Name
 }
 
-# Keep the sidecar for the record, drop the 1 GB extract.
+# Keep the sidecar for the record, drop the extract.
 Remove-Item $archive -Force -ErrorAction SilentlyContinue
 $mins = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
 Write-Log "Published build $Build (OSM $osmTime, $sizeMb MB) to: $($published -join ', ') in $mins min"
