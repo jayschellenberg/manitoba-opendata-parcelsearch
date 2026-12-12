@@ -1,7 +1,7 @@
 # hpi-staleness-check.ps1 -- remind (email + ntfy push) when the Winnipeg MLS
 # HPI data behind the residential appraisal dashboard goes stale.
 #
-# Context: the residential dashboard (ResCharts.qmd / ResChartsStatic.qmd) reads
+# Context: the residential dashboard (ResidentialShiny.qmd / ResidentialStatic.qmd) reads
 # CREA MLS HPI from MLS_HPI_<Month>_<Year> folders (the loader auto-picks the
 # newest one). Since 2026-08-12 the monthly download is automated by
 # hpi-download.ps1 (daily 08:45 task mb-parcelsearch-hpi-download); this check
@@ -57,7 +57,7 @@
 #     (The dashboard's own resolvers sorted by file.mtime until 2026-09-15 --
 #     the exposure this note used to describe -- and now rank by folder name
 #     through one shared res_hpi_newest_dir() in appraisal-templates'
-#     ResCharts_engine.R, called by both it and ResChartsStatic.qmd. Pinned by
+#     Residential_engine.R, called by both it and ResidentialStatic.qmd. Pinned by
 #     residential/tests/test_res_hpi_resolver.R. So more than one MLS_HPI_*
 #     folder on disk is no longer a hazard here or there.)
 #   * A stamp file (logs\hpi-alert-stamp.txt) dedupes so it sends at most ONE
@@ -259,7 +259,7 @@ To do it by hand:
      $HpiDir
      and put the two .xlsx files in it. That folder name is CREA's RELEASE month;
      the numbers inside it run through $(Get-YmLabel ($wantYM - 1)).
-  3. Re-render the residential dashboard (ResCharts.qmd, or ResChartsStatic.qmd
+  3. Re-render the residential dashboard (ResidentialShiny.qmd, or ResidentialStatic.qmd
      for the exhibit) -- the loader auto-selects the newest folder.
 "@
 
@@ -307,7 +307,7 @@ one. Use the month in the file name above:
      $HpiDir
      and put the two .xlsx files in it. That folder name is CREA's RELEASE
      month; the numbers inside it run through the month before.
-  3. Re-render the residential dashboard (ResCharts.qmd, or ResChartsStatic.qmd
+  3. Re-render the residential dashboard (ResidentialShiny.qmd, or ResidentialStatic.qmd
      for the exhibit) -- the loader auto-selects the newest folder.
 "@
 }
