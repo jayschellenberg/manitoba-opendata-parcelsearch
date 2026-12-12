@@ -82,8 +82,8 @@ $bannerHtml
 $fragment
 <p style="margin-top:24px">Jason</p>
 <p style="font-size:13px;color:#666;border-top:1px solid #ddd;padding-top:10px;margin-top:20px">
-<a href="https://manitoba-opendata-parcelsearch.vercel.app">Manitoba Parcel Search</a> &middot;
-<a href="https://winnipeg-opendata-parcelsearch.vercel.app">Winnipeg Parcel Search</a><br>
+<a href="https://mb.jksmaps.com">Manitoba Parcel Search</a> &middot;
+<a href="https://wpg.jksmaps.com">Winnipeg Parcel Search</a><br>
 JKS Consulting Inc.</p>
 </div>
 "@

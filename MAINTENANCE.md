@@ -330,7 +330,10 @@ serves the file, so nothing in Vercel's settings can grant the app permission
 to read the archive — it is set in the Cloudflare dashboard under R2 →
 `mb-ortho` → Settings → CORS Policy. `AllowedOrigins` covers:
 
-- `https://manitoba-opendata-parcelsearch.vercel.app` — production
+- `https://mb.jksmaps.com` — production's own address since 2026-12-12 (a
+  CNAME to Vercel in Cloudflare DNS, DNS only)
+- `https://manitoba-opendata-parcelsearch.vercel.app` — production's Vercel
+  address, kept working with no redirect: past emails and reports link to it
 - `https://*-jks-consulting-inc.vercel.app` — **every** preview deploy. Added
   2026-08-23 after a branch preview failed with *"Failed to fetch"*: the policy
   named only production and localhost, so the browser blocked the request

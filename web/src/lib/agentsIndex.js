@@ -11,7 +11,7 @@
 // Nothing here publishes new data. Every URL below is one the app already
 // fetches; the index only documents keys, fields, vintage and terms.
 
-export const SITE = 'https://manitoba-opendata-parcelsearch.vercel.app';
+export const SITE = 'https://mb.jksmaps.com';
 export const ARCGIS_BASE = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services';
 export const R2_BASE = 'https://maps.jksmaps.com';
 
@@ -50,7 +50,7 @@ export function buildAgentsIndex({ parcelData, history }, builtAt = new Date().t
     built_at: builtAt,
     openapi: `${SITE}/openapi.json`,
     human_page: `${SITE}/agents.html`,
-    coverage: 'Manitoba outside the City of Winnipeg (186 municipalities, about 437,000 assessment parcels). Winnipeg: see https://winnipeg-opendata-parcelsearch.vercel.app/agents.json',
+    coverage: 'Manitoba outside the City of Winnipeg (186 municipalities, about 437,000 assessment parcels). Winnipeg: see https://wpg.jksmaps.com/agents.json',
     usage: [
       'Screening and research only. Not an appraisal, survey, legal or planning opinion; confirm zoning with the municipality and assessment with MAO before relying on either.',
       'Prefer the pinned /gh-data URLs: they are immutable per commit and edge-cached, so repeat fetches are cheap. Do not crawl the live ArcGIS services province-wide.',

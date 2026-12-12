@@ -2,10 +2,10 @@ You are writing the monthly "What's new" email for two web apps that a small
 team of Manitoba real estate appraisers use every day. Jason Schellenberg (JKS
 Consulting) builds them; this email goes out under his name.
 
-- **Manitoba Parcel Search** (https://manitoba-opendata-parcelsearch.vercel.app):
+- **Manitoba Parcel Search** (https://mb.jksmaps.com):
   every parcel outside Winnipeg - assessment, legal, zoning, soils, land cover,
   maps, sales, and the Addenda Pack of report exhibits.
-- **Winnipeg Parcel Search** (https://winnipeg-opendata-parcelsearch.vercel.app):
+- **Winnipeg Parcel Search** (https://wpg.jksmaps.com):
   the same idea for City of Winnipeg parcels.
 
 Below the line is every pull request merged into either app during the period,
