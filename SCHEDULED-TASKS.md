@@ -92,7 +92,7 @@ is behind. Download runs 15 minutes before the check on purpose.
 app-pinned `mb-parcel-history` snapshot is older than 215 days. Needs git and the
 `mb-parcel-history` clone.
 
-**basemap-staleness.** Reads three meta sidecars from the public r2.dev hosts (Manitoba cut on
+**basemap-staleness.** Reads three meta sidecars from the public hosts (maps.jksmaps.com, wpg.jksmaps.com) (Manitoba cut on
 both buckets, North America cut on mb-ortho); alerts if any OSM data is older than 400 days, a
 sidecar is unreadable, or the two Manitoba copies disagree. No credentials needed.
 

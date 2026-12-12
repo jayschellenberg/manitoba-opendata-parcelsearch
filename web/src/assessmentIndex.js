@@ -26,7 +26,7 @@ export { prefetchShards as prefetchAssessmentShards };
 const ASSESSMENT_INDEX_LOCAL_URL = import.meta.env?.DEV ? `${import.meta.env?.BASE_URL || '/'}data/assessment-index.json` : null;
 // Production copy on R2 (gzip at rest, ~4 MB on the wire): see MAINTENANCE.md
 // §1b. The edge-function proxy stays as the fallback only.
-const ASSESSMENT_INDEX_R2_URL = 'https://pub-091058079bf6458da1681945177e1682.r2.dev/assessment-index.json';
+const ASSESSMENT_INDEX_R2_URL = 'https://maps.jksmaps.com/assessment-index.json';
 const ASSESSMENT_INDEX_PROXY_URL = '/api/assessment-index';
 
 // Re-export pure helpers / constants so existing call sites work.

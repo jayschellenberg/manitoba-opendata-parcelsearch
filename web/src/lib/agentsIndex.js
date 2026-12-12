@@ -13,7 +13,7 @@
 
 export const SITE = 'https://manitoba-opendata-parcelsearch.vercel.app';
 export const ARCGIS_BASE = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services';
-export const R2_BASE = 'https://pub-091058079bf6458da1681945177e1682.r2.dev';
+export const R2_BASE = 'https://maps.jksmaps.com';
 
 // Extracts the two pins from the text of src/arcgis.js. Kept here (not in
 // the plugin) so the test can prove the patterns still match the source.

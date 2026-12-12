@@ -5,6 +5,29 @@ its historical archive current. Most of the app runs off live ArcGIS, but
 several datasets are generated/refreshed manually. **Freshness rule of
 thumb: nothing should go more than ~12 months stale.**
 
+## Public addresses of the R2 buckets (since 2026-12-12)
+
+The browser reads every R2 file through a custom domain on jksmaps.com, not the
+`r2.dev` development URLs (Cloudflare rate-limits those and says they are not
+for production):
+
+| Bucket | Public address | Old `r2.dev` URL (left enabled) |
+|---|---|---|
+| `mb-ortho` | `https://maps.jksmaps.com/...` | `https://pub-091058079bf6458da1681945177e1682.r2.dev/...` |
+| `wpg-ortho` | `https://wpg.jksmaps.com/...` | `https://pub-f351b204f73e4b2287acad946d79681c.r2.dev/...` |
+
+- The `r2.dev` URLs stay switched on: already-rendered appraisal reports link to them.
+- Uploads do not change: rclone (`r2-mb:mb-ortho`, `r2:wpg-ortho`) and wrangler
+  talk to the bucket through the S3 API, not the public address.
+- Vercel holds two of these as env vars on `manitoba-opendata-parcelsearch`:
+  `VITE_PARCEL_TILES_URL` = `https://maps.jksmaps.com/mb-assessment-parcels.pmtiles`
+  (Production + Preview) and `VITE_MLI_ORTHO_PMTILES_URL` =
+  `https://maps.jksmaps.com/mb-mli-ortho-2007-2013.pmtiles` (Production). The
+  CSP `connect-src` in `vercel.json` allows only `maps.jksmaps.com`, so an env
+  var left on `r2.dev` is blocked in the browser.
+- Cloudflare's free plan does not CDN-cache these files; the domain removes the
+  rate limit, not the latency.
+
 ## Where the data lives (quick map)
 
 | Dataset | Source of truth | Served from | Cadence |
@@ -292,7 +315,7 @@ the `r2-mb` remote is scoped to the `mb-ortho` bucket):
 rclone copyto "web/public/parcels.pmtiles" "r2-mb:mb-ortho/mb-assessment-parcels.pmtiles" --s3-no-check-bucket --progress
 ```
 Live at
-<https://pub-091058079bf6458da1681945177e1682.r2.dev/mb-assessment-parcels.pmtiles>,
+<https://maps.jksmaps.com/mb-assessment-parcels.pmtiles>,
 which is what `VITE_PARCEL_TILES_URL` points at in Vercel. Leave that variable
 BLANK locally so dev serves the archive from `web/public/` — offline and no
 egress.
@@ -327,7 +350,7 @@ read `PMTiles`, and with an `Origin` header the response must carry
 `Access-Control-Allow-Origin` plus `content-range` in
 `Access-Control-Expose-Headers` (PMTiles cannot work without that last one).
 ```
-curl -s -D - -o - -H "Origin: https://manitoba-opendata-parcelsearch.vercel.app"      -H "Range: bytes=0-6"      https://pub-091058079bf6458da1681945177e1682.r2.dev/mb-assessment-parcels.pmtiles
+curl -s -D - -o - -H "Origin: https://manitoba-opendata-parcelsearch.vercel.app"      -H "Range: bytes=0-6"      https://maps.jksmaps.com/mb-assessment-parcels.pmtiles
 ```
 That line is Git Bash. In PowerShell use `curl.exe`, `-o NUL` rather than
 `-o /dev/null`, and `| Select-String access-control` rather than `| grep`.
@@ -1234,7 +1257,7 @@ What it does, in the order that matters for running it unattended:
    header read-back of zoom/bounds. First build (2026-08-31 planet): 1.09 GB.
 4. **Staged publish** per bucket: upload as `.staging`, size-verify,
    server-side rename over the live object, size-verify again, then a public
-   ranged GET on the r2.dev host. Production never has a moment with no file.
+   ranged GET on the public host (maps.jksmaps.com). Production never has a moment with no file.
 5. Publishes `basemap-manitoba.meta.json` next to the archive (build date,
    OSM data time, tileset version, bbox, size, sha256). That sidecar is what
    `-IfStale` and the watchdog read — i.e. what production actually serves.
@@ -1267,7 +1290,7 @@ the header check is bounds-reach (west past -170, south below 20 N, north past
 80 N) instead of a bbox match. It publishes `basemap-north-america.meta.json`,
 which the watchdog reads as a third sidecar. The first sidecar (2026-12-11) was
 backfilled from the hand-published archive's header, so its `sha256` is null.
-Storage ~$0.36/month; no egress charge on r2.dev.
+Storage ~$0.36/month; no egress charge on the public custom domain.
 
 ### 8. Winnipeg MLS HPI — residential dashboard  (cadence: monthly, **scheduled**)
 `ResChartsV2.5.qmd` (in `D:\Dropbox\Appraisal\RProjects\appraisal-templates\residential`)

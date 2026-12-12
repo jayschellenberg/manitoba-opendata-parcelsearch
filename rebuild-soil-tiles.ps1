@@ -224,7 +224,7 @@ if ($Publish) {
         exit 1
     }
     Write-Host ("Published: {0} bytes live at {1}" -f $liveSize, $live)
-    Write-Host 'Public: https://pub-091058079bf6458da1681945177e1682.r2.dev/soil.pmtiles'
+    Write-Host 'Public: https://maps.jksmaps.com/soil.pmtiles'
 } else {
     Write-Host "`nNot published. Review it, then re-run with -Publish (or:"
     Write-Host "  rclone copyto `"$outPath`" r2-mb:mb-ortho/soil.pmtiles --progress )"

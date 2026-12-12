@@ -84,8 +84,8 @@ param(
 # thing actually subscribed in the ntfy app.
 $NtfyTopic = 'mbps-basemap-jks'
 
-$BucketMb  = @{ Name = 'Manitoba'; Remote = 'r2-mb:mb-ortho'; Public = 'https://pub-091058079bf6458da1681945177e1682.r2.dev' }
-$BucketWpg = @{ Name = 'Winnipeg'; Remote = 'r2:wpg-ortho';   Public = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev' }
+$BucketMb  = @{ Name = 'Manitoba'; Remote = 'r2-mb:mb-ortho'; Public = 'https://maps.jksmaps.com' }
+$BucketWpg = @{ Name = 'Winnipeg'; Remote = 'r2:wpg-ortho';   Public = 'https://wpg.jksmaps.com' }
 
 # z15 is the planet build's own maximum; MapLibre overzooms it cleanly to z20.
 $MaxZoom = 15
@@ -108,7 +108,7 @@ if ($Region -eq 'NorthAmerica') {
     $DefaultWork  = 'Temp\mb-basemap-na'
 } else {
     # Both apps serve the identical archive from their own bucket (each CSP
-    # allows only its own r2.dev host). Order matters only for the -IfStale
+    # allows only its own public host: maps.jksmaps.com / wpg.jksmaps.com). Order matters only for the -IfStale
     # check, which reads the first target's sidecar.
     $Targets    = @($BucketMb, $BucketWpg)
     $ObjectName = 'basemap-manitoba.pmtiles'

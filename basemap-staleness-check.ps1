@@ -52,8 +52,8 @@ $StampFile = Join-Path $root 'logs\basemap-alert-stamp.txt'
 
 # Must match rebuild-basemap.ps1. Group: rows in the same group must serve
 # the same build.
-$MbPublic  = 'https://pub-091058079bf6458da1681945177e1682.r2.dev'
-$WpgPublic = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev'
+$MbPublic  = 'https://maps.jksmaps.com'
+$WpgPublic = 'https://wpg.jksmaps.com'
 $Targets = @(
     @{ Name = 'Manitoba';      Group = 'manitoba'; Public = $MbPublic;  Meta = 'basemap-manitoba.meta.json';      Task = 'mb-parcelsearch-basemap-refresh';    Rebuild = '-Publish' },
     @{ Name = 'Winnipeg';      Group = 'manitoba'; Public = $WpgPublic; Meta = 'basemap-manitoba.meta.json';      Task = 'mb-parcelsearch-basemap-refresh';    Rebuild = '-Publish' },

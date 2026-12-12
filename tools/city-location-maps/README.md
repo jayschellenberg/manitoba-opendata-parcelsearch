@@ -73,7 +73,7 @@ intermediate files into the current directory), with `python -I`.
 The 2017 RM maps (`D:\Dropbox\Appraisal\Maps\$MunicipalMaps-2017`) and the
 town / village / unincorporated plans (`$Town and Village Maps`) are served
 from R2, not the Vercel build: `r2-mb:mb-ortho/location-maps/` (public at
-`pub-0910…r2.dev/location-maps/`), 353 sheets + `index.json`, 117 MB,
+`maps.jksmaps.com/location-maps/`), 353 sheets + `index.json`, 117 MB,
 uploaded 2026-10-21. `web/src/lib/areaMaps.js` loads the index on demand;
 the Addenda Pack adds the RM map when the subject is in that RM, and the
 community plan when the subject is on one of its sheets.

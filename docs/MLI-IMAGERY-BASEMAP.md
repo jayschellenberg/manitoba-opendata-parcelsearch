@@ -9,7 +9,7 @@ Manitoba Vercel origin, and production uses the public archive URL below.
 
 - Local master: `D:\MBOrtho\mb-mli-ortho-2007-2013.pmtiles` (recovery copy — see
   [Copies and recovery](#copies-and-recovery); NOT inside `D:\Dropbox`, and not synced)
-- Public archive: <https://pub-091058079bf6458da1681945177e1682.r2.dev/mb-mli-ortho-2007-2013.pmtiles>
+- Public archive: <https://maps.jksmaps.com/mb-mli-ortho-2007-2013.pmtiles>
 - Web configuration: `VITE_MLI_ORTHO_PMTILES_URL`
 - Acquisition-year coverage: `web/public/mli-imagery-years.geojson`
 - Build scripts: `r/build_mli_ortho.ps1` and `r/build_mli_imagery_years.R`
@@ -160,7 +160,7 @@ needed for byte-range reads. Production sets this build-time variable in
 Vercel:
 
 ```text
-VITE_MLI_ORTHO_PMTILES_URL=https://pub-091058079bf6458da1681945177e1682.r2.dev/mb-mli-ortho-2007-2013.pmtiles
+VITE_MLI_ORTHO_PMTILES_URL=https://maps.jksmaps.com/mb-mli-ortho-2007-2013.pmtiles
 ```
 
 The R2 origin is allowed in `connect-src` in `vercel.json`. The basemap menu

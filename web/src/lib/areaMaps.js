@@ -18,7 +18,7 @@
 import { BASE_MAPS, utm14 } from './locationMap.js';
 
 export const AREA_MAPS_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AREA_MAPS_BASE)
-  || 'https://pub-091058079bf6458da1681945177e1682.r2.dev/location-maps/';
+  || 'https://maps.jksmaps.com/location-maps/';
 
 /** Same output size and unit width as the city maps (cityMaps.js), so the
  *  SUBJECT box reads the same size on every figure. */

@@ -54,7 +54,7 @@ OUT_FILE  <- file.path(OUT_DIR, "mb-landcover.pmtiles")
 META_PATH <- file.path(mb_parcelsearch_root, "web", "public", "landcover-pmtiles-meta.json")
 R2_LIVE    <- "r2-mb:mb-ortho/mb-landcover.pmtiles"
 R2_STAGING <- "r2-mb:mb-ortho/mb-landcover.pmtiles.staging"
-PUBLIC_URL <- "https://pub-091058079bf6458da1681945177e1682.r2.dev/mb-landcover.pmtiles"
+PUBLIC_URL <- "https://maps.jksmaps.com/mb-landcover.pmtiles"
 
 # 138 MB of tiles on 2026-09-29; PMTiles adds a small directory and dedupes
 # identical tiles, so it lands a little under. The band catches a truncated

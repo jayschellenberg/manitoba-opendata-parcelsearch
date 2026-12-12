@@ -36,7 +36,7 @@ const LEGAL_INDEX_LOCAL_URL = import.meta.env?.DEV ? `${import.meta.env?.BASE_UR
 // Production copy on R2 (gzip at rest, ~17 MB on the wire): see MAINTENANCE.md
 // §1b. The edge-function proxy stays as the fallback only — it streams the
 // 130 MB file from GitHub on every cold browser and can never be edge-cached.
-const LEGAL_INDEX_R2_URL = 'https://pub-091058079bf6458da1681945177e1682.r2.dev/legal-index.json';
+const LEGAL_INDEX_R2_URL = 'https://maps.jksmaps.com/legal-index.json';
 const LEGAL_INDEX_PROXY_URL = '/api/legal-index';
 
 // Re-export pure helpers so existing call sites in main.js don't break.
