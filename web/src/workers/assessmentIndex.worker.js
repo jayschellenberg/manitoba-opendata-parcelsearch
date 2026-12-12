@@ -8,6 +8,13 @@ import {
   lookupAssessment as lookupAssessmentCore,
 } from '../assessmentIndex.core.js';
 
+// A worker's CSP comes from its own script response. When this file's bytes
+// do not change, a browser that cached it revalidates to a 304 and keeps the
+// OLD CSP header, so a host moved into connect-src (2026-12-12: r2.dev ->
+// maps.jksmaps.com) stays blocked for returning visitors. Bump this string
+// whenever connect-src changes for a host this worker fetches.
+self.CSP_EPOCH = '2026-12-12 maps.jksmaps.com';
+
 let parsed = null;
 // The one in-flight download. Every 'load' message that arrives while it
 // is pending awaits this same promise, so the index is fetched at most
