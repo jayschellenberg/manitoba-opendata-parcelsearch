@@ -45,10 +45,9 @@
 # instead: Canada + US + 25 km, from the polygon in tools\na-region.geojson
 # (rebuild it with tools\build-na-region.R), ~35 GB, mb-ortho bucket only --
 # the appraisal R templates read it; neither website does. Same schema gate,
-# verify and staged publish. What differs: the size band, a free-space check,
-# HTTP/1.1 for the extract (over HTTP/2 the first cut died twice with
-# "stream error" and pmtiles cannot resume), one retry of the extract, and
-# about two hours end to end instead of minutes.
+# verify and staged publish. What differs: the size band, the free-space
+# needed, and about two hours end to end instead of minutes. Both regions
+# extract over HTTP/1.1 with one retry (see Step 4).
 #
 # Exit codes: 0 clean (including "skipped, already current"), 1 a step failed
 # (alert sent). ASCII-only on purpose so Windows PowerShell 5.1 (the
@@ -122,7 +121,7 @@ if ($Region -eq 'NorthAmerica') {
     $MinBytes   = 800MB
     $MaxBytes   = 3GB
     $NeedFree   = 5GB
-    $ExtractTries = 1
+    $ExtractTries = 2
     $ExtractNote  = 'about 3-4 min'
     $DefaultWork  = 'Temp\mb-basemap'
 }
@@ -152,6 +151,14 @@ $BuildBase = 'https://build.protomaps.com'
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'alert-lib.ps1')
+
+# HTTP/1.1 for every pmtiles call against build.protomaps.com. Go's HTTP/2
+# client gets "stream error ... INTERNAL_ERROR" from that host: twice mid-
+# extract on the first North America run, then on 2026-12-11 once at 35% of
+# a Manitoba extract (host serving ~280 kB/s) and once on the metadata read
+# alone. pmtiles cannot resume, so one dropped stream loses the whole extract.
+# Process-scoped: it ends with this script.
+$env:GODEBUG = 'http2client=0'
 
 # TLS 1.2 for the GitHub / R2 / Protomaps fetches under 5.1.
 try { [Net.ServicePointManager]::SecurityProtocol =
@@ -347,10 +354,6 @@ if ($RegionFile) {
     $cutDesc = "bbox $Bbox"
 }
 
-# HTTP/1.1 for the big cut: Go's HTTP/2 client died twice mid-extract
-# ("stream error") on the first North America run; HTTP/1.1 finished.
-$prevGodebug = $env:GODEBUG
-if ($Region -eq 'NorthAmerica') { $env:GODEBUG = 'http2client=0' }
 
 $ex = $null
 for ($try = 1; $try -le $ExtractTries; $try++) {
@@ -361,7 +364,6 @@ for ($try = 1; $try -le $ExtractTries; $try++) {
     if ($ex.Code -eq 0) { break }
     Write-Log "extract attempt $try exited $($ex.Code)"
 }
-$env:GODEBUG = $prevGodebug
 if ($ex.Code -ne 0) {
     if (Test-Path $archive) { Remove-Item $archive -Force -ErrorAction SilentlyContinue }
     Fail "pmtiles extract exited $($ex.Code) after $ExtractTries attempt(s)" ($ex.Lines | Select-Object -Last 20 | Out-String)

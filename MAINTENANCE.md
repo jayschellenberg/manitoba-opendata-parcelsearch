@@ -1228,7 +1228,9 @@ What it does, in the order that matters for running it unattended:
    layers the style reads. Bump the constant only together with the npm
    package in **both** web trees.
 3. Extracts bbox `-102.5,48.5,-88.5,60.5` to z15 into `%LOCALAPPDATA%\Temp\mb-basemap`
-   (never Dropbox), then `pmtiles verify`, an 800 MB–3 GB size band, and a
+   (never Dropbox) over HTTP/1.1 (`GODEBUG=http2client=0`: over HTTP/2 a slow
+   build host drops the stream mid-extract and pmtiles cannot resume; seen on
+   both cuts 2026-12-11), retrying once, then `pmtiles verify`, an 800 MB–3 GB size band, and a
    header read-back of zoom/bounds. First build (2026-08-31 planet): 1.09 GB.
 4. **Staged publish** per bucket: upload as `.staging`, size-verify,
    server-side rename over the live object, size-verify again, then a public
@@ -1260,9 +1262,7 @@ powershell -ExecutionPolicy Bypass -File rebuild-basemap.ps1 -Region NorthAmeric
 Differences from the Manitoba cut: it extracts with `--region=tools\na-region.geojson`
 (rebuild with `Rscript tools\build-na-region.R`, from the `maps` package world
 outline, buffered in a Lambert projection so the Aleutians do not wrap round
-the globe); size band 28-45 GB; it refuses to start under ~45 GB free; it sets
-`GODEBUG=http2client=0` for the extract (over HTTP/2 the first cut died twice
-with "stream error" and pmtiles cannot resume) and retries the extract once;
+the globe); size band 28-45 GB; it refuses to start under ~45 GB free;
 the header check is bounds-reach (west past -170, south below 20 N, north past
 80 N) instead of a bbox match. It publishes `basemap-north-america.meta.json`,
 which the watchdog reads as a third sidecar. The first sidecar (2026-12-11) was
