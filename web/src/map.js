@@ -315,15 +315,16 @@ const DEVPLAN_PALETTE = [
   'Other',                                  '#d3d3d3',
 ];
 
-// Streets basemap: a Manitoba cut of the Protomaps daily OSM build
-// (https://docs.protomaps.com/basemaps/downloads), extracted with
-// `pmtiles extract --bbox` and uploaded to the mb-ortho R2 bucket next to
+// Streets basemap: the North America cut (Canada + US + 25 km) of the
+// Protomaps daily OSM build (https://docs.protomaps.com/basemaps/downloads),
+// extracted with `pmtiles extract --region` (rebuild-basemap.ps1 -Region
+// NorthAmerica; ~35 GB, only the tiles in view are ever read) and uploaded to the mb-ortho R2 bucket next to
 // the MLI ortho and the Assessment Parcels archive. Override for local
 // work (e.g. the Protomaps demo planet archive) with
 // VITE_BASEMAP_PMTILES_URL in web/.env.local.
 const BASEMAP_PMTILES_URL =
   import.meta.env?.VITE_BASEMAP_PMTILES_URL
-  || 'https://maps.jksmaps.com/basemap-manitoba.pmtiles';
+  || 'https://maps.jksmaps.com/basemap-north-america.pmtiles';
 
 // Land Cover "Detailed" raster: the 2020 land-cover pyramid packed into one
 // PMTiles archive on the same R2 bucket (r/pack_landcover_pmtiles.R). It used

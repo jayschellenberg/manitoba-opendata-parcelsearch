@@ -27,7 +27,7 @@ const one = (src, re, what) => {
 
 console.log('basemapStyle.js mirrors map.js');
 test('same PMTiles archive', () => {
-  const re = /\|\|\s*'(https:\/\/[^']*basemap-manitoba\.pmtiles)'/;
+  const re = /\|\|\s*'(https:\/\/[^']*basemap-north-america\.pmtiles)'/;
   assert.equal(one(copy, re, 'copy URL'), one(mapJs, re, 'map.js URL'));
 });
 test('same glyph endpoint', () => {

@@ -1765,8 +1765,8 @@ Refine.
 ### 10.1 Basemaps
 `map.js` `BASEMAP_STYLE` stacks the basemaps; the top-right menu selects them:
 - **Streets** — Protomaps / OpenStreetMap vector tiles (default; carries its
-  own labels), **self-hosted**: one `basemap-manitoba.pmtiles` archive on the
-  `mb-ortho` R2 bucket, styled in the browser by `@protomaps/basemaps` (light
+  own labels), **self-hosted**: one `basemap-north-america.pmtiles` archive
+  (Canada + US, since 2026-12-12; was the Manitoba cut) on the `mb-ortho` R2 bucket, styled in the browser by `@protomaps/basemaps` (light
   flavor). No API key, no vendor tile quota. Replaced CARTO's raster Voyager
   tiles in 2026-09 when CARTO began watermarking unkeyed requests and
   announced the raster service's retirement. Rebuild: MAINTENANCE.md §7b.

@@ -15,7 +15,7 @@ import { layers as protomapsLayers, namedFlavor } from '@protomaps/basemaps';
 
 export const BASEMAP_PMTILES_URL =
   import.meta.env?.VITE_BASEMAP_PMTILES_URL
-  || 'https://maps.jksmaps.com/basemap-manitoba.pmtiles';
+  || 'https://maps.jksmaps.com/basemap-north-america.pmtiles';
 
 /**
  * A fresh style object: the "light" Protomaps layers, ids prefixed `pm-`,

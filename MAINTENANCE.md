@@ -1224,7 +1224,15 @@ and the SHA-256 to verify against, are in
 The Streets basemap is a Manitoba cut of the Protomaps daily OpenStreetMap
 build, self-hosted as `basemap-manitoba.pmtiles` on the `mb-ortho` R2 bucket
 (same bucket, CORS and `connect-src` as the MLI ortho and Assessment Parcels
-archives, so nothing else needs configuring). `web/src/map.js` hard-codes the
+archives, so nothing else needs configuring).
+
+**Since 2026-12-12 this site shows the North America cut**
+(`basemap-north-america.pmtiles`, refreshed by `rebuild-basemap.ps1 -Region
+NorthAmerica`, Jan 3 / Jul 3), so US and neighbouring-province streets draw
+in full. The Manitoba cut below is still rebuilt and must stay: the Winnipeg
+app, the housing dashboards, Permits, Commercial-Availability,
+RentalDashboard, the report templates and already-rendered reports read it.
+`web/src/map.js` hard-codes the
 public URL as the default; `VITE_BASEMAP_PMTILES_URL` overrides it for local
 work. Style comes from the `@protomaps/basemaps` npm package (light flavor);
 sprites are checked in under `web/public/basemap-sprites/`. The Winnipeg app
