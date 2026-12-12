@@ -14,7 +14,7 @@ for production):
 | Bucket | Public address | Old `r2.dev` URL (left enabled) |
 |---|---|---|
 | `mb-ortho` | `https://maps.jksmaps.com/...` | `https://pub-091058079bf6458da1681945177e1682.r2.dev/...` |
-| `wpg-ortho` | `https://wpg.jksmaps.com/...` | `https://pub-f351b204f73e4b2287acad946d79681c.r2.dev/...` |
+| `wpg-ortho` | `https://wpgmaps.jksmaps.com/...` | `https://pub-f351b204f73e4b2287acad946d79681c.r2.dev/...` |
 
 - The `r2.dev` URLs stay switched on: already-rendered appraisal reports link to them.
 - Uploads do not change: rclone (`r2-mb:mb-ortho`, `r2:wpg-ortho`) and wrangler
