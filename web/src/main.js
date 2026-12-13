@@ -18539,7 +18539,7 @@ function floodCell(row) {
       + 'Not a flood determination — other hazards and unmapped reaches exist.';
   }
 
-  const url = new URL('https://mb-flood-mapping.vercel.app/');
+  const url = new URL('https://flood.jksmaps.com/');
   let haveTarget = false;
   if (row.parcel.geometry) {
     try {
@@ -21167,7 +21167,7 @@ function walkscoreUrl(p) {
  *  neither geometry nor address is available. */
 function floodMapUrl(row) {
   const p = row.parcel.properties || {};
-  const url = new URL('https://mb-flood-mapping.vercel.app/');
+  const url = new URL('https://flood.jksmaps.com/');
   let have = false;
   if (row.parcel.geometry) {
     try {

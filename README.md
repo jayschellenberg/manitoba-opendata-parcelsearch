@@ -83,7 +83,7 @@ full-resolution cache in `r/build_flood.R`. A boundary parcel can therefore
 look outside the DFA on screen and read `RRV DFA 12%` in its cell.
 
 The **Flood** cell keeps its ↗ deep-link into the standalone
-[flood-screening tool](https://mb-flood-mapping.vercel.app/), which still does
+[flood-screening tool](https://flood.jksmaps.com/), which still does
 what a set-based grid cannot: the appraisal paragraph, the static exhibit, the
 NRCan study-coverage index, and the full source disclosure.
 
@@ -329,7 +329,7 @@ the trigger reports the acquisition year at the map centre. See
 - **Changes** column shows `Z: AG-5 → RR1` or `DP: 03/10 → 23-05` when an amendment is recorded for the row's primary overlay match. Whitespace and Esri `<Null>` sentinels in the source data are filtered out so spurious "Z: " entries no longer appear.
 - **Assess-{year}** — header is dynamically year-stamped (e.g. *Assess-2024*) using the most-common assessment year parsed from `Asmt_Roll` across the result set. The dollar value itself is the link to the parcel's MAO report.
 - **Walkscore** — opens `walkscore.com/score/<address>`; no API key needed (the Walk Score page renders Walk / Transit / Bike on arrival).
-- **Flood** — deep-links into the sister [Manitoba flood-mapping tool](https://mb-flood-mapping.vercel.app/) with `?lat=<centroid>&lon=<centroid>&label=<address>`. Falls back to `?address=…` when geometry is missing.
+- **Flood** — deep-links into the sister [Manitoba flood-mapping tool](https://flood.jksmaps.com/) with `?lat=<centroid>&lon=<centroid>&label=<address>`. Falls back to `?address=…` when geometry is missing.
 
 All columns sortable; CSV export carries the same column order plus legal detail, parsed Lot / Block / Plan, certificate-of-title text, raw coverage ratios, and the URLs for Walkscore / Flood / MAO Report.
 
