@@ -1,9 +1,13 @@
 # Screencast recorder and training videos
 
 Narrated, clicked-through feature videos for the Manitoba and Winnipeg ParcelSearch apps, recorded
-from JSON shot lists so any video can be re-recorded after the app changes. Status as of 2026-10-13.
+from JSON shot lists so any video can be re-recorded after the app changes. Status as of 2026-12-13.
 
 ## Status
+
+**Public videos re-recorded 2026-12-13.** The 10 Property Search videos (mb-01 to mb-06, wpg-01 to
+wpg-04) were brought up to the live sites and re-recorded; see `NARRATION-UPDATES.md` (2026-12-13).
+Copied to `D:\Dropbox\SharedInfo\Parcel Search Training Videos` the same day (replacing the October files).
 
 **18 videos planned, all 18 recorded.** All recorded against production on 2026-10-10/12, after
 the search-race fix, map re-centre, popup change badge and R2 indexes were live.
@@ -14,12 +18,12 @@ is live there. See `NARRATION-UPDATES.md`.
 
 | # | Video | Length | Audience | State |
 |---|---|---|---|---|
-| mb-01 | Search basics | 3:20 | external OK | recorded |
-| mb-02 | Legal descriptions, titles and lists | 2:24 | external OK | recorded |
-| mb-03 | Map layers | 2:38 | external OK | recorded |
-| mb-04 | Map tools and history | 2:02 | external OK | recorded |
-| mb-05 | Report outputs | 1:39 | external OK | recorded |
-| mb-06 | Agricultural features | 4:01 | external OK | recorded |
+| mb-01 | Search basics | 3:39 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| mb-02 | Legal descriptions, titles and lists | 2:24 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| mb-03 | Map layers | 3:10 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| mb-04 | Map tools and history | 2:10 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| mb-05 | Report outputs | 3:02 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| mb-06 | Agricultural features | 4:10 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
 | mb-07 | Pasting sales from MAO | 2:19 | staff only | re-recorded 2026-11-24 (afternoon, live MAO sign-in) for the source tabs and compact upload box, copied to the staff folder the same day; re-recorded that morning for the Sales tab regroup (edge-tts voice, live MAO sign-in); previous: recorded 2026-10-13 (Azure voice, live MAO sign-in) |
 | mb-07b | Filters and subject property (on the pasted sales) | 2:40 | staff only | re-recorded a third time 2026-11-24 on the paste file re-captured that day (77 sales, the same page mb-07 pastes), with every narrated count redone: 6 months 27, vacant 24, size and price 13, zoning RT 8, within 5 km 2; copied to the staff folder the same day; before that, re-recorded 2026-11-24 (afternoon, build b5f49ad) for the source tabs and compact upload box; re-recorded that morning for the Sales tab regroup, Clear search and Condo filter (edge-tts voice); previous: recorded 2026-10-13 |
 | mb-08 | Linking the MAO Sales Database on Dropbox (link only) | 1:51 | staff only | re-recorded 2026-11-24 (afternoon, build b5f49ad) for the source tabs and the one-row Search / Save search / Clear search, narration changed to match; copied to the staff folder the same day; re-recorded that morning for the Sales tab regroup, Clear search and Condo filter (edge-tts voice); previous: recorded 2026-10-13; stills of the real Windows picker and Chrome "Allow" prompt in `data/still-*.png`; all 186 export files seeded (`"files": "*"`) |
@@ -27,10 +31,10 @@ is live there. See `NARRATION-UPDATES.md`.
 | mb-10 | Sales Charts: layout and settings | 2:01 | staff only | re-recorded 2026-11-24 (build e406e0b, edge-tts voice) with the narration brought up to the five-page Charts window; copied to the staff folder the same day; previous: re-recorded 2026-10-13 on Hanover (`data/hanover-sales.csv` from Jason's HanoverSales.xlsx, subject 73 Birchwood Lane, Mitchell, roll 67600.048) |
 | mb-11 | Sales Charts: the chart pages | 2:08 | staff only | re-recorded 2026-11-24 (build e406e0b, edge-tts voice) and once more that evening for on-screen timing, with the narration brought up to the five-page Charts window; copied to the staff folder the same day; previous: re-recorded 2026-10-13 on Hanover |
 | mb-12 | Sales Charts: comparables and work file | 2:00 | staff only | re-recorded 2026-11-24 (build e406e0b, edge-tts voice) and once more that evening for on-screen timing, with the narration brought up to the five-page Charts window; copied to the staff folder the same day; previous: re-recorded 2026-10-13 on Hanover |
-| wpg-01 | Search basics | 1:45 | external OK | recorded |
-| wpg-02 | More searches | 1:55 | external OK | recorded |
-| wpg-03 | Map layers | 2:08 | external OK | recorded |
-| wpg-04 | Report outputs | 1:33 | external OK | recorded |
+| wpg-01 | Search basics | 2:13 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| wpg-02 | More searches | 1:58 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| wpg-03 | Map layers | 2:33 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
+| wpg-04 | Report outputs | 1:59 | external OK | re-recorded 2026-12-13 on mb.jksmaps.com / wpg.jksmaps.com (edge-tts voice); previous 2026-10-10 copy in `out/_prev-2026-10-10/` |
 | wpg-05 | Sales Analysis and Charts | 1:37 | staff only | recorded |
 
 "Staff only" videos show real MAO subscriber sales (the export is marked *PRIVATE, do not
@@ -166,6 +170,17 @@ when the voice service is rate-limiting; `record.py` then uses the cached clips.
   an element as if drag-selected).
 
 ### Traps learned the hard way
+
+- (2026-12-13) A layer button carries `.active` while it still says "Loading…", so `waitfor .active` does not
+  wait for the load. Wait for the state label instead, e.g. `#zoning-toggle:has-text("Shaded")`.
+  Winnipeg zoning is four states now (Shaded, Selection, Labels, off) and its first load takes 30-45 s;
+  wpg-03/04 load it in `setup`. MB Soil Productivity and Land Cover are pre-loaded the same way in mb-06.
+- (2026-12-13) The Addenda Pack ends in a review window (`#pack-review-modal`) that stays open; close it
+  with `#pack-review-modal [data-close]`. Parcel Pack is disabled for a single parcel.
+- (2026-12-13) Data Status (`#data-status-open`) is inside the top-bar Data menu: click
+  `#data-sources-details summary` first. MB municipality options read `NAME - count`: select by value.
+- (2026-12-13) edge-tts works again but refuses random lines ("No audio was received"). Run
+  `pregen_tts.py <lists> --gap 10 --backoff 120 --hours 2` first, then `record.py`.
 
 - The MB draw tools are **click, then click** (centre, then edge), like Winnipeg's rectangle. A drag draws
   nothing, which is why the 2026-10-12 mb-09 showed no circle. Use `dragmap [lon, lat, radius_px]`, which

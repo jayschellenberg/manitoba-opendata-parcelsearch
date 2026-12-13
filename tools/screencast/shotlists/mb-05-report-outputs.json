@@ -1,6 +1,6 @@
 {
  "name": "mb-05-report-outputs",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality option:nth-child(5)"
@@ -164,19 +164,19 @@
    ]
   },
   {
-   "say": "The zoning map names the by-law, with its effective date where that is known, and marks the subject's zone in the legend. The button reports progress as each map renders. The map view is restored when it finishes, and the zip downloads with a readme listing what is inside.",
+   "say": "The zoning map names the by-law, with its effective date where that is known, and marks the subject's zone in the legend. When every map has rendered, a review window shows them all. Check each one, then download them singly or all as one zip, saved as J P G under one megabyte or as P N G. The map view is put back afterwards.",
    "do": [
     {
-     "hover": "#addenda-pack-btn"
+     "waitfor": "#pack-review-modal[open]"
     },
     {
-     "wait": 10000
+     "wait": 5000
     },
     {
-     "waitfor": "#addenda-pack-btn:not(:disabled)"
+     "hover": "#pack-review-grid"
     },
     {
-     "wait": 1500
+     "wait": 4000
     }
    ]
   },
@@ -184,21 +184,24 @@
    "say": "A property on several rolls is handled as one subject. With two to ten parcels in the results, the location maps point an arrow at each group of parcels and the other maps frame the main group. A map of all the results is added when the parcels are spread out.",
    "do": [
     {
-     "hover": "#addenda-pack-btn"
+     "wait": 9000
     },
     {
-     "wait": 2000
+     "click": "#pack-review-modal [data-close]"
+    },
+    {
+     "wait": 1500
     }
    ]
   },
   {
-   "say": "Parcel Pack works parcel by parcel instead. Each parcel in the results gets three maps of its own: a site map, the same site map with dimensions, and a close-up aerial, with only that parcel highlighted.",
+   "say": "Parcel Pack, beside it, works parcel by parcel. It needs two or more parcels in the results, and gives each one three maps of its own: a site map, the same site map with dimensions, and a close-up aerial, with only that parcel highlighted.",
    "do": [
     {
-     "click": "#parcel-pack-btn"
+     "hover": "#parcel-pack-btn"
     },
     {
-     "wait": 9000
+     "wait": 4000
     }
    ]
   },
@@ -209,7 +212,7 @@
      "hover": "#parcel-pack-btn"
     },
     {
-     "wait": 9000
+     "wait": 2000
     }
    ]
   },

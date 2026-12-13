@@ -1,6 +1,6 @@
 {
  "name": "mb-03-map-layers",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality:not([disabled]) option[value='STEINBACH (CITY)']"
@@ -100,7 +100,7 @@
    ]
   },
   {
-   "say": "Assessment Parcels draws every parcel in the municipality, not just the result. Dimensions adds survey lengths once you are zoomed in close.",
+   "say": "Assessment Parcels draws every parcel in the municipality, not just the result. Dimensions adds the lot lengths once a quarter section or less is on screen. MLS Areas draws the real estate boards' M L S area boundaries; click one for its code and board. Unit Labels adds townhouse and condo unit labels at street level, where the municipality has contributed them.",
    "do": [
     {
      "click": "#muni-parcels-toggle"
@@ -113,11 +113,29 @@
     },
     {
      "wait": 2500
+    },
+    {
+     "click": "#mls-toggle"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "click": "#mls-toggle"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "hover": "#unit-labels-toggle"
+    },
+    {
+     "wait": 2500
     }
    ]
   },
   {
-   "say": "Zoning shades the parcels by zone and builds a legend. Development Plan adds the dev plan designation and its columns to the table. Both, like every layer here, come from open data: the Government of Manitoba's land use and development services and the municipalities' published by-laws.",
+   "say": "Zoning shades the parcels by zone and builds a legend. Development Plan adds the dev plan designation and its columns to the table. Both come from open data: the Government of Manitoba's land use and development services and the municipalities' published by-laws. Planning also has the CentrePort special planning area, zoned by provincial regulation rather than the Rosser by-law, and New Plans, the plans whose parcels have appeared on the provincial map since early 2025.",
    "do": [
     {
      "click": "#zoning-toggle"
@@ -130,6 +148,18 @@
     },
     {
      "wait": 3000
+    },
+    {
+     "hover": "#spa-toggle"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "hover": "#new-plans-toggle"
+    },
+    {
+     "wait": 2500
     }
    ]
   },
@@ -331,7 +361,7 @@
    ]
   },
   {
-   "say": "Multi-Family maps the multi-family inventory above a chosen dwelling-unit count, plus new multi-family and new condo developments.",
+   "say": "Multi-Family maps the existing multi-family inventory above a chosen dwelling-unit count. New Multi-Family shows the apartment buildings added to the assessment roll from 2016 on, and New Condos shows the new condo developments with their unit counts.",
    "do": [
     {
      "click": "details.overlay-group[data-group=multifamily] summary"

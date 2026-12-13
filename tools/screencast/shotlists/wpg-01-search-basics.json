@@ -1,6 +1,6 @@
 {
  "name": "wpg-01-search-basics",
- "url": "https://winnipeg-opendata-parcelsearch.vercel.app/",
+ "url": "https://wpg.jksmaps.com/",
  "setup": [
   {
    "wait": 3500
@@ -68,16 +68,22 @@
    ]
   },
   {
-   "say": "Click the parcel on the map for a popup. The click popup has Copy Roll and G P S Coordinates links, and goes straight to the assessment page.",
+   "say": "Click the parcel on the map for a popup. It has Copy Roll and G P S Coordinates links, and goes straight to the assessment page. A parcel with a single civic address also gets construction, occupancy and demolition permit links. Tick Hover, beside the Search button, for a popup that follows the mouse and holds still so its links can be clicked.",
    "do": [
     {
      "click": ".maplibregl-canvas"
     },
     {
-     "wait": 3000
+     "wait": 3500
     },
     {
      "press": "Escape"
+    },
+    {
+     "hover": "#hover-toggle"
+    },
+    {
+     "wait": 2000
     }
    ]
   },
@@ -140,7 +146,7 @@
    ]
   },
   {
-   "say": "Column presets switch the table between quick lookup, residential, zoning detail, sales, and full detail. The gear builds a custom set. Click a header to sort.",
+   "say": "Column presets switch the table between quick lookup, residential, zoning detail, sales analysis, commercial, land and M L S sales, and full detail. The gear builds a custom set. Click a header to sort.",
    "do": [
     {
      "select": [
@@ -201,7 +207,7 @@
    ]
   },
   {
-   "say": "Export C S V writes the table as shown. If rows are unticked, it asks first. The title at the top left is a home button that clears everything.",
+   "say": "Export C S V writes the table as shown. If rows are unticked, it asks first. The Tools menu on the top bar links to Winnipeg permits, postal code lookup and the route optimizer. The title at the top left is a home button that clears everything.",
    "do": [
     {
      "hover": "#export"
