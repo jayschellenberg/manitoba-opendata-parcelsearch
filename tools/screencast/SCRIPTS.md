@@ -18,7 +18,7 @@ _Before recording: wait for it_
 **3.** Press Search. The parcel is highlighted on the map and listed in the results table below.
 <br>_[click #search; wait for it]_
 
-**4.** With a single parcel found, the map is zoomed in close. Turn on Dimensions in the Parcel Layers group and the lot lengths are drawn along each side. They are measured from the survey parcel, which may not line up exactly with the assessment parcel, so treat them as approximate and verify against the plan.
+**4.** Turn on Dimensions in the Parcel Layers group. Once a quarter section or less is on screen, the lot lengths are drawn along each side. Where a side agrees with the frontage stated on the roll, the roll figure is shown and marked roll. The rest are measured from the survey parcel, which may not line up exactly with the assessment parcel, so treat them as approximate and verify against the plan.
 <br>_[click #dims-toggle]_
 
 **5.** Zoning shades every parcel by its zone and builds a legend. Hover a parcel for the zone code, and the Zoning and Zoning Type columns appear in the table.
@@ -30,16 +30,16 @@ _Before recording: wait for it_
 **7.** Expand the Reference group for the province-wide layers. Environmental Sites marks the sites the province tracks for environmental impact. Traffic Counts adds the provincial count stations. And the Section Township grid draws the survey grid, clicking again for quarters.
 <br>_[click details.overlay-group[data-group=reference] summary; click #contam-toggle; click #stations-toggle; click #grid-toggle; click #grid-toggle; click #contam-toggle; click #stations-toggle; click #grid-toggle; click details.overlay-group[data-group=reference] summary]_
 
-**8.** Clear the roll and search by civic address instead. One number is a contains match, so 1511 finds the range 1511 to 1519 26th Street.
+**8.** Clear the roll and search by civic address instead. After two letters the Street box suggests the municipality's streets, and street direction has its own Dir box on the same row. One number is a contains match, so 1511 finds the range 1511 to 1519 26th Street.
 <br>_[click #clear-roll-address; type "1511" in #address-from; type "26TH" in #address-street; press Enter; wait for it]_
 
-**9.** Click a parcel on the map for a quick popup. From here you can copy the roll number, copy the GPS coordinates, or jump to the row in the list.
-<br>_[click .maplibregl-canvas]_
+**9.** Click a parcel on the map for a quick popup. From here you can copy the roll number, copy the GPS coordinates, or jump to the row in the list. Tick Hover, beside the Search button, and the same popup opens as the mouse passes over a parcel and holds still so its links can be clicked.
+<br>_[click .maplibregl-canvas; hover #hover-toggle-label]_
 
 **10.** Search a whole street with no number to see every parcel on it. The count line reports how many were found, and the table pages through them.
 <br>_[click .maplibregl-popup-close-button; clear #address-from; click #search]_
 
-**11.** Column presets switch the table to the columns you need. Sales analysis, Commercial, Land, Zoning check, Agricultural, Residential, or the full detail. The gear lets you build your own set.
+**11.** Column presets switch the table to the columns you need: Sales analysis, Commercial Sales, Land Sales, Zoning check, Agricultural, Residential, or the full detail. The gear lets you build your own set.
 <br>_[pick "Zoning check" in #columns-preset; click #columns-gear; press Escape]_
 
 **12.** Click any column header to sort. Untick a row to drop it from the map and the export without re-running the search.
@@ -79,8 +79,8 @@ NE27-7-4E" in #parcel-list-import-text]_
 **7.** Multiple rolls is the everyday case: a farm with several quarters, or a client's portfolio. Type them straight into the roll box, separated by a comma, a space or an ampersand, or paste the whole list from a spreadsheet. Each becomes a chip, one search returns all of them, and numbering labels them on the map in the order you entered.
 <br>_[click #clear; pick "BRANDON (CITY)" in #municipality; click .chip-input[data-target="roll"] .chip-input-text; type "510875, 525063"; press Enter; click #search; wait for it; click [data-pill=numbering] [data-mode=entry]]_
 
-**8.** That is every way to get parcels into the tool. Next, the map layers.
-<br>_[cursor rests]_
+**8.** One more way: Keep, beside the Search button, holds the ticked parcels from one search, so the next search can be mapped together with them. That is every way to get parcels into the tool. Next, the map layers.
+<br>_[hover #roll-keep-btn]_
 
 ## mb-03-map-layers (Manitoba, recorded)
 
@@ -89,11 +89,11 @@ _Before recording: wait for it; pick "STEINBACH (CITY)" in #municipality; type "
 **0.** The Map Layers panel sits under the search fields. Groups collapse, and a badge on a collapsed group shows how many of its layers are on. Each button lights up when its layer is active.
 <br>_[hover #map-layers-section]_
 
-**1.** Assessment Parcels draws every parcel in the municipality, not just the result. Dimensions adds survey lengths once you are zoomed in close.
-<br>_[click #muni-parcels-toggle; click #dims-toggle]_
+**1.** Assessment Parcels draws every parcel in the municipality, not just the result. Dimensions adds the lot lengths once a quarter section or less is on screen. MLS Areas draws the real estate boards' M L S area boundaries; click one for its code and board. Unit Labels adds townhouse and condo unit labels at street level, where the municipality has contributed them.
+<br>_[click #muni-parcels-toggle; click #dims-toggle; click #mls-toggle; click #mls-toggle; hover #unit-labels-toggle]_
 
-**2.** Zoning shades the parcels by zone and builds a legend. Development Plan adds the dev plan designation and its columns to the table. Both, like every layer here, come from open data: the Government of Manitoba's land use and development services and the municipalities' published by-laws.
-<br>_[click #zoning-toggle; click #devplan-toggle]_
+**2.** Zoning shades the parcels by zone and builds a legend. Development Plan adds the dev plan designation and its columns to the table. Both come from open data: the Government of Manitoba's land use and development services and the municipalities' published by-laws. Planning also has the CentrePort special planning area, zoned by provincial regulation rather than the Rosser by-law, and New Plans, the plans whose parcels have appeared on the provincial map since early 2025.
+<br>_[click #zoning-toggle; click #devplan-toggle; hover #spa-toggle; hover #new-plans-toggle]_
 
 **3.** The changes pill works best on a bigger set. Switch to Steinbach and search 30 to 100 First Street: nineteen parcels come back. Untick a few rows and the map re-centres on the parcels that are still ticked, so culling one end of a street brings the rest back into view.
 <br>_[click #clear-roll-address; pick "STEINBACH (CITY)" in #municipality; type "30" in #address-from; page script; type "FIRST" in #address-street; press Enter; wait for it; click #results tbody tr:has-text('21800') input.row-select; click #results tbody tr:has-text('21900') input.row-select; click #results tbody tr:has-text('22000') input.row-select; click #results tbody tr:has-text('22100') input.row-select]_
@@ -107,7 +107,7 @@ _Before recording: wait for it; pick "STEINBACH (CITY)" in #municipality; type "
 **6.** Water Influence classes parcels as waterfront, near water, or neither, and the Water Proximity pill filters the search on that class. The Agricultural group has its own video.
 <br>_[click details.overlay-group[data-group=water] summary; click #water-toggle; hover [data-pill=water] [data-mode=waterfront]; click #water-toggle; click details.overlay-group[data-group=water] summary]_
 
-**7.** Multi-Family maps the multi-family inventory above a chosen dwelling-unit count, plus new multi-family and new condo developments.
+**7.** Multi-Family maps the existing multi-family inventory above a chosen dwelling-unit count. New Multi-Family shows the apartment buildings added to the assessment roll from 2016 on, and New Condos shows the new condo developments with their unit counts.
 <br>_[click details.overlay-group[data-group=multifamily] summary; click #mfinv-toggle; click #mfinv-toggle; click details.overlay-group[data-group=multifamily] summary]_
 
 **8.** Flood brings in the designated flood areas, the special management area, the 1 in 200 year flood extent, historical flood extents and the Winnipeg waterway corridors.
@@ -144,11 +144,11 @@ _Before recording: wait for it_
 **7.** Prior outlines is the other way round. It shows earlier shapes of any parcel in the result municipality that was reshaped or retired since early 2025, from weekly snapshots of the provincial layer.
 <br>_[click #historical-toggle; click #prior-outlines-toggle; click #prior-outlines-toggle; click details.overlay-group[data-group=historical] summary]_
 
-**8.** Property Data Status reports when each municipality's assessment roll was last refreshed, when the site data was published, and whether the live map services are responding. Check it when a number looks stale.
-<br>_[click #data-status-open; wait for it; type "Brandon" in #data-status-muni-search; click #data-status-close]_
+**8.** Property Data Status, in the Data menu at the top right, reports when each municipality's assessment roll was last refreshed, when the site data was published, and whether the live map services are responding. Check it when a number looks stale.
+<br>_[click #data-sources-details summary; click #data-status-open; wait for it; type "Brandon" in #data-status-muni-search; click #data-status-close]_
 
-**9.** Data Sources, at the top right, lists every source behind the tool with its refresh date, and links to the full methods page.
-<br>_[click #data-sources-details summary; click #data-sources-details summary]_
+**9.** The same Data menu lists every source behind the tool with its refresh date, and links to the full methods page.
+<br>_[page script; click #data-sources-details summary]_
 
 ## mb-05-report-outputs (Manitoba, recorded)
 
@@ -172,14 +172,14 @@ _Before recording: wait for it; pick "BRANDON (CITY)" in #municipality; click .c
 **5.** Addenda Pack builds the whole report set in one click. The Manitoba location map comes first, then a city map, a municipal map or a community plan where the subject is on one. After those come a neighbourhood map that names the municipality and shows the highways, a wide aerial and a close-up aerial, a site map of the assessment parcels with the lot dimensions, and a zoning map.
 <br>_[click #addenda-pack-btn]_
 
-**6.** The zoning map names the by-law, with its effective date where that is known, and marks the subject's zone in the legend. The button reports progress as each map renders. The map view is restored when it finishes, and the zip downloads with a readme listing what is inside.
-<br>_[hover #addenda-pack-btn; wait for it]_
+**6.** The zoning map names the by-law, with its effective date where that is known, and marks the subject's zone in the legend. When every map has rendered, a review window shows them all. Check each one, then download them singly or all as one zip, saved as J P G under one megabyte or as P N G. The map view is put back afterwards.
+<br>_[wait for it; hover #pack-review-grid]_
 
 **7.** A property on several rolls is handled as one subject. With two to ten parcels in the results, the location maps point an arrow at each group of parcels and the other maps frame the main group. A map of all the results is added when the parcels are spread out.
-<br>_[hover #addenda-pack-btn]_
+<br>_[click #pack-review-modal [data-close]]_
 
-**8.** Parcel Pack works parcel by parcel instead. Each parcel in the results gets three maps of its own: a site map, the same site map with dimensions, and a close-up aerial, with only that parcel highlighted.
-<br>_[click #parcel-pack-btn]_
+**8.** Parcel Pack, beside it, works parcel by parcel. It needs two or more parcels in the results, and gives each one three maps of its own: a site map, the same site map with dimensions, and a close-up aerial, with only that parcel highlighted.
+<br>_[hover #parcel-pack-btn]_
 
 **9.** With several parcels, a list opens first. Each parcel gets its own maps unless you choose to show it with another, which suits a small parcel beside a large one. A pack holds up to forty parcels, and clicking the button again cancels it.
 <br>_[hover #parcel-pack-btn]_
@@ -189,7 +189,7 @@ _Before recording: wait for it; pick "BRANDON (CITY)" in #municipality; click .c
 
 ## mb-06-agricultural-layers (Manitoba, recorded)
 
-_Before recording: wait for it_
+_Before recording: wait for it; pick "SPRINGFIELD (RM)" in #municipality; click details.overlay-group[data-group=agricultural] summary; click #cli-toggle; wait for it; click #cli-toggle; click #cli-toggle; click #landcover-toggle; wait for it; click #landcover-toggle; click #landcover-toggle; click details.overlay-group[data-group=agricultural] summary_
 
 **0.** This video is about farmland. Manitoba Parcel Search carries the agricultural data an appraiser reaches for on a rural file: MASC productivity ratings, soil class, land cover, crop history, tile drainage and irrigation. Start by picking a rural municipality, here the R M of Springfield.
 <br>_[pick "SPRINGFIELD (RM)" in #municipality]_
@@ -206,11 +206,11 @@ _Before recording: wait for it_
 **4.** Click any parcel on the map and the popup carries its MASC rating and risk area, so you can read the rating of a neighbour without searching for it.
 <br>_[click .maplibregl-canvas; click .maplibregl-popup-close-button]_
 
-**5.** Soil Productivity shows the Canada Land Inventory class for agriculture, from class 1 down to class 7. Click it again and the layer switches to soil name, from the provincial soil survey.
-<br>_[click #masc-toggle; click #cli-toggle; click #cli-toggle; click #cli-toggle]_
+**5.** Soil Productivity shows the Canada Land Inventory class for agriculture, from class 1 down to class 7. Click it again and the layer switches to soil type, the soil associations from the provincial soil survey.
+<br>_[click #masc-toggle; click #cli-toggle; wait for it; click #cli-toggle; click #cli-toggle]_
 
 **6.** Land Cover is the federal land cover map. The first view shows the dominant cover on each parcel: cropland, grassland, forest, wetland or water. The second view shows the detailed classes.
-<br>_[click #landcover-toggle; click #landcover-toggle; click #landcover-toggle]_
+<br>_[click #landcover-toggle; wait for it; click #landcover-toggle; click #landcover-toggle]_
 
 **7.** Crop History is built from seventeen years of the annual satellite crop inventory. Years Cropped colours each parcel by how many of those years it was in crop, which separates land that is farmed every year from land that only looks arable. Click again for the land use view, which shows what was there in the latest year.
 <br>_[click #landfacts-toggle; click #landfacts-toggle; click #landfacts-toggle]_
@@ -227,8 +227,8 @@ _Before recording: wait for it_
 **11.** Water Influence, in the Water group, classes each parcel as waterfront, near water, or neither, which matters for recreational and hobby-farm land as much as for crop land.
 <br>_[click details.overlay-group[data-group=agricultural] summary; click details.overlay-group[data-group=water] summary; click #water-toggle; click #water-toggle; click details.overlay-group[data-group=water] summary]_
 
-**12.** For a farm with several parcels, Parcel Snapshots makes a satellite J P G of every parcel in the result, each highlighted and zoomed to fit, and zips them up named by roll. The two parcels on this quarter give two images.
-<br>_[hover #snapshot-zip-btn]_
+**12.** For a farm with several parcels, Aerial Pack, under the Addenda Pack, makes a satellite J P G of every parcel in the result, each highlighted and zoomed to fit, and zips them up named by roll. Parcel Pack, beside it, adds a site map and a site map with dimensions for each parcel. The two parcels on this quarter give two of each.
+<br>_[hover #snapshot-zip-btn; hover #parcel-pack-btn]_
 
 **13.** Every one of these layers is open data from the Government of Manitoba and the Government of Canada, each adds its columns to the table, and Export CSV carries the figures out with the parcel. For sales of farmland, the Sales Charts page has an Agricultural tab that plots price per acre against these same variables.
 <br>_[hover #export]_
@@ -442,8 +442,8 @@ _Before recording: load page_
 **2.** With both From and To filled, the search is exact. One number alone is a contains match and would return every address containing it.
 <br>_[hover #address-to]_
 
-**3.** Click the parcel on the map for a popup. The click popup has Copy Roll and G P S Coordinates links, and goes straight to the assessment page.
-<br>_[click .maplibregl-canvas; press Escape]_
+**3.** Click the parcel on the map for a popup. It has Copy Roll and G P S Coordinates links, and goes straight to the assessment page. A parcel with a single civic address also gets construction, occupancy and demolition permit links. Tick Hover, beside the Search button, for a popup that follows the mouse and holds still so its links can be clicked.
+<br>_[click .maplibregl-canvas; press Escape; hover #hover-toggle]_
 
 **4.** Roll numbers go in the chip box. Enter or a comma adds a chip, and the search accepts rolls with or without dashes and leading zeros. Here is the same parcel by roll.
 <br>_[click #clear; click .chip-input[data-target="roll"] .chip-input-text; type "07560170500"; press Enter; click #search; wait for it]_
@@ -451,13 +451,13 @@ _Before recording: load page_
 **5.** The address box on the map itself is another way in. Type an address, pick it from the list, and the search fields fill and run.
 <br>_[click #clear; click #map-address-input; type "400 Hargrave"; press ArrowDown; press Enter]_
 
-**6.** Column presets switch the table between quick lookup, residential, zoning detail, sales, and full detail. The gear builds a custom set. Click a header to sort.
+**6.** Column presets switch the table between quick lookup, residential, zoning detail, sales analysis, commercial, land and M L S sales, and full detail. The gear builds a custom set. Click a header to sort.
 <br>_[pick "Zoning detail" in #columns-preset; click #columns-gear; press Escape]_
 
 **7.** Search a whole street for every parcel on it. Border Street gives a couple of dozen. Untick rows to drop them from the map, the charts and the export without searching again.
 <br>_[click #clear; click #address-street; type "BORDER"; press Escape; click #search; wait for it; click #results tbody tr:nth-child(2) input[type=checkbox]]_
 
-**8.** Export C S V writes the table as shown. If rows are unticked, it asks first. The title at the top left is a home button that clears everything.
+**8.** Export C S V writes the table as shown. If rows are unticked, it asks first. The Tools menu on the top bar links to Winnipeg permits, postal code lookup and the route optimizer. The title at the top left is a home button that clears everything.
 <br>_[hover #export; hover #topbar-home]_
 
 ## wpg-02-more-searches (Winnipeg, recorded)
@@ -491,69 +491,72 @@ _Before recording: load page_
 **7.** Review the matches, untick any that are wrong, and map the rest. Because they came from a list, Entry order numbering is available, so the map numbers follow your list.
 <br>_[click #parcel-list-confirm; wait for it; click [data-pill=numbering] [data-mode=entry]]_
 
-**8.** For a single result, such as one roll number, the Locator pill switches between the parcel shape and a pin, which reads better on a zoomed-out map.
-<br>_[click #clear; click .chip-input[data-target="roll"] .chip-input-text; type "07560170500"; press Enter; click #search; wait for it; click [data-pill=locator] [data-mode=pin]]_
+**8.** For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. And Keep, beside Search, holds parcels from one search so the next can be mapped with them.
+<br>_[click #clear; click .chip-input[data-target="roll"] .chip-input-text; type "07560170500"; press Enter; click #search; wait for it; click #pin-toggle; hover #roll-keep-btn]_
 
 **9.** River lots, Outer Two Mile and section township range parcels have their own conventions. The hint at the foot of the page explains the block and plan codes to use.
 <br>_[scroll to hint; click details.hint-page summary]_
 
 ## wpg-03-map-layers (Winnipeg, recorded)
 
-_Before recording: click #search; wait for it_
+_Before recording: click #search; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it_
 
 **0.** Winnipeg Parcel Search has two parcel fabrics. Assessment parcels come from the City's assessment roll. Survey parcels are the legal lots. Each has a results layer and an all-parcels layer.
 <br>_[click #all-parcels-toggle; click #all-survey-toggle; click #all-survey-toggle]_
 
-**1.** Zoning cycles through three states. Shaded colours every parcel by zone with a legend. Labels prints the zone codes. A third click turns it off.
-<br>_[click #zoning-toggle; click #zoning-toggle; click #zoning-toggle]_
+**1.** Zoning cycles through four states. Shaded colours every parcel by zone with a legend. Selection shades only the parcels in your results. Labels prints the zone codes. A fourth click turns it off.
+<br>_[click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle]_
 
 **2.** Neighbourhoods also cycles: first the 23 neighbourhood clusters, then the 235 individual neighbourhoods. Click any polygon to see its name and cluster.
-<br>_[click #neighbourhoods-toggle; click #neighbourhoods-toggle; click #neighbourhoods-toggle]_
+<br>_[click #neighbourhoods-toggle; click #neighbourhoods-toggle; click #neighbourhoods-toggle; close the map popup]_
 
 **3.** The basemap menu has the City's aerial photography for 2016, 2018, 2021, 2024 and 2026, plus satellite. Flip between years to see when a building appeared.
-<br>_[hover .basemap-menu-trigger; click .basemap-menu-item[data-key=ortho-2026]; hover .basemap-menu-trigger; click .basemap-menu-item[data-key=ortho-2016]; hover .basemap-menu-trigger; click .basemap-menu-item[data-key=streets]]_
+<br>_[hover .basemap-menu-trigger; click .basemap-menu-item[data-key=ortho-2026]; hover .basemap-menu-trigger; click .basemap-menu-item[data-key=ortho-2016]; hover .basemap-menu-trigger; click .basemap-menu-item[data-key=streets]; close the map popup]_
 
 **4.** Dimensions shows survey lengths once you are zoomed in past level 17. They are from the survey parcel, so they may not match the assessment parcel exactly.
-<br>_[click #dimensions-toggle; click #dimensions-toggle]_
+<br>_[click #dimensions-toggle; click #dimensions-toggle; close the map popup]_
 
-**5.** Planning holds the secondary plans, the infill area, malls and corridors, and the airport vicinity area. The Zoning Changes pill marks parcels with a recent D M I S zoning amendment, and Filter keeps only those.
-<br>_[click #planning-group summary; click #secondary-plans-toggle; click #infill-toggle; click #secondary-plans-toggle; click #infill-toggle; click #planning-group summary]_
+**5.** Planning holds the secondary plans, the infill area, malls and corridors, the airport vicinity and CentrePort. Public Notices and Rezonings marks each adopted rezoning by-law back to 1997 and each recent public notice; click a point for its D M I S link. New Plans shows the survey plans registered since March 2025, and Redevelopment Permits the new-construction and demolition permits.
+<br>_[click #planning-group > summary; click #secondary-plans-toggle; click #secondary-plans-toggle; click #public-notices-toggle; click #public-notices-toggle; click #new-plans-toggle; click #new-plans-toggle; click #planning-group > summary]_
 
-**6.** Reference adds 24 hour traffic counts, environmentally tracked sites, transit, dwelling units, current street names and water influence.
-<br>_[click #reference-group summary; click #traffic-toggle; click #contam-toggle; click #traffic-toggle; click #contam-toggle; click #reference-group summary]_
+**6.** Reference adds traffic counts, transit, current street names, dwelling units, unit labels, the multi-family inventory, environmentally tracked sites and water influence. M L S Areas is up with the parcel layers.
+<br>_[click #reference-group > summary; click #traffic-toggle; click #traffic-toggle; click #mf-toggle; click #mf-toggle; click #reference-group > summary; hover #mls-toggle]_
 
-**7.** Historical overlays an earlier snapshot of the whole city. Pick a date and press Historical. Earlier assessment parcels appear in dashed amber, tinted by how much their size changed, and survey lots in violet.
-<br>_[click #historical-group summary; pick latest as-of date; click #historical-toggle; click #historical-toggle; click #historical-group summary]_
+**7.** Historical overlays an earlier snapshot of the whole city, from November 2023 to this month. Pick a date and press Historical. Earlier assessment parcels appear in dashed amber, tinted by how much their size changed, and survey lots in violet.
+<br>_[click #historical-group > summary; pick latest as-of date; click #historical-toggle; click #historical-toggle; click #historical-group > summary]_
 
 **8.** Measure, at the top right of the map, gives distance or area by clicking points and double-clicking to finish.
 <br>_[click .measure-control button; click .measure-modes button[data-mode=distance]; click on map; double-click on map; click .measure-done]_
 
-**9.** Data Status reports when the parcel tiles, the historical archive and each live City service were last updated. A banner appears at the top of the page if the tiles fall more than sixty days behind.
-<br>_[click #data-status-open; wait for it; click #data-status-close]_
+**9.** Data Status, in the Data menu at the top right, reports when the parcel tiles, the historical archive and each live City service were last updated. A banner appears at the top of the page if the tiles fall more than sixty days behind.
+<br>_[click #data-sources-details summary; click #data-status-open; wait for it; click #data-status-close]_
 
 ## wpg-04-report-outputs (Winnipeg, recorded)
 
-_Before recording: click #search; wait for it_
+_Before recording: click #search; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it_
 
-**0.** With a subject found, the buttons at the bottom of the panel make the report images. Capture Map, the Winnipeg overall map, the Addenda Pack, and Export C S V.
+**0.** With a subject found, the buttons at the bottom of the panel make the report images: Capture Map, the Winnipeg overall map, the Addenda Pack, Parcel Pack and Aerial Pack, and Export C S V.
 <br>_[hover #static-map-btn]_
 
 **1.** Capture Map renders the view at 1950 by 1050 pixels, six and a half by three and a half inches at 300 d p i. With zoning shaded, Include legend becomes available. Scale bar and north arrow are optional.
-<br>_[click #zoning-toggle; click #static-map-btn; wait for it; click #map-capture-legend; click #map-capture-furniture]_
+<br>_[click #zoning-toggle; wait for it; click #static-map-btn; wait for it; click #map-capture-legend; click #map-capture-furniture]_
 
 **2.** Copy image puts it on the clipboard for Word. Download P N G or the smaller J P G saves a file. Alt C copies the current view with no dialog.
-<br>_[hover #map-capture-copy; press Escape; click #zoning-toggle; click #zoning-toggle; press Alt+c]_
+<br>_[hover #map-capture-copy; press Escape; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; click #zoning-toggle; wait for it; press Alt+c]_
 
 **3.** Wpg Overall Map draws the city location map with a subject callout. Edit the callout text and position. Downtown subjects get a twin-arrow inset automatically.
 <br>_[click #location-map-btn; wait for it; hover #location-map-output; press Escape]_
 
-**4.** Addenda Pack builds the full set in one click. A location map, a neighbourhood map named and framed on the subject's neighbourhood cluster, a subject aerial from the newest City photography with dimensions, a zoning map, and a results map when there are several parcels.
+**4.** Addenda Pack builds the full set in one click: the Winnipeg location map, a neighbourhood map across the subject's neighbourhood cluster, a wide and a close-up aerial from the newest City photography, a site map of the streets and assessment parcels with the subject's dimensions, a zoning map with its legend, and a results map when there are several parcels.
 <br>_[click #addenda-pack-btn]_
 
-**5.** The button shows each stage as it renders. The map view is restored at the end, and the zip downloads with a readme.
-<br>_[hover #addenda-pack-btn]_
+**5.** The button shows each stage as it renders, then a review window shows every map. Download them singly or all as one zip, saved as J P G under one megabyte or as P N G. The map view is restored at the end.
+<br>_[wait for it; hover #pack-review-grid; click #pack-review-modal [data-close]]_
 
-**6.** Export C S V writes the table as shown, and warns first if any rows are unticked. That completes the Property Search tools for Winnipeg.
+**6.** For a search with two or more parcels, Parcel Pack makes close-up maps of each one: a site map, a site map with dimensions, and an aerial. Aerial Pack is a plain satellite photo of every result parcel, zipped and named by roll.
+<br>_[hover #parcel-pack-btn; hover #aerial-pack-btn]_
+
+**7.** Export C S V writes the table as shown, and warns first if any rows are unticked. That completes the Property Search tools for Winnipeg.
 <br>_[hover #export]_
 
 ## wpg-05-sales-charts (Winnipeg, recorded)

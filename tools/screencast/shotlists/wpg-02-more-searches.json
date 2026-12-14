@@ -1,6 +1,6 @@
 {
  "name": "wpg-02-more-searches",
- "url": "https://winnipeg-opendata-parcelsearch.vercel.app/",
+ "url": "https://wpg.jksmaps.com/",
  "setup": [
   {
    "wait": 3500
@@ -219,7 +219,7 @@
    ]
   },
   {
-   "say": "For a single result, such as one roll number, the Locator pill switches between the parcel shape and a pin, which reads better on a zoomed-out map.",
+   "say": "For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. And Keep, beside Search, holds parcels from one search so the next can be mapped with them.",
    "do": [
     {
      "click": "#clear"
@@ -246,7 +246,13 @@
      "wait": 2500
     },
     {
-     "click": "[data-pill=locator] [data-mode=pin]"
+     "click": "#pin-toggle"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "hover": "#roll-keep-btn"
     },
     {
      "wait": 2500

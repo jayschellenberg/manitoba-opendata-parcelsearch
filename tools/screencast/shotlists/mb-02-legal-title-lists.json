@@ -1,6 +1,6 @@
 {
  "name": "mb-02-legal-title-lists",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality option:nth-child(5)"
@@ -216,8 +216,14 @@
    ]
   },
   {
-   "say": "That is every way to get parcels into the tool. Next, the map layers.",
+   "say": "One more way: Keep, beside the Search button, holds the ticked parcels from one search, so the next search can be mapped together with them. That is every way to get parcels into the tool. Next, the map layers.",
    "do": [
+    {
+     "hover": "#roll-keep-btn"
+    },
+    {
+     "wait": 4000
+    },
     {
      "move": [
       1100,

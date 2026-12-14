@@ -6,6 +6,30 @@ can be edited before the next re-record. Line numbers are the `say` steps in eac
 order. Changed in the shot lists so far: mb-05 (2026-11-12), and mb-07, mb-07b, mb-08 and mb-09
 for the Sales tab regroup (2026-11-23, below). None of them has been re-recorded.
 
+## Public videos re-recorded (2026-12-13)
+
+All 10 Property Search videos were checked against the live sites and re-recorded on
+mb.jksmaps.com and wpg.jksmaps.com (the shot lists' `url` moved off vercel.app). Each was
+spot-checked frame by frame. Narration changes:
+
+- **mb-01**: Dimensions show once a quarter section or less is on screen, roll frontage marked "roll";
+  Street suggestions and the Dir box; the Hover checkbox; preset names (Commercial Sales, Land Sales).
+- **mb-02**: closing line mentions Keep (Kept parcels).
+- **mb-03**: MLS Areas, Unit Labels, CentrePort SPA and New Plans; Multi-Family line rewritten
+  (New Multi-Family is new buildings only).
+- **mb-04**: Data Status and Data Sources are in the top-bar Data menu.
+- **mb-05**: the Addenda Pack review window and its JPG/PNG save; Parcel Pack needs two or more parcels.
+- **mb-06**: Parcel Snapshots is now Aerial Pack (plus Parcel Pack); Soil Name is now Soil Type.
+- **wpg-01**: permit links (single civic address only), Hover, Tools menu, preset names.
+- **wpg-02**: the Locator pill is gone; Pins checkbox and Keep instead.
+- **wpg-03**: zoning has four states; Planning gains Public Notices & Rezonings, New Plans, Redevelopment
+  Permits, CentrePort; Reference contents updated; snapshots Nov 2023 to now; Data menu.
+- **wpg-04**: Parcel Pack and Aerial Pack exist in Winnipeg now; Addenda Pack contents from the button's
+  own description; review window and JPG/PNG save.
+
+The Manitoba and Winnipeg tables below are kept as the record; the public-video items in them are done.
+Still open: the staff-only sales videos (mb-07 to mb-12, wpg-05) and wpg-05's Charts narration.
+
 ## Sales tab regroup (2026-11-23)
 
 The Manitoba Sales Analysis panel was regrouped into Job, MAO Sales Database, Search, Subject

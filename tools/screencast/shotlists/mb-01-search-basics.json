@@ -1,6 +1,6 @@
 {
  "name": "mb-01-search-basics",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality option:nth-child(5)"
@@ -67,7 +67,7 @@
    ]
   },
   {
-   "say": "With a single parcel found, the map is zoomed in close. Turn on Dimensions in the Parcel Layers group and the lot lengths are drawn along each side. They are measured from the survey parcel, which may not line up exactly with the assessment parcel, so treat them as approximate and verify against the plan.",
+   "say": "Turn on Dimensions in the Parcel Layers group. Once a quarter section or less is on screen, the lot lengths are drawn along each side. Where a side agrees with the frontage stated on the roll, the roll figure is shown and marked roll. The rest are measured from the survey parcel, which may not line up exactly with the assessment parcel, so treat them as approximate and verify against the plan.",
    "do": [
     {
      "click": "#dims-toggle"
@@ -165,7 +165,7 @@
    ]
   },
   {
-   "say": "Clear the roll and search by civic address instead. One number is a contains match, so 1511 finds the range 1511 to 1519 26th Street.",
+   "say": "Clear the roll and search by civic address instead. After two letters the Street box suggests the municipality's streets, and street direction has its own Dir box on the same row. One number is a contains match, so 1511 finds the range 1511 to 1519 26th Street.",
    "do": [
     {
      "click": "#clear-roll-address"
@@ -197,10 +197,16 @@
    ]
   },
   {
-   "say": "Click a parcel on the map for a quick popup. From here you can copy the roll number, copy the GPS coordinates, or jump to the row in the list.",
+   "say": "Click a parcel on the map for a quick popup. From here you can copy the roll number, copy the GPS coordinates, or jump to the row in the list. Tick Hover, beside the Search button, and the same popup opens as the mouse passes over a parcel and holds still so its links can be clicked.",
    "do": [
     {
      "click": ".maplibregl-canvas"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "hover": "#hover-toggle-label"
     },
     {
      "wait": 2500
@@ -228,7 +234,7 @@
    ]
   },
   {
-   "say": "Column presets switch the table to the columns you need. Sales analysis, Commercial, Land, Zoning check, Agricultural, Residential, or the full detail. The gear lets you build your own set.",
+   "say": "Column presets switch the table to the columns you need: Sales analysis, Commercial Sales, Land Sales, Zoning check, Agricultural, Residential, or the full detail. The gear lets you build your own set.",
    "do": [
     {
      "select": [

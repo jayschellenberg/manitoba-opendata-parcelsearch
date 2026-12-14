@@ -1,6 +1,6 @@
 {
  "name": "wpg-04-report-outputs",
- "url": "https://winnipeg-opendata-parcelsearch.vercel.app/?af=1347&at=1347&as=BORDER",
+ "url": "https://wpg.jksmaps.com/?af=1347&at=1347&as=BORDER",
  "setup": [
   {
    "wait": 3000
@@ -16,11 +16,41 @@
   },
   {
    "wait": 2500
+  },
+  {
+   "click": "#zoning-toggle"
+  },
+  {
+   "waitfor": "#zoning-toggle:has-text(\"Shaded\")"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "click": "#zoning-toggle"
+  },
+  {
+   "waitfor": "#zoning-toggle:has-text(\"Selection\")"
+  },
+  {
+   "click": "#zoning-toggle"
+  },
+  {
+   "waitfor": "#zoning-toggle:has-text(\"Labels\")"
+  },
+  {
+   "click": "#zoning-toggle"
+  },
+  {
+   "waitfor": "#zoning-toggle:not(.active)"
+  },
+  {
+   "wait": 1000
   }
  ],
  "steps": [
   {
-   "say": "With a subject found, the buttons at the bottom of the panel make the report images. Capture Map, the Winnipeg overall map, the Addenda Pack, and Export C S V.",
+   "say": "With a subject found, the buttons at the bottom of the panel make the report images: Capture Map, the Winnipeg overall map, the Addenda Pack, Parcel Pack and Aerial Pack, and Export C S V.",
    "do": [
     {
      "hover": "#static-map-btn"
@@ -35,6 +65,9 @@
    "do": [
     {
      "click": "#zoning-toggle"
+    },
+    {
+     "waitfor": "#zoning-toggle:has-text(\"Shaded\")"
     },
     {
      "wait": 3000
@@ -78,13 +111,25 @@
      "wait": 500
     },
     {
-     "click": "#zoning-toggle"
-    },
-    {
-     "click": "#zoning-toggle"
-    },
-    {
      "wait": 500
+    },
+    {
+     "click": "#zoning-toggle"
+    },
+    {
+     "waitfor": "#zoning-toggle:has-text(\"Selection\")"
+    },
+    {
+     "click": "#zoning-toggle"
+    },
+    {
+     "waitfor": "#zoning-toggle:has-text(\"Labels\")"
+    },
+    {
+     "click": "#zoning-toggle"
+    },
+    {
+     "waitfor": "#zoning-toggle:not(.active)"
     },
     {
      "key": "Alt+c"
@@ -121,7 +166,7 @@
    ]
   },
   {
-   "say": "Addenda Pack builds the full set in one click. A location map, a neighbourhood map named and framed on the subject's neighbourhood cluster, a subject aerial from the newest City photography with dimensions, a zoning map, and a results map when there are several parcels.",
+   "say": "Addenda Pack builds the full set in one click: the Winnipeg location map, a neighbourhood map across the subject's neighbourhood cluster, a wide and a close-up aerial from the newest City photography, a site map of the streets and assessment parcels with the subject's dimensions, a zoning map with its legend, and a results map when there are several parcels.",
    "do": [
     {
      "click": "#addenda-pack-btn"
@@ -132,13 +177,42 @@
    ]
   },
   {
-   "say": "The button shows each stage as it renders. The map view is restored at the end, and the zip downloads with a readme.",
+   "say": "The button shows each stage as it renders, then a review window shows every map. Download them singly or all as one zip, saved as J P G under one megabyte or as P N G. The map view is restored at the end.",
    "do": [
     {
-     "hover": "#addenda-pack-btn"
+     "waitfor": "#pack-review-modal[open]"
     },
     {
-     "wait": 10000
+     "wait": 4000
+    },
+    {
+     "hover": "#pack-review-grid"
+    },
+    {
+     "wait": 3000
+    },
+    {
+     "click": "#pack-review-modal [data-close]"
+    },
+    {
+     "wait": 1000
+    }
+   ]
+  },
+  {
+   "say": "For a search with two or more parcels, Parcel Pack makes close-up maps of each one: a site map, a site map with dimensions, and an aerial. Aerial Pack is a plain satellite photo of every result parcel, zipped and named by roll.",
+   "do": [
+    {
+     "hover": "#parcel-pack-btn"
+    },
+    {
+     "wait": 3000
+    },
+    {
+     "hover": "#aerial-pack-btn"
+    },
+    {
+     "wait": 3000
     }
    ]
   },

@@ -1,12 +1,75 @@
 {
  "name": "mb-06-agricultural-layers",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality option:nth-child(5)"
   },
   {
    "wait": 1500
+  },
+  {
+   "select": [
+    "#municipality",
+    "SPRINGFIELD (RM)"
+   ]
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "click": "details.overlay-group[data-group=agricultural] summary"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "click": "#cli-toggle"
+  },
+  {
+   "waitfor": "#cli-toggle.active"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "click": "#cli-toggle"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "click": "#cli-toggle"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "click": "#landcover-toggle"
+  },
+  {
+   "waitfor": "#landcover-toggle.active"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "click": "#landcover-toggle"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "click": "#landcover-toggle"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "click": "details.overlay-group[data-group=agricultural] summary"
+  },
+  {
+   "wait": 800
   }
  ],
  "steps": [
@@ -136,13 +199,16 @@
    ]
   },
   {
-   "say": "Soil Productivity shows the Canada Land Inventory class for agriculture, from class 1 down to class 7. Click it again and the layer switches to soil name, from the provincial soil survey.",
+   "say": "Soil Productivity shows the Canada Land Inventory class for agriculture, from class 1 down to class 7. Click it again and the layer switches to soil type, the soil associations from the provincial soil survey.",
    "do": [
     {
      "click": "#masc-toggle"
     },
     {
      "click": "#cli-toggle"
+    },
+    {
+     "waitfor": "#cli-toggle.active"
     },
     {
      "wait": 4000
@@ -155,6 +221,9 @@
     },
     {
      "click": "#cli-toggle"
+    },
+    {
+     "wait": 500
     }
    ]
   },
@@ -163,6 +232,9 @@
    "do": [
     {
      "click": "#landcover-toggle"
+    },
+    {
+     "waitfor": "#landcover-toggle.active"
     },
     {
      "wait": 4000
@@ -282,13 +354,19 @@
    ]
   },
   {
-   "say": "For a farm with several parcels, Parcel Snapshots makes a satellite J P G of every parcel in the result, each highlighted and zoomed to fit, and zips them up named by roll. The two parcels on this quarter give two images.",
+   "say": "For a farm with several parcels, Aerial Pack, under the Addenda Pack, makes a satellite J P G of every parcel in the result, each highlighted and zoomed to fit, and zips them up named by roll. Parcel Pack, beside it, adds a site map and a site map with dimensions for each parcel. The two parcels on this quarter give two of each.",
    "do": [
     {
      "hover": "#snapshot-zip-btn"
     },
     {
      "wait": 4000
+    },
+    {
+     "hover": "#parcel-pack-btn"
+    },
+    {
+     "wait": 3000
     }
    ]
   },

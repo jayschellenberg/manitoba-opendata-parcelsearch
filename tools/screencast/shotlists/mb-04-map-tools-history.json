@@ -1,6 +1,6 @@
 {
  "name": "mb-04-map-tools-history",
- "url": "https://manitoba-opendata-parcelsearch.vercel.app/",
+ "url": "https://mb.jksmaps.com/",
  "setup": [
   {
    "waitfor": "#municipality option:nth-child(5)"
@@ -216,8 +216,14 @@
    ]
   },
   {
-   "say": "Property Data Status reports when each municipality's assessment roll was last refreshed, when the site data was published, and whether the live map services are responding. Check it when a number looks stale.",
+   "say": "Property Data Status, in the Data menu at the top right, reports when each municipality's assessment roll was last refreshed, when the site data was published, and whether the live map services are responding. Check it when a number looks stale.",
    "do": [
+    {
+     "click": "#data-sources-details summary"
+    },
+    {
+     "wait": 1200
+    },
     {
      "click": "#data-status-open"
     },
@@ -238,17 +244,20 @@
     },
     {
      "click": "#data-status-close"
+    },
+    {
+     "wait": 600
     }
    ]
   },
   {
-   "say": "Data Sources, at the top right, lists every source behind the tool with its refresh date, and links to the full methods page.",
+   "say": "The same Data menu lists every source behind the tool with its refresh date, and links to the full methods page.",
    "do": [
     {
-     "click": "#data-sources-details summary"
+     "eval": "document.querySelector('#data-sources-details').open=true"
     },
     {
-     "wait": 3000
+     "wait": 3500
     },
     {
      "click": "#data-sources-details summary"
