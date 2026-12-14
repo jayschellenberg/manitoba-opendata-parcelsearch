@@ -3824,6 +3824,17 @@ function render() {
     els.grid.textContent = '';
     return;
   }
+  // Hold the charts still across the rebuild. The panels above the grid
+  // change height (tagging a comp adds a row to Comparable sales), and the
+  // grid itself is emptied and refilled, so without this a shift-click on a
+  // dot moved the chart out from under the pointer. Only once the reader has
+  // scrolled down to the charts; at the top of the page there is nothing to
+  // keep in place.
+  const gridWasShown = !els.grid.hidden;
+  const hold = gridWasShown && window.scrollY > 0;
+  const topBefore = hold ? els.grid.getBoundingClientRect().top : 0;
+  if (hold) els.grid.style.minHeight = `${els.grid.offsetHeight}px`;
+
   renderWaterfall();
   renderCompsPanel();
   renderExclPanel();
@@ -3836,6 +3847,12 @@ function render() {
   els.grid.appendChild(frag);
 
   if (opts.showTable) renderTable();
+
+  if (hold) {
+    els.grid.style.minHeight = '';
+    const drift = els.grid.getBoundingClientRect().top - topBefore;
+    if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+  }
 }
 
 function syncControls() {

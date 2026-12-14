@@ -1055,6 +1055,16 @@ function wirePointInteraction({ figure, svg, placed, tooltipRows = () => [], onP
   });
   if (typeof onPointClick === 'function') {
     svg.classList.add('is-clickable');
+    // Shift-click is a chart action here (tag as a comp), but the browser's
+    // own meaning for it is "extend the text selection to this point", which
+    // highlighted the page from wherever the last click landed down to the
+    // chart. Cancelling the mousedown stops the selection; the click still
+    // fires. Focus is cancelled with it, so put that back by hand.
+    svg.addEventListener('mousedown', (e) => {
+      if (!e.shiftKey) return;
+      e.preventDefault();
+      svg.focus?.({ preventScroll: true });
+    });
     svg.addEventListener('click', (e) => {
       const rect = svg.getBoundingClientRect();
       if (!rect.width) return;
