@@ -8425,6 +8425,46 @@ async function handleSalesUpload(file) {
         $municipality.dispatchEvent(new Event('change'));
       }
     }
+    // Subject muni picker — populated for EVERY upload, including
+    // single-muni ones.
+    //
+    // It used to hide itself below two munis, on the reasoning that a
+    // one-option dropdown says nothing. But a roll number does not
+    // identify a parcel on its own — the same roll exists in many
+    // municipalities — so on a single-muni upload the picker was the
+    // only thing that would have shown WHICH muni the roll was being
+    // fetched from, and it was exactly the case where it was hidden.
+    // A one-option dropdown answering that is worth its row.
+    //
+    // Filled HERE, as soon as the matched municipalities are known (moved
+    // 2026-12-14). It used to be filled at the end of this function, after
+    // the overlay and soil loads, so the row stayed hidden for as long as
+    // those took: a subject set in that gap on a multi-muni import fell back
+    // to the main Municipality dropdown, and a load cut short by a newer
+    // search never showed the row at all.
+    //
+    // Defaults to the dominant muni (most matched parcels), so typing a
+    // roll without touching the picker gets the likeliest match.
+    if ($subjectMuni && $subjectMuniRow) {
+      const munis = Array.isArray(csvMatchedMunis) ? csvMatchedMunis : [];
+      $subjectMuni.innerHTML = '';
+      for (const m of munis) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        $subjectMuni.appendChild(opt);
+      }
+      // dominantMuni is the highest-matched-count muni captured earlier
+      // in this function — fall back to the first matched muni if it's
+      // not in scope here for any reason.
+      const defaultMuni = dominantMuni || munis[0];
+      if ([...$subjectMuni.options].some((o) => o.value === defaultMuni)) {
+        $subjectMuni.value = defaultMuni;
+      }
+      // Only hidden when there is nothing at all to pick from, which
+      // would leave an empty select claiming to name a municipality.
+      $subjectMuniRow.hidden = munis.length === 0;
+    }
     // Only pass the muni to enrichOverlays when the upload is truly
     // single-muni — multi-muni gets the matched-muni list so
     // enrichOverlays can fan out per-muni bulk overlay fetches in
@@ -8538,40 +8578,6 @@ async function handleSalesUpload(file) {
     // status filter control to fill any more.)
     const { classes } = uniqueClassesAndStatuses(parcelFc);
     asmtClassFilter.setOptions(classes);
-
-    // Subject muni picker — populated for EVERY upload, including
-    // single-muni ones.
-    //
-    // It used to hide itself below two munis, on the reasoning that a
-    // one-option dropdown says nothing. But a roll number does not
-    // identify a parcel on its own — the same roll exists in many
-    // municipalities — so on a single-muni upload the picker was the
-    // only thing that would have shown WHICH muni the roll was being
-    // fetched from, and it was exactly the case where it was hidden.
-    // A one-option dropdown answering that is worth its row.
-    //
-    // Defaults to the dominant muni (most matched parcels), so typing a
-    // roll without touching the picker gets the likeliest match.
-    if ($subjectMuni && $subjectMuniRow) {
-      const munis = Array.isArray(csvMatchedMunis) ? csvMatchedMunis : [];
-      $subjectMuni.innerHTML = '';
-      for (const m of munis) {
-        const opt = document.createElement('option');
-        opt.value = m;
-        opt.textContent = m;
-        $subjectMuni.appendChild(opt);
-      }
-      // dominantMuni is the highest-matched-count muni captured earlier
-      // in this function — fall back to the first matched muni if it's
-      // not in scope here for any reason.
-      const defaultMuni = dominantMuni || munis[0];
-      if ([...$subjectMuni.options].some((o) => o.value === defaultMuni)) {
-        $subjectMuni.value = defaultMuni;
-      }
-      // Only hidden when there is nothing at all to pick from, which
-      // would leave an empty select claiming to name a municipality.
-      $subjectMuniRow.hidden = munis.length === 0;
-    }
 
     // Runtime debugging — expose the post-stamp parcelFc + parcelHtml so the
     // tooltip / hover path can be inspected from the console without
