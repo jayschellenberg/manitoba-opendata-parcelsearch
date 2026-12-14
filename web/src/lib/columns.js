@@ -268,6 +268,9 @@ export const PRESETS = {
     'favorite', 'roll', 'muniname', 'address', 'rollsize', 'acres', 'boundary', 'outline', 'landcover', 'cultpct', 'landfacts', 'water',
     'soil', 'clicls', 'soiltype', 'slope', 'riskarea', 'tile', 'irrigation',
     'grouppriceac', 'groupacres', 'saledate', 'saleprice', 'saletype', 'saletoasmt', 'grouppricesf',
+    // N1 ID and Group # (Jason, 2026-12-14): which farm comps are already in
+    // N1, and how many parcels the price bought. They follow Sale Type.
+    'n1id', 'groupsize',
     'zone1', 'dev1', 'legal', 'title',
     // Primary Property, last in the grid (Jason, 2026-12-14; see
     // PRESET_ORDER_LAST). Blank on bare farmland, so a filled cell is the

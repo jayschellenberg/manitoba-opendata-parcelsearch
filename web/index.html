@@ -689,6 +689,14 @@
               <button type="button" role="tab" class="sales-source-tab" id="sales-source-tab-db"
                       data-source="db" aria-controls="sales-source-db" aria-selected="false" tabindex="-1"
                       title="Search your scraped MAO sales archive, read from a folder on this device">MAO Sales Database</button>
+              <!-- Collapses the panel under the tabs to just this strip
+                   (Jason, 2026-12-14): once a source is connected the box is
+                   setup, not work, and the Search form below is what gets
+                   used. Remembered in this browser; picking a tab opens it
+                   again. Wired in lib/salesDbPanel.js. -->
+              <button type="button" class="sales-source-collapse" id="sales-source-collapse"
+                      aria-expanded="true" aria-controls="sales-source-db sales-manual"
+                      aria-label="Hide the sales source panel" title="Hide the sales source panel"><span aria-hidden="true">▾</span></button>
             </div>
 
             <div class="sales-source-panel" id="sales-source-db" role="tabpanel" aria-labelledby="sales-source-tab-db" hidden>

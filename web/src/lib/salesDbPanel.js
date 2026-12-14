@@ -131,8 +131,35 @@ export function initSalesDbPanel({
     try { localStorage.setItem(SOURCE_KEY, next); } catch { /* private window: not remembered */ }
     showSource(next);
   }
+  // The collapse toggle at the end of the tab strip (Jason, 2026-12-14):
+  // folds the box down to the strip once the source is set up. Remembered in
+  // this browser. Picking a tab opens it again, since that is asking to see
+  // the tab; so does anything else that clicks a tab (the empty state's
+  // Upload and Choose folder buttons).
+  const COLLAPSED_KEY = 'mbps.salesSourceCollapsed';
+  const $collapse = document.getElementById('sales-source-collapse');
+  function setCollapsed(on, { remember = true } = {}) {
+    $root.classList.toggle('is-collapsed', on);
+    if ($collapse) {
+      const label = on ? 'Show the sales source panel' : 'Hide the sales source panel';
+      $collapse.setAttribute('aria-expanded', String(!on));
+      $collapse.setAttribute('aria-label', label);
+      $collapse.title = label;
+    }
+    if (!remember) return;
+    try {
+      if (on) localStorage.setItem(COLLAPSED_KEY, '1');
+      else localStorage.removeItem(COLLAPSED_KEY);
+    } catch { /* private window: not remembered */ }
+  }
+  $collapse?.addEventListener('click', () => setCollapsed(!$root.classList.contains('is-collapsed')));
+  try { if (localStorage.getItem(COLLAPSED_KEY) === '1') setCollapsed(true, { remember: false }); } catch { /* open */ }
+
   for (const t of $tabs) {
-    t.addEventListener('click', () => chooseSource(t.dataset.source));
+    t.addEventListener('click', () => {
+      chooseSource(t.dataset.source);
+      if ($root.classList.contains('is-collapsed')) setCollapsed(false);
+    });
     t.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
