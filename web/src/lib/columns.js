@@ -605,6 +605,9 @@ export function listAllColumns() {
     // manage their own visibility via a mode class and must not appear
     // in the gear checklist or be swept by presets.
     if (th.hasAttribute('data-no-gear')) continue;
+    // data-own-gate columns (Dist from the Kept parcels subject) are shown
+    // or hidden by their own body class, and stay where the thead puts them.
+    if (th.hasAttribute('data-own-gate')) continue;
     const key = th.dataset.col;
     if (!seen.has(key)) {
       seen.set(key, {
@@ -804,6 +807,7 @@ export function applyVisibility() {
     // data-no-gear columns (parcel-numbering "#") are governed by their
     // own mode class, never by the gear's visible-set.
     if (th.hasAttribute('data-no-gear')) return false;
+    if (th.hasAttribute('data-own-gate')) return false;
     return !isColumnVisible(key);
   });
   // Apply to thead.

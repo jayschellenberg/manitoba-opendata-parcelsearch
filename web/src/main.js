@@ -5,7 +5,8 @@ import './lib/tailwind.css';
 
 // Phase 3 sidebar tabs.
 import { initSidebarTabs, setActiveTab, getActiveTab, onTabChange } from './lib/tabs.js';
-import { keptParcels, keptKey } from './lib/keptParcels.js';
+import { keptParcels, keptKey, keptBboxMid, keptDistKm } from './lib/keptParcels.js';
+import { askClearChoice, stashKept, restoreKept } from './lib/clearChoice.js';
 import { initDataStatusDialog } from './dataStatusDialog.js';
 // Phone mode: map-first shell + bottom sheet below 768px.
 import { initPhoneMode, ensureSheetVisible, isPhone, revealResultCard, setSheetState } from './lib/phoneMode.js';
@@ -1534,6 +1535,12 @@ let routeStartParcel = null;
 // the current CSV row set whenever they change.
 let subjectFeature = null;
 let subjectCentroid = null;   // { lng, lat } — bbox midpoint, good enough for km-scale distance
+// The subject and outline the grid's Dist (km) column was last drawn for,
+// so syncKeptDistColumn redraws only when it moved.
+let keptDistSig = '';
+// The Kept parcels subject's parcel record, { key, feat }, fetched once per
+// tag (applyKeptSubject) so a search can re-apply it without a request.
+let keptSubjectFeat = null;
 
 // Recent uploads — last N sales CSVs cached in localStorage. Each
 // entry is { name, text, ts } where `text` is the raw CSV content.
@@ -1889,6 +1896,7 @@ const SORT_KEYS = {
   grouppriceff: (r) => finiteOrNeg(r.parcel.properties._saleGroupPpff),
   saletoasmt:   (r) => finiteOrNeg(r.parcel.properties._saleGroupSaleToAsmt),
   subjdist:     (r) => finiteOrNeg(r.parcel.properties._distanceKm),
+  keptdist:     (r) => finiteOrNeg(r.parcel.properties._keptDistKm),
   asmtland:     (r) => finiteOrNeg(r.parcel.properties._asmtLand),
   asmtbldg:     (r) => finiteOrNeg(r.parcel.properties._asmtBuildings),
   asmtpct:      (r) => finiteOrNeg(r.parcel.properties._asmtPctBldg),
@@ -2717,8 +2725,9 @@ $clearRollAddress?.addEventListener('click', () => {
 // remembered tab, so clearAll's reload comes back on Property Search.
 const $topbarHome = document.getElementById('topbar-home');
 function goHome() {
-  setActiveTab('property', { skipFocus: true });
-  clearAll();
+  // The tab switch waits for clearAll's kept-parcels question, so Cancel
+  // there leaves the page exactly as it was.
+  clearAll(() => setActiveTab('property', { skipFocus: true }));
 }
 $topbarHome?.addEventListener('click', goHome);
 $topbarHome?.addEventListener('keydown', (e) => {
@@ -6029,7 +6038,10 @@ for (const el of [$saleDateFrom, $saleDateTo]) {
 // flows re-render the table so the distance values appear/disappear
 // without needing a CSV re-upload.
 if ($subjectApply) $subjectApply.addEventListener('click', applySubjectFromInput);
-if ($subjectClear) $subjectClear.addEventListener('click', clearSubjectParcel);
+if ($subjectClear) $subjectClear.addEventListener('click', () => {
+  keptParcels.setSubject(null, null);
+  clearSubjectParcel();
+});
 if ($subjectRoll) $subjectRoll.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
@@ -7221,6 +7233,9 @@ async function runSearch() {
   // Drop the subject parcel — a fresh Search shouldn't inherit a
   // previous upload's subject highlight on the map.
   clearSubjectParcel();
+  // A subject tagged in Kept parcels is not the previous search's: the
+  // kept list outlives every search, and so does its subject.
+  applyKeptSubject({ quiet: true });
   // Drop the Parcel Summary panel with it. Without this the panel kept
   // showing a parcel from the PREVIOUS result set: its "export this parcel"
   // button exported that parcel, and readCurrentUrlState put its roll in the
@@ -16349,8 +16364,12 @@ function refreshKeptLayer() {
     const k = rowKeptKey(r);
     if (k) shown.add(k);
   }
+  // The kept subject is drawn in the subject red by the subject layer
+  // (applyKeptSubject), so it is left out of the magenta.
+  const subjKey = keptParcels.subject()?.key;
   const fc = keptParcels.toFeatureCollection();
-  fc.features = fc.features.filter((f) => !shown.has(f.properties.kept_key));
+  fc.features = fc.features.filter((f) => !shown.has(f.properties.kept_key)
+    && f.properties.kept_key !== subjKey);
   mapReady.then(() => setKeptData(map, fc));
 }
 
@@ -16377,6 +16396,78 @@ function showAllKept() {
   renderListUnresolvedDrawer();
   runSearch();
 }
+
+/**
+ * Stamp each row's distance from the Kept parcels subject (the grid's
+ * Dist (km) column in Property Search), or clear it when no subject is
+ * tagged. Bounding-box middles, as the tray and the Sales Analysis
+ * distance use, so all three agree.
+ */
+function stampKeptDistances(rows) {
+  const from = keptParcels.subjectPoint();
+  for (const r of rows || []) {
+    const p = r?.parcel?.properties;
+    if (!p) continue;
+    const km = from ? keptDistKm(from, keptBboxMid(r.parcel.geometry)) : null;
+    if (km == null) delete p._keptDistKm; else p._keptDistKm = km;
+  }
+}
+
+/**
+ * Show or hide the grid's Dist (km) column with the kept subject, and
+ * redraw a Property Search grid when the subject (or its outline) changed.
+ * A sales grid is left alone: the column is Property Search only.
+ */
+function syncKeptDistColumn() {
+  const from = keptParcels.subjectPoint();
+  const sig = from ? `${keptParcels.subject().key}@${from[0]},${from[1]}` : '';
+  document.body.classList.toggle('kept-subject', !!from);
+  if (sig === keptDistSig) return;
+  keptDistSig = sig;
+  const sales = document.getElementById('results')?.classList.contains('sales-mode');
+  if (!sales && currentRows && currentRows.length > 0) renderTable(currentRows, { resetPage: false });
+}
+
+/** Kilometres for the tray: metres-precise when close, coarser far away. */
+function formatKeptKm(km) {
+  return km < 10 ? km.toFixed(2) : km < 100 ? km.toFixed(1) : String(Math.round(km));
+}
+
+/**
+ * Make the kept list's subject the app's subject (Jason, 2026-12-14: one
+ * subject for the visit). Its parcel record is fetched once per tag and
+ * kept in keptSubjectFeat, so runSearch, which drops the subject at the
+ * start of every search, can put it straight back without a request.
+ */
+async function applyKeptSubject({ quiet = false } = {}) {
+  const p = keptParcels.subject();
+  if (!p) return;
+  let feat = keptSubjectFeat?.key === p.key ? keptSubjectFeat.feat : null;
+  if (!feat) {
+    try {
+      const fc = await searchParcels({ parcelKeys: [{ muni_no: p.muniNo, roll_no_txt: p.roll }] });
+      feat = fc?.features?.[0] || null;
+    } catch (err) {
+      console.warn('Kept subject: parcel lookup failed', err);
+    }
+    if (!feat) {
+      setCount(`Subject: could not load roll ${displayRoll(p.roll)}${p.muni ? ` (${p.muni})` : ''}.`);
+      return;
+    }
+    if (feat.properties) feat.properties._isSubject = true;
+    await stampSubjectAssessment(feat);
+    // Re-tagged or untagged while that was in flight.
+    if (keptParcels.subject()?.key !== p.key) return;
+    keptSubjectFeat = { key: p.key, feat };
+  }
+  if ($subjectRoll) $subjectRoll.value = displayRoll(p.roll);
+  adoptSubjectFeature(feat, displayRoll(p.roll), p.muni || muniNameFromProps(feat.properties) || '',
+    { quiet, note: 'Kept parcels show their distance from it.' });
+}
+
+/** Set by clearAll once the user has chosen what Clear does with the kept
+ *  list, so the reload it then makes is not met by "Leave site?". */
+let keptUnloadOk = false;
 
 function wireKeptParcels() {
   const $tray = document.getElementById('kept-tray');
@@ -16427,14 +16518,23 @@ function wireKeptParcels() {
   // layer follow the grid.
   keepBtnPainter = paintKeepBtn;
 
+  const $subjHint = document.getElementById('kept-tray-subject-hint');
   const paintTray = () => {
-    const items = keptParcels.list();
+    const items = keptParcels.ordered();
+    const hasSubject = !!keptParcels.subject();
     if ($tray) $tray.hidden = items.length === 0;
     if ($title) $title.textContent = `Kept parcels (${items.length})`;
+    if ($subjHint) {
+      $subjHint.hidden = items.length < 2;
+      $subjHint.textContent = hasSubject
+        ? 'Distances are straight-line from the subject, centre to centre.'
+        : 'Click ◎ on a parcel to make it the subject and see how far the others are from it.';
+    }
     if ($list) {
       $list.textContent = '';
-      for (const p of items) {
+      for (const { item: p, isSubject, distKm } of items) {
         const li = document.createElement('li');
+        if (isSubject) li.className = 'kept-tray-is-subject';
         const addr = document.createElement('span');
         addr.className = 'kept-tray-addr';
         addr.textContent = p.address || (p.geometry ? '(no civic address)' : '(address pending)');
@@ -16449,11 +16549,44 @@ function wireKeptParcels() {
         x.textContent = '×';
         x.title = `Remove ${addr.textContent} from Kept parcels`;
         x.addEventListener('click', () => keptParcels.remove(p.muniNo, p.roll));
-        li.append(addr, roll, x);
+        const tag = document.createElement('button');
+        tag.type = 'button';
+        tag.className = 'kept-tray-subject-btn';
+        tag.textContent = '◎';
+        tag.setAttribute('aria-pressed', String(isSubject));
+        tag.setAttribute('aria-label', isSubject
+          ? `${addr.textContent} is the subject property. Click to remove the tag.`
+          : `Make ${addr.textContent} the subject property`);
+        tag.title = isSubject
+          ? 'This is the subject property. Click to remove the tag.'
+          : 'Make this the subject property: the other kept parcels show their distance from it, and it becomes the Sales Analysis subject';
+        tag.addEventListener('click', () => {
+          if (isSubject) {
+            keptParcels.setSubject(null, null);
+            clearSubjectParcel();
+          } else {
+            keptParcels.setSubject(p.muniNo, p.roll);
+            applyKeptSubject();
+          }
+        });
+        const dist = document.createElement('span');
+        dist.className = 'kept-tray-dist';
+        if (isSubject) {
+          dist.textContent = 'Subject';
+        } else if (hasSubject) {
+          dist.textContent = distKm == null ? '…' : `${formatKeptKm(distKm)} km`;
+          dist.title = distKm == null
+            ? 'Waiting for this parcel\'s outline'
+            : 'Straight-line distance from the subject property, centre to centre';
+        }
+        li.append(tag, addr, dist, roll, x);
         $list.appendChild(li);
       }
     }
+    // The magenta layer leaves the subject out, so it follows the tag.
+    refreshKeptLayer();
     paintKeepBtn();
+    syncKeptDistColumn();
   };
 
   // Outlines (and addresses) for popup Keeps, which arrive as a key alone.
@@ -16506,13 +16639,16 @@ function wireKeptParcels() {
   });
 
   // This visit only: a reload or tab close would silently lose the list.
+  // Not for Clear's own reload: clearAll has already asked (keptUnloadOk).
   window.addEventListener('beforeunload', (e) => {
-    if (keptParcels.size === 0) return;
+    if (keptUnloadOk || keptParcels.size === 0) return;
     e.preventDefault();
     e.returnValue = '';
   });
 
-  paintTray();
+  // A list carried across a "Clear search only" reload (lib/clearChoice.js).
+  // The add fires onChange, which paints the tray and fetches the outlines.
+  if (!restoreKept(sessionStorage, keptParcels)) paintTray();
 }
 
 function wireRollSummary() {
@@ -16590,6 +16726,19 @@ function setBusy(busy) {
   $search.textContent = busy ? 'Searching…' : 'Search';  // icon drawn from data-icon
 }
 
+/**
+ * Clear with parcels in the Kept list asks first: the search alone, or the
+ * kept list too (Jason, 2026-12-14). Returns 'search' (keep the list;
+ * clearAll stashes it for the reload, lib/clearChoice.js), 'all', or null
+ * when cancelled. With nothing kept there is nothing to ask: 'all'.
+ */
+async function confirmClearWithKept() {
+  if (keptParcels.size === 0) return 'all';
+  const choice = await askClearChoice(keptParcels.size);
+  if (choice) keptUnloadOk = true;
+  return choice;
+}
+
 /** Hard-reset the page. A full reload + cache clear guarantees every
  *  piece of state — inputs, table, sort, map zoom, overlay toggles,
  *  in-flight requests, AND every cached overlay/dropdown — goes back
@@ -16598,12 +16747,17 @@ function setBusy(busy) {
  *  sessionStorage (older builds). The IDB pass is best-effort and
  *  intentionally doesn't block the reload — the page is going away
  *  anyway, and IDB wipes complete in the background. */
-function clearAll() {
+async function clearAll(beforeReload) {
+  const keep = await confirmClearWithKept();
+  if (!keep) return;
+  if (typeof beforeReload === 'function') beforeReload();
   // Fire-and-forget IDB clear. clearAllCache is async; we don't await
   // because the page reload below will tear down the IDB connection
   // gracefully and any in-flight delete completes server-side.
   try { clearAllCacheModule().catch(() => {}); } catch { /* ignore */ }
   try { sessionStorage.clear(); } catch { /* private mode quota errors etc. */ }
+  // After the wipe above, or it would take the carried list with it.
+  if (keep === 'search') stashKept(sessionStorage, keptParcels);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
@@ -16737,6 +16891,7 @@ function clearSalesResults() {
 // recent-uploads dropdown, etc).
 
 function renderTable(rows, { resetPage = true } = {}) {
+  stampKeptDistances(rows);
   $tbody.innerHTML = '';
   // Reveal the two water-rights columns exactly while a WALLAS overlay
   // (or one of its search filters) is active — same mode-class pattern
@@ -16945,6 +17100,10 @@ function renderTable(rows, { resetPage = true } = {}) {
     // are emitted in every mode (no sales-only class); the table's
     // thead order matches.
     tr.appendChild(td(p.Property_Address));
+    // Distance from the Kept parcels subject (stampKeptDistances).
+    const keptDistCell = td(Number.isFinite(p._keptDistKm) ? p._keptDistKm.toFixed(2) : '', 'num');
+    keptDistCell.classList.add('basic-only', 'kept-subj-col');
+    tr.appendChild(keptDistCell);
     tr.appendChild(td(badge(formatZoneCode(z1), 'badge-zone')));
     // Zoning Type. Blank rather than "(no category)" when there is no
     // zoning join at all — an empty cell reads as "not loaded", which is
@@ -20168,6 +20327,70 @@ function formatSf(acres) {
 // ---------- Subject parcel comparison ----------
 
 /**
+ * Pull the subject's own assessment record onto its feature so the popup's
+ * Land/Bldg/Year block surfaces for it the same way as a comp. Non-fatal:
+ * the popup drops the block if the lookup fails or the parcel isn't in
+ * the shard.
+ */
+async function stampSubjectAssessment(feat) {
+  try {
+    const key = parcelLegalKey(feat.properties || {});
+    if (!key) return;
+    const [muniStr, rollStr] = key.split('|');
+    const rec = await lookupAssessment({ muni_no: Number(muniStr), roll_no_txt: rollStr });
+    if (rec) stampAssessmentProps(feat.properties, rec);
+  } catch { /* non-fatal */ }
+}
+
+/**
+ * Make `feat` the subject: map highlight, radius ring, distance column.
+ * Shared by the Sales Analysis Set button (applySubjectFromInput) and the
+ * Kept parcels subject tag (applyKeptSubject). `quiet` leaves the status
+ * line alone, for the re-apply at the start of a search.
+ */
+function adoptSubjectFeature(feat, raw, muni, { quiet = false, note = 'Distance column populated.' } = {}) {
+  subjectFeature = feat;
+  subjectCentroid = computeCentroid(feat);
+  // Through mapReady, as clearSubjectParcel's own clear is: runSearch
+  // clears and then re-applies the kept subject, and the two must land in
+  // that order.
+  mapReady.then(() => setSubjectData(map, { type: 'FeatureCollection', features: [feat] }));
+  renderSalesCategoryLegend();
+  updateSubjectRadiusRing();
+  document.querySelector('.subject-row')?.classList.add('has-subject');
+  // A Max km typed earlier just became a live radius; say so in the
+  // Additional-filters badge even outside CSV mode.
+  renderSalesFiltersBadge();
+  // If we have CSV rows already, restamp distances and re-render
+  // so the new column shows up immediately. Outside CSV mode the
+  // column isn't visible anyway, so no-op.
+  let refiltered = false;
+  if (csvFullRows && csvFullRows.length > 0) {
+    stampDistancesFromSubject(csvFullRows);
+    refilterCsvIfActive();
+    refiltered = true;
+  }
+  // Only claim the status line when the refilter did not. Setting a subject
+  // with a Max km already typed ARMS the distance filter — that pass writes
+  // "N of M sales shown (filtered)", and overwriting it here erased the one
+  // signal that the radius had done anything, which read as the radius not
+  // working at all (Jason, 2026-08-19).
+  if (!refiltered && !quiet) setCount(`Subject set to ${raw} (${muni}). ${note}`);
+  // NO camera move. This used to flyToFeature(map, feat), whose comment
+  // claimed it kept "zoom modest so the surrounding sales stay on-screen" —
+  // but flyToFeature fits to the single feature's bbox at maxZoom 18, so
+  // setting a subject slammed the view onto one parcel and threw away the
+  // extent of the comps the user was reading (Jason, 2026-08-21).
+  //
+  // Doing nothing is also what makes the radius work visibly: setting a
+  // subject with a Max km typed ARMS the distance filter, and that pass
+  // refits to the surviving sales on its own. The fly-to was racing it and
+  // winning. With no Max km there is nothing to refit, and leaving the
+  // camera alone is exactly what was asked for — the subject is drawn on
+  // the map either way, so nothing is hidden by not chasing it.
+}
+
+/**
  * Read the subject roll # input, derive the muni from the dropdown,
  * fetch the parcel via ROLL_ENTRY, highlight it on the map, and
  * re-stamp distances onto the current CSV row set. Surfaces failures
@@ -20212,59 +20435,11 @@ async function applySubjectFromInput() {
     // Stamp _isSubject so the shared popup builder can flag the row
     // with the "Subject parcel" header instead of a sales-style line.
     if (feat.properties) feat.properties._isSubject = true;
-    // Try to pull the subject's own assessment record so the popup's
-    // Land/Bldg/Year block surfaces for it the same way as a comp.
-    // Non-fatal — popup gracefully drops the block if the lookup
-    // fails or the parcel isn't in the shard.
-    try {
-      const key = parcelLegalKey(feat.properties || {});
-      if (key) {
-        const [muniStr, rollStr] = key.split('|');
-        const rec = await lookupAssessment({
-          muni_no: Number(muniStr),
-          roll_no_txt: rollStr,
-        });
-        if (rec) {
-          stampAssessmentProps(feat.properties, rec);
-        }
-      }
-    } catch (e) { /* non-fatal */ }
-    subjectFeature = feat;
-    subjectCentroid = computeCentroid(feat);
-    setSubjectData(map, { type: 'FeatureCollection', features: [feat] });
-    renderSalesCategoryLegend();
-    updateSubjectRadiusRing();
-    document.querySelector('.subject-row')?.classList.add('has-subject');
-    // A Max km typed earlier just became a live radius; say so in the
-    // Additional-filters badge even outside CSV mode.
-    renderSalesFiltersBadge();
-    // If we have CSV rows already, restamp distances and re-render
-    // so the new column shows up immediately. Outside CSV mode the
-    // column isn't visible anyway, so no-op.
-    let refiltered = false;
-    if (csvFullRows && csvFullRows.length > 0) {
-      stampDistancesFromSubject(csvFullRows);
-      refilterCsvIfActive();
-      refiltered = true;
-    }
-    // Only claim the status line when the refilter did not. Setting a subject
-    // with a Max km already typed ARMS the distance filter — that pass writes
-    // "N of M sales shown (filtered)", and overwriting it here erased the one
-    // signal that the radius had done anything, which read as the radius not
-    // working at all (Jason, 2026-08-19).
-    if (!refiltered) setCount(`Subject set to ${raw} (${muni}). Distance column populated.`);
-    // NO camera move. This used to flyToFeature(map, feat), whose comment
-    // claimed it kept "zoom modest so the surrounding sales stay on-screen" —
-    // but flyToFeature fits to the single feature's bbox at maxZoom 18, so
-    // setting a subject slammed the view onto one parcel and threw away the
-    // extent of the comps the user was reading (Jason, 2026-08-21).
-    //
-    // Doing nothing is also what makes the radius work visibly: setting a
-    // subject with a Max km typed ARMS the distance filter, and that pass
-    // refits to the surviving sales on its own. The fly-to was racing it and
-    // winning. With no Max km there is nothing to refit, and leaving the
-    // camera alone is exactly what was asked for — the subject is drawn on
-    // the map either way, so nothing is hidden by not chasing it.
+    await stampSubjectAssessment(feat);
+    // One subject for the visit: a subject that is a kept parcel is the
+    // kept list's subject too; any other subject drops that tag.
+    keptParcels.setSubject(muniNoFromProps(feat.properties), feat.properties?.Roll_No_Txt ?? null);
+    adoptSubjectFeature(feat, raw, muni);
   } catch (err) {
     console.warn('Subject fetch failed', err);
     setCount(`Subject: failed to load (${err.message}).`);

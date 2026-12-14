@@ -16,6 +16,14 @@
  * THIS VISIT ONLY, by choice: held in memory, never in localStorage or a
  * job file. A reload empties it (main.js asks before a reload that would).
  *
+ *
+ * SUBJECT (Jason, 2026-12-14): one kept parcel can be tagged the subject
+ * property. ordered() then lists the subject first and the rest nearest
+ * to farthest, each with its straight-line distance from the subject,
+ * centre to centre: the middle of each outline's bounding box,
+ * the same point the Sales Analysis Distance column measures from.
+ * main.js keeps the tag in step with the Sales Analysis subject.
+ *
  * Pure: no DOM, no map, no fetch, so it is unit tested in
  * test/keptParcels.test.js. Geometry is optional on an item (a popup Keep
  * supplies the key first and the outline once it is fetched);
@@ -60,9 +68,42 @@ export function keptKey(muniNo, roll) {
  * @property {Object|null} geometry GeoJSON geometry, or null until known
  */
 
+/**
+ * A parcel's middle as [lon, lat]: the midpoint of its outline's bounding
+ * box. Null without an outline.
+ */
+export function keptBboxMid(geometry) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const walk = (c) => {
+    if (!Array.isArray(c)) return;
+    if (typeof c[0] === 'number') {
+      if (c[0] < minX) minX = c[0];
+      if (c[0] > maxX) maxX = c[0];
+      if (c[1] < minY) minY = c[1];
+      if (c[1] > maxY) maxY = c[1];
+      return;
+    }
+    for (const x of c) walk(x);
+  };
+  walk(geometry?.coordinates);
+  return Number.isFinite(minX) && Number.isFinite(minY) ? [(minX + maxX) / 2, (minY + maxY) / 2] : null;
+}
+
+/** Straight-line (great-circle) kilometres between two [lon, lat] points. */
+export function keptDistKm(a, b) {
+  if (!a || !b) return null;
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 export function createKeptParcels() {
   /** @type {Map<string, KeptParcel>} insertion order = the order kept */
   const items = new Map();
+  let subjectKey = '';
   const listeners = new Set();
   const emit = () => { for (const fn of listeners) fn(); };
 
@@ -103,16 +144,55 @@ export function createKeptParcels() {
     },
     /** Remove one parcel. @returns {boolean} whether it was kept */
     remove(muniNo, roll) {
-      const ok = items.delete(keptKey(muniNo, roll));
+      const key = keptKey(muniNo, roll);
+      const ok = items.delete(key);
+      if (ok && key === subjectKey) subjectKey = '';
       if (ok) emit();
       return ok;
     },
     clear() {
       if (!items.size) return;
       items.clear();
+      subjectKey = '';
       emit();
     },
     has(muniNo, roll) { return items.has(keptKey(muniNo, roll)); },
+    /**
+     * Tag one kept parcel as the subject; a missing roll (or a parcel that
+     * is not kept) clears the tag. @returns {boolean} whether anything changed
+     */
+    setSubject(muniNo, roll) {
+      const key = roll == null ? '' : keptKey(muniNo, roll);
+      const next = key && items.has(key) ? key : '';
+      if (next === subjectKey) return false;
+      subjectKey = next;
+      emit();
+      return true;
+    },
+    /** @returns {KeptParcel|null} the subject, if one is tagged */
+    subject() { return items.get(subjectKey) || null; },
+    isSubject(muniNo, roll) { return !!subjectKey && keptKey(muniNo, roll) === subjectKey; },
+    /** Where distances are measured from: the subject's [lon, lat], or null. */
+    subjectPoint() {
+      const subj = items.get(subjectKey);
+      return subj ? keptBboxMid(subj.geometry) : null;
+    },
+    /**
+     * The list as the tray shows it. No subject: the order kept, no
+     * distances. With one: the subject first, then nearest to farthest;
+     * a parcel whose outline has not arrived yet goes last.
+     * @returns {Array<{item: KeptParcel, isSubject: boolean, distKm: number|null}>}
+     */
+    ordered() {
+      const subj = items.get(subjectKey);
+      const all = [...items.values()];
+      if (!subj) return all.map((item) => ({ item, isSubject: false, distKm: null }));
+      const from = keptBboxMid(subj.geometry);
+      const rest = all.filter((p) => p !== subj)
+        .map((item) => ({ item, isSubject: false, distKm: keptDistKm(from, keptBboxMid(item.geometry)) }));
+      rest.sort((a, b) => (a.distKm ?? Infinity) - (b.distKm ?? Infinity));
+      return [{ item: subj, isSubject: true, distKm: null }, ...rest];
+    },
     get size() { return items.size; },
     /** @returns {KeptParcel[]} in the order kept */
     list() { return [...items.values()]; },

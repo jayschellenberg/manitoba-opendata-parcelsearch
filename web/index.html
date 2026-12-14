@@ -1332,6 +1332,7 @@
             <strong id="kept-tray-title">Kept parcels</strong>
             <span class="kept-tray-hint">this visit only</span>
           </div>
+          <p class="kept-tray-subject-hint" id="kept-tray-subject-hint" hidden></p>
           <ul class="kept-tray-list" id="kept-tray-list"></ul>
           <div class="kept-tray-actions">
             <button type="button" id="kept-show-all" title="Search every kept parcel together in Property Search: one grid, one map, totals, export and Addenda Pack for the set">Show all</button>
@@ -2224,6 +2225,14 @@
                  detail columns (%, Zoning 2, ZBL) stay further
                  right where they were. -->
             <th data-col="address">Address</th>
+            <!-- Distance from the Kept parcels subject (2026-12-14):
+                 Property Search's answer to the sales Dist (km) column.
+                 Shown only while a kept parcel is tagged the subject
+                 (.kept-subj-col, keyed off body.kept-subject), so the gear
+                 does not govern it (data-own-gate, lib/columns.js). Natural
+                 position 14, just past the 13 that style.css aligns by
+                 position. main.js stamps _keptDistKm. -->
+            <th data-col="keptdist" data-own-gate class="basic-only kept-subj-col num" title="Straight-line distance from the subject property tagged in Kept parcels, centre to centre (km). The subject itself reads 0.00.">Dist (km)</th>
             <th data-col="zone1">Zoning</th>
             <!-- Zoning Type — the province's ZONE_CATEGORY rollup, sitting
                  next to the code because the two are read together: the
