@@ -192,6 +192,28 @@ for (const [name, order] of Object.entries(PRESET_ORDER)) {
   }
 }
 
+// Agricultural (Jason, 2026-12-14): Sale Date, Group Acres, Sale Price, $/Acre,
+// then MASC Rating, Land Cover, Cult %; Primary Property at the very end,
+// behind the columns the order never mentions.
+{
+  const { PRESET_ORDER_LAST } = await import('../src/lib/columns.js');
+  const AG = PRESET_ORDER.Agricultural;
+  const seq = ['saledate', 'groupacres', 'saleprice', 'grouppriceac', 'soil', 'landcover', 'cultpct'];
+  assert.deepEqual(AG.slice(AG.indexOf('saledate'), AG.indexOf('saledate') + seq.length), seq);
+  for (const key of PRESET_ORDER_LAST.Agricultural) {
+    assert.ok(PRESETS.Agricultural.has(key), `Agricultural sends '${key}' last but does not show it`);
+  }
+  const NAT = ['seq', 'favorite', 'roll', 'saledate', 'saleprice', 'primaryprop', 'address',
+    'rollsize', 'acres', 'groupacres', 'grouppriceac', 'legal', 'soil', 'landcover', 'cultpct',
+    'rollsize', 'acres', 'flood'];
+  const natural = NAT.map((key) => ({ key, pinned: key === 'seq' }));
+  const got = columnPermutation(natural, activeOrder('Agricultural', true, NAT)).map((i) => NAT[i]);
+  assert.deepEqual(got, ['seq', 'favorite', 'roll', 'address', 'saledate', 'groupacres', 'saleprice',
+    'grouppriceac', 'soil', 'landcover', 'cultpct', 'rollsize', 'rollsize', 'acres', 'acres',
+    'legal', 'flood', 'primaryprop']);
+  assert.equal(activeOrder('Agricultural', true), AG, 'without the natural keys, the bare order');
+}
+
 // Sales tables without a preset order take SALES_DEFAULT_ORDER (Jason,
 // 2026-09-24): Roll, Muni, Address, Sale Date, Sale Price, Primary Property,
 // N1 ID, Group #, Sale Type, then the rest. Property Search keeps natural.

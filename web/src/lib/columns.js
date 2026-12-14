@@ -269,6 +269,10 @@ export const PRESETS = {
     'soil', 'clicls', 'soiltype', 'slope', 'riskarea', 'tile', 'irrigation',
     'grouppriceac', 'groupacres', 'saledate', 'saleprice', 'saletype', 'saletoasmt', 'grouppricesf',
     'zone1', 'dev1', 'legal', 'title',
+    // Primary Property, last in the grid (Jason, 2026-12-14; see
+    // PRESET_ORDER_LAST). Blank on bare farmland, so a filled cell is the
+    // flag that a "land" sale carries a structure.
+    'primaryprop',
   ]),
   // Residential-oriented view — the mirror of Agricultural. Deliberately
   // excludes EVERY farmland field: soil, riskarea, clicls, soiltype, slope,
@@ -329,8 +333,8 @@ export const PRESETS = {
  * claimed it "leads with them"; this is what makes that true.
  *
  * A preset with NO entry here keeps the natural thead order, so nothing
- * changes for Sales analysis, Commercial Sales, Zoning check, Agricultural,
- * Residential or Full detail.
+ * changes for Sales analysis, Commercial Sales, Zoning check, Residential
+ * or Full detail.
  *
  * Three rules, each load-bearing:
  *
@@ -385,6 +389,26 @@ export const PRESET_ORDER = {
     'saletoasmt', 'value', 'asmtland', 'asmtbldg', 'asmtpct', 'asmtyear',
     'legal', 'streetview',
   ],
+  // Farm sales (Jason, 2026-12-14): which sale, then its size, price and
+  // rate read left to right (Sale Date, Group Acres, Sale Price, $/Acre),
+  // then what the land is: MASC Rating, Land Cover, Cult %. Everything else
+  // follows in natural order. Applies on both tabs; in Property Search the
+  // sale columns are hidden by their mode class, so the soil trio simply
+  // follows Address.
+  'Agricultural': [
+    'favorite', 'roll', 'muniname', 'address',
+    'saledate', 'groupacres', 'saleprice', 'grouppriceac',
+    'soil', 'landcover', 'cultpct',
+  ],
+};
+
+/**
+ * Columns a preset sends to the very END of the grid, behind even the
+ * unlisted ones. PRESET_ORDER alone cannot say that: it only brings columns
+ * forward. Only read for presets that also have a PRESET_ORDER entry.
+ */
+export const PRESET_ORDER_LAST = {
+  'Agricultural': ['primaryprop'],
 };
 
 /**
@@ -434,7 +458,16 @@ export function propertyDefaultOrder(naturalKeys) {
  * natural keys), else null (natural thead order).
  */
 export function activeOrder(presetName, salesMode, naturalKeys = null) {
-  if (presetName && PRESET_ORDER[presetName]) return PRESET_ORDER[presetName];
+  if (presetName && PRESET_ORDER[presetName]) {
+    const order = PRESET_ORDER[presetName];
+    const last = PRESET_ORDER_LAST[presetName];
+    if (!last?.length || !naturalKeys) return order;
+    // Spell the whole grid out so the tail columns land behind the unlisted
+    // ones: the listed keys, then the rest in natural order, then the tail.
+    const placed = new Set([...order, ...last]);
+    const middle = [...new Set(naturalKeys)].filter((k) => !placed.has(k));
+    return [...order, ...middle, ...last];
+  }
   if (salesMode) return SALES_DEFAULT_ORDER;
   return naturalKeys ? propertyDefaultOrder(naturalKeys) : null;
 }
