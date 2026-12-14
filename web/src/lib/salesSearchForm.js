@@ -35,10 +35,11 @@ function safeStorage() {
  *   sets them, firing the same events typing would
  * @param {() => boolean} [opts.hasLoadedSales] true while the table holds sales
  * @param {(msg:string) => void} [opts.setStatus]
+ * @param {() => void} [opts.onClear] runs after Clear search empties the form
  * @returns {{getMode: Function, setMode: Function}}
  */
 export function initSalesSearchForm({
-  dbPanel, provPanel, typeFilter, getWindow, applyWindow, hasLoadedSales, setStatus,
+  dbPanel, provPanel, typeFilter, getWindow, applyWindow, hasLoadedSales, setStatus, onClear,
 } = {}) {
   const $form = document.getElementById('sales-search');
   const $province = document.getElementById('sales-db-province');
@@ -166,17 +167,18 @@ export function initSalesSearchForm({
     renderSaved();
   });
 
-  // Clear search (Jason, 2026-11-23): empties the form only. The top Clear
-  // reloads the page and drops the loaded sales, subject and filters, which
-  // is too much for "start a different search". Loaded sales stay; the date
-  // and price boxes also filter the table, so emptying them shows every
-  // loaded row again.
+  // Clear search (Jason, 2026-11-23): empties the form, and since 2026-12-14
+  // the Refine results group too (onClear, main.js). The top Clear reloads
+  // the page and drops the loaded sales and subject as well, which is too
+  // much for "start a different search". Loaded sales stay; with the form
+  // and Refine both empty, every loaded row shows again.
   $clear?.addEventListener('click', () => {
     apply(emptyCriteria(getMode()));
     renderSaved();                          // no saved search is the current one now
-    say(hasLoadedSales?.()
-      ? 'Search form cleared. The loaded sales are still in the table.'
-      : 'Search form cleared.');
+    const refine = typeof onClear === 'function';
+    if (refine) onClear();
+    const what = refine ? 'Search form and Refine results cleared.' : 'Search form cleared.';
+    say(hasLoadedSales?.() ? `${what} The loaded sales are still in the table.` : what);
   });
 
   renderSaved();

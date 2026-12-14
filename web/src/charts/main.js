@@ -450,11 +450,21 @@ function tooltipRows(rec, pt) {
     if (w.distFt != null) rows.push(['To water', `${fmtNum(w.distFt)} ft`]);
     if (w.flood) rows.push(['Flood', w.flood]);
   }
-  const who = rec.address || (rec.rolls || []).join(', ');
-  if (who) rows.push([rec.muni || 'Parcel', who]);
+  if (rec.address) rows.push(['Address', rec.address]);
   if (rec.excluded && reasonOf(rec)) rows.unshift(['Excluded', reasonOf(rec)]);
   const tagged = tagDescriptions(tags, saleTagKey(rec));
   if (tagged.length) rows.unshift(['Tagged', tagged.join(' · ')]);
+  // Which parcel this is leads the tooltip (Jason, 2026-12-14): municipality
+  // and roll together are what identify it, and they used to share one line
+  // at the foot, where the roll gave way to the address whenever there was
+  // one. A big assembly lists its first rolls and counts the rest.
+  const rolls = rec.rolls || [];
+  if (rolls.length) {
+    const shown = rolls.slice(0, 4).join(', ');
+    rows.unshift([rolls.length > 1 ? 'Roll #s' : 'Roll #',
+      rolls.length > 4 ? `${shown} +${rolls.length - 4} more` : shown]);
+  }
+  if (rec.muni) rows.unshift(['Municipality', rec.muni]);
   if (!opts.frozen && opts.tab !== 'adf' && rec.keys?.length) {
     rows.push(['', `${state === 'excluded' ? 'Click to include' : 'Click to exclude'} · Shift-click to ${
       tagNumber(tags, 'comps', saleTagKey(rec)) ? 'untag the comp' : 'tag as a comp'}`]);

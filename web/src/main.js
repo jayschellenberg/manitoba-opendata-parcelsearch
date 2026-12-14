@@ -2704,7 +2704,12 @@ updateSortIndicators();
 
 $search.addEventListener('click', runSearch);
 $clear.addEventListener('click', clearAll);
-$clearRollAddress?.addEventListener('click', clearRollAddress);
+// The button also empties Additional Searches; clearRollAddress() on its own
+// (Show all kept) leaves that group alone.
+$clearRollAddress?.addEventListener('click', () => {
+  clearAdditionalSearches();
+  clearRollAddress();
+});
 
 // The topbar title is the app's home button: everything Clear does, but
 // always landing on Property Search. Clear keeps you on the tab you were
@@ -2972,6 +2977,8 @@ initSalesSearchForm({
   typeFilter: salesTypeFilter,
   setStatus: setSalesPanelStatus,
   hasLoadedSales: () => csvFullRows != null,
+  // Clear search takes the Refine results group with it.
+  onClear: () => resetRefineResults(),
   getWindow: () => ({ ...salesDateWindow(), ...salesPriceWindow() }),
   // Fires 'input' on each box that changes, as typing would, so the table
   // filter, the date presets and both panels' counts all follow.
@@ -5688,6 +5695,52 @@ function resetSalesFilters() {
   // (the active-filter badge, the saved URL state) must hear about it too.
   for (const el of changed) el.dispatchEvent(new Event('change', { bubbles: true }));
   refilterCsvIfActive();
+}
+
+/**
+ * Put the whole Refine results group back to what the page ships with (Jason,
+ * 2026-12-14): Clear search calls this so a new search does not start with
+ * the last one's size, $/Ac, zoning or structure filters still narrowing it.
+ *
+ * Differs from resetSalesFilters above in scope. That one covers every input
+ * that can hide a loaded sale, wherever it sits; this one is exactly the
+ * Refine disclosure, so the subject and its radius are left alone, and it
+ * takes in what the other skips: the class and structure pickers, the size
+ * unit, the Bldg Threshold and its %/$ pill, and Flagged back to Exclude.
+ * Walks the group so a control added later is covered.
+ *
+ * The Far-Flung km threshold is the one exception. It is a saved preference
+ * that only marks sales, and it has no shipped value in the markup to go back
+ * to, so it stays as set.
+ */
+function resetRefineResults() {
+  const $group = document.querySelector('details.more-filters');
+  if (!$group) return;
+  // The pill first: its click handler rewrites the threshold box for the mode.
+  const $pct = $group.querySelector('.vacant-mode-btn[data-mode="pct"]');
+  if ($pct && !$pct.classList.contains('active')) $pct.click();
+  for (const el of $group.querySelectorAll('select, input')) {
+    // A multi-select's own tick boxes are cleared through its filter below.
+    if (el.closest('.multiselect') || el === $farFlungKm) continue;
+    let changed = false;
+    if (el.tagName === 'SELECT') {
+      const def = [...el.options].findIndex((o) => o.defaultSelected);
+      const idx = def < 0 ? 0 : def;
+      if (el.selectedIndex !== idx) { el.selectedIndex = idx; changed = true; }
+    } else if (el.type === 'checkbox') {
+      if (el.checked !== el.defaultChecked) { el.checked = el.defaultChecked; changed = true; }
+    } else if (el.value !== el.defaultValue) {
+      el.value = el.defaultValue;
+      changed = true;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (changed) el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  for (const f of [asmtClassFilter, primaryPropFilter, zoningFilter, zoneCatFilter]) {
+    if (!f.isEmpty()) f.clear();
+  }
+  refilterCsvIfActive();
+  renderSalesFiltersBadge();
 }
 
 /**
@@ -16597,6 +16650,27 @@ function clearRollAddress() {
   setMapData(EMPTY_FC, EMPTY_FC, EMPTY_FC, { fit: false });
   setCount('');
   $rollText?.focus();
+}
+
+/**
+ * Empty every control in the Additional Searches group (Jason, 2026-12-14):
+ * the Clear Roll/Addy button takes these with it, since a legal, condo or
+ * section-township-range criterion left behind in the collapsed group would
+ * silently narrow the next property's search. Walks the group rather than a
+ * list of ids so a control added later is covered. `change` drives each
+ * field's own handler (du-mode disabling its # box, the URL-state writer) and
+ * the summary badge.
+ */
+function clearAdditionalSearches() {
+  if (!$advancedFiltersGroup) return;
+  for (const el of $advancedFiltersGroup.querySelectorAll('input, select')) {
+    if (el.type === 'file' || el.type === 'checkbox' || el.type === 'radio') continue;
+    if (!el.value) continue;
+    el.value = '';
+    if (el.tagName === 'INPUT') el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  renderAdvancedFilterBadge();
 }
 
 function clearTable() {
