@@ -530,9 +530,16 @@ header small a {
 .sales-db.is-collapsed .sales-source-collapse > span { transform: rotate(-90deg); }
 .controls .sales-source-tabs button.sales-source-tab:nth-last-child(2) { border-top-right-radius: 0; }
 .sales-db.is-collapsed > .sales-source-panel { display: none; }
-.sales-db.is-collapsed > .sales-source-tabs { margin-bottom: -10px; border-bottom: 0; }
-.sales-db.is-collapsed .sales-source-tab:first-child { border-bottom-left-radius: 5px; }
-.sales-db.is-collapsed .sales-source-collapse { border-bottom-right-radius: 5px; }
+/* On the database tab the status line stays (Jason, 2026-12-14): how many
+   sales and how current they are is worth a line even with the buttons put
+   away. Everything else in that panel goes. Upload / Paste has no such
+   line, so there the strip is the whole card. */
+.sales-db.is-collapsed > #sales-source-db:not([hidden]) { display: block; }
+.sales-db.is-collapsed > #sales-source-db > :not(.sales-db-status) { display: none; }
+.sales-db.is-collapsed > #sales-source-db > .sales-db-status { margin: 0; }
+.sales-db.is-collapsed[data-source="manual"] > .sales-source-tabs { margin-bottom: -10px; border-bottom: 0; }
+.sales-db.is-collapsed[data-source="manual"] .sales-source-tab:first-child { border-bottom-left-radius: 5px; }
+.sales-db.is-collapsed[data-source="manual"] .sales-source-collapse { border-bottom-right-radius: 5px; }
 .sales-source-panel > .sales-db-status { margin: 0 0 6px; }
 .sales-db-status {
   font-size: 0.78rem;
