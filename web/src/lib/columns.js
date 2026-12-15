@@ -375,21 +375,25 @@ export const PRESET_ORDER = {
     // about a comp and the last thing worth scrolling for. $/Acre still
     // follows Address immediately, which is the placement that matters.
     'favorite', 'roll', 'n1id', 'muniname', 'saledate', 'saleprice', 'address',
-    'grouppriceac', 'groupacres', 'grouppricesf', 'groupsf',
+    'groupacres', 'groupsf',
     'grouppriceff', 'grouppricelot', 'groupsize',
     // Per-parcel size AFTER the group figures: on a land comp the sale is
     // the transaction and the parcel is a component of it.
-    'rollsize', 'acres', 'boundary', 'sf', 'sides',
+    'rollsize', 'acres', 'boundary', 'sf',
+    // Jason, 2026-12-15: Zoning, $/Acre, $/SF and Assess-2027 read together
+    // right after SF and before Sides. This overrides the rate-beside-its-
+    // denominator pairing above for $/Acre and $/SF (Group Acres and Group
+    // SF stay up with the sale).
+    'zone1', 'grouppriceac', 'grouppricesf', 'value',
+    'sides',
     // Distance screens the comp set before any of its detail matters.
     'subjdist',
-    'zone1', 'zonecat', 'water',
+    'zonecat', 'water',
     // The "is it really bare land?" block, read together: MAO's category for
     // the sale, its structure descriptor, then the assessment split that
     // either corroborates them or contradicts both.
     'saletype', 'primaryprop',
-    // Sale/Asmt is a ratio and Assessment is its denominator, so the same
-    // pairing rule puts them together ahead of the assessment split.
-    'saletoasmt', 'value', 'asmtland', 'asmtbldg', 'asmtpct', 'asmtyear',
+    'saletoasmt', 'asmtland', 'asmtbldg', 'asmtpct', 'asmtyear',
     'legal', 'streetview',
   ],
   // Farm sales (Jason, 2026-12-14): which sale, then its size, price and

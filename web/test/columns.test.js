@@ -130,33 +130,19 @@ const twins = keysOf(columnPermutation(NATURAL, ['acres']));
 assert.deepEqual(twins.slice(0, 3), ['seq', 'acres', 'acres'],
   'a duplicated key should bring both of its physical columns forward');
 
-// Land Sales is the reason the mechanism exists: $/Acre has to arrive early,
-// not 13th. Anchored to Address because that is where Jason put it — identity
-// and the sale first, then the rate.
+// Land Sales (Jason, 2026-12-15): SF, then Zoning, $/Acre, $/SF and
+// Assess-2027, then Sides.
 const LAND = PRESET_ORDER['Land Sales'];
 assert.ok(Array.isArray(LAND), 'Land Sales should declare a column order');
-assert.equal(LAND[LAND.indexOf('address') + 1], 'grouppriceac',
-  '$/Acre should lead the rates, immediately after Address');
-// Stronger than a bare index bound, and the reason the bound kept drifting as
-// columns joined: what must hold is that NOTHING but identity-and-sale reaches
-// the eye before the rate. A new column can join that block; it cannot push
-// $/Acre behind a size, zoning or assessment column.
-const IDENTITY_AND_SALE = new Set([
-  'favorite', 'roll', 'n1id', 'muniname', 'saledate', 'saleprice', 'saletype', 'address',
-]);
-for (const key of LAND.slice(0, LAND.indexOf('grouppriceac'))) {
-  assert.ok(IDENTITY_AND_SALE.has(key),
-    `'${key}' precedes $/Acre in Land Sales but is not part of the identity/sale block`);
+{
+  const seq = ['sf', 'zone1', 'grouppriceac', 'grouppricesf', 'value', 'sides'];
+  assert.deepEqual(LAND.slice(LAND.indexOf('sf'), LAND.indexOf('sf') + seq.length), seq,
+    'Land Sales: Zoning, $/Acre, $/SF, Assess-2027 sit between SF and Sides');
 }
-assert.ok(LAND.indexOf('grouppriceac') <= IDENTITY_AND_SALE.size,
-  '$/Acre should be one of the first columns, not buried mid-table');
 
-// Every rate is followed by the denominator it was divided by. A rate shown
-// without it cannot be read on a multi-parcel sale, which is the whole reason
-// the pairing is a rule and not a preference.
+// $/Lot is still followed by the denominator it was divided by ($/Acre and
+// $/SF gave up that pairing on 2026-12-15 by Jason's choice).
 for (const [rate, denom] of [
-  ['grouppriceac', 'groupacres'],
-  ['grouppricesf', 'groupsf'],
   ['grouppricelot', 'groupsize'],
 ]) {
   assert.equal(LAND[LAND.indexOf(rate) + 1], denom,
