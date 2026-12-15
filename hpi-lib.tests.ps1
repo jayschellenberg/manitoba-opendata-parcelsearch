@@ -128,6 +128,41 @@ Test-Case 'single quotes, query strings and duplicates are handled' {
   Assert-Equal $true $links[0].Readable 'still readable with a query string'
 }
 
+# The 2026-12-15 rename: month glued to the release day, no year, '-EN'.
+Test-Case "MLS_HPI_DEC15-EN.zip reads as December 2026 (the 2026-12-15 rename)" {
+  $links = @(Get-HpiZipLinks '<a href="/f/MLS_HPI_DEC15-EN.zip">x</a>' $PageUrl ([datetime]'2026-12-15'))
+  Assert-Equal $true      $links[0].Readable 'readable'
+  Assert-Equal 'December' $links[0].Month    'month'
+  Assert-Equal '2026'     $links[0].Year     'year'
+}
+
+# With no year in the name, the year is the latest one not in the future.
+Test-Case 'a yearless December file read in January belongs to last year' {
+  $links = @(Get-HpiZipLinks '<a href="/f/MLS_HPI_DEC15-EN.zip">x</a>' $PageUrl ([datetime]'2027-01-08'))
+  Assert-Equal '2026' $links[0].Year 'year rolled back'
+  $links = @(Get-HpiZipLinks '<a href="/f/MLS_HPI_JAN14-EN.zip">x</a>' $PageUrl ([datetime]'2027-01-20'))
+  Assert-Equal '2027' $links[0].Year 'same-month release is this year'
+}
+
+Test-Case 'yearless variants: separators, case, no suffix' {
+  $d = [datetime]'2026-12-15'
+  foreach ($n in 'MLS_HPI_Dec_15_EN.zip', 'MLS_HPI-dec-15.zip', 'MLS_HPI_Nov3-EN.zip') {
+    $l = @(Get-HpiZipLinks "<a href=""/f/$n"">x</a>" $PageUrl $d)
+    Assert-Equal $true $l[0].Readable "$n readable"
+  }
+}
+
+Test-Case 'a two-digit number that cannot be a day stays unreadable' {
+  $links = @(Get-HpiZipLinks '<a href="/f/MLS_HPI_DEC45-EN.zip">x</a>' $PageUrl ([datetime]'2026-12-15'))
+  Assert-Equal $false $links[0].Readable 'not guessed'
+}
+
+Test-Case 'the old -EN separator also works with a 4-digit year' {
+  $links = @(Get-HpiZipLinks '<a href="/f/MLS_HPI_Dec_2026-EN.zip">x</a>' $PageUrl)
+  Assert-Equal 'December' $links[0].Month 'month'
+  Assert-Equal '2026'     $links[0].Year  'year'
+}
+
 Write-Host ''
 Write-Host "$script:pass passed, $script:fail failed."
 if ($script:fail -gt 0) { exit 1 }

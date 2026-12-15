@@ -8,7 +8,8 @@
 #
 # WHY THIS FILE EXISTS -- the 2026-09-15 outage.
 # CREA renames this zip constantly. Seen so far: MLS_HPI_May_2026.zip,
-# MLS_HPI-July-2026_EN.zip, MLS_HPI_Aug_2026.zip, MLS_HPI_Sept_2026.zip. The
+# MLS_HPI-July-2026_EN.zip, MLS_HPI_Aug_2026.zip, MLS_HPI_Sept_2026.zip, and
+# on 2026-12-15 MLS_HPI_DEC15-EN.zip (release day, no year). The
 # 2026-09-04 fix loosened the SEPARATORS (hyphen or underscore, optional _EN)
 # but left the month vocabulary as InvariantCulture's full and THREE-LETTER
 # names -- 'september' and 'sep', never 'sept'. So on 2026-09-15 the one link on
@@ -82,7 +83,7 @@ function Get-HpiMonthName([int]$n) {
 # The href pattern is deliberately broad -- any href containing MLS_HPI and
 # ending .zip, either quote style. Narrowing it to the expected NAME shape is
 # what made an unreadable link indistinguishable from no link at all.
-function Get-HpiZipLinks([string]$html, [string]$pageUrl) {
+function Get-HpiZipLinks([string]$html, [string]$pageUrl, [datetime]$asOf = (Get-Date)) {
   $out  = @()
   $seen = @{}
   # ...\.zip may be followed by a query string or fragment: CDN cache-busting
@@ -101,11 +102,27 @@ function Get-HpiZipLinks([string]$html, [string]$pageUrl) {
     $name = $name.Substring($name.LastIndexOf('/') + 1)
 
     $ym = 0; $mon = ''; $yr = ''
-    if ($name -match '^MLS_HPI[-_]([A-Za-z]+)[-_](\d{4})(?:_EN)?\.zip$') {
+    if ($name -match '^MLS_HPI[-_]([A-Za-z]+)[-_](\d{4})(?:[-_]EN)?\.zip$') {
+      # Month and 4-digit year: MLS_HPI_Sept_2026.zip, MLS_HPI-July-2026_EN.zip
       $n = Get-HpiMonthNumber $Matches[1]
       if ($n -gt 0) {
         $yr  = $Matches[2]
         $ym  = [int]$yr * 12 + $n
+        $mon = Get-HpiMonthName $n
+      }
+    } elseif ($name -match '^MLS_HPI[-_]([A-Za-z]+)[-_]?(\d{1,2})(?:[-_]EN)?\.zip$') {
+      # Month and RELEASE DAY, no year: MLS_HPI_DEC15-EN.zip (2026-12-15).
+      # The year is the latest one that does not put the release in the
+      # future: today's year, or last year when the month is still ahead of
+      # $asOf (a December file read in January). A day outside 1..31 is not a
+      # day, so the link stays unreadable rather than guessed.
+      $n = Get-HpiMonthNumber $Matches[1]
+      $d = [int]$Matches[2]
+      if ($n -gt 0 -and $d -ge 1 -and $d -le 31) {
+        $y = $asOf.Year
+        if ($n -gt $asOf.Month) { $y-- }
+        $yr  = [string]$y
+        $ym  = $y * 12 + $n
         $mon = Get-HpiMonthName $n
       }
     }
