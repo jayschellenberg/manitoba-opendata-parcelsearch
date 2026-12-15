@@ -1,25 +1,25 @@
 {
   "manifest_version": 1,
-  "generated_at": "2026-12-09T15:38:07.562Z",
+  "generated_at": "2026-12-15T09:36:48.181Z",
   "datasets": {
     "legal_index": {
       "file": "legal-index.json",
       "schema_version": 1,
-      "size_bytes": 138494866,
-      "modified_at": "2026-12-09T15:32:41.505Z",
-      "generated_at": "2026-12-09T15:30:49Z",
+      "size_bytes": 138495202,
+      "modified_at": "2026-12-15T09:32:24.206Z",
+      "generated_at": "2026-12-15T09:30:47Z",
       "source": "parcels.parquet",
-      "source_modified": "2026-12-09T14:17:48Z",
-      "row_count": 438472
+      "source_modified": "2026-12-15T09:06:29Z",
+      "row_count": 438473
     },
     "assessment_index": {
       "file": "assessment-index.json",
       "schema_version": 1,
       "size_bytes": 29879931,
-      "modified_at": "2026-12-09T15:35:34.456Z",
-      "generated_at": "2026-12-09T15:33:27Z",
+      "modified_at": "2026-12-15T09:34:47.435Z",
+      "generated_at": "2026-12-15T09:33:02Z",
       "source": "tax_history.parquet",
-      "source_modified": "2026-12-09T14:17:51Z",
+      "source_modified": "2026-12-15T09:06:32Z",
       "row_count": 438621,
       "year_min": 2026,
       "year_max": 2027,
