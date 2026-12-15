@@ -288,6 +288,7 @@ import {
   parcelHtml,
   setSubjectData,
   setKeptData,
+  setKeptFocus,
   setSubjectRadius,
   setParcelNumberData,
   setParcelNumbersVisible,
@@ -16519,6 +16520,9 @@ function wireKeptParcels() {
   keepBtnPainter = paintKeepBtn;
 
   const $subjHint = document.getElementById('kept-tray-subject-hint');
+  // The kept parcel last clicked in the tray, highlighted on the map until
+  // another is clicked or it leaves the tray (setKeptFocus in map.js).
+  let focusKey = '';
   const paintTray = () => {
     const items = keptParcels.ordered();
     const hasSubject = !!keptParcels.subject();
@@ -16529,6 +16533,10 @@ function wireKeptParcels() {
       $subjHint.textContent = hasSubject
         ? 'Distances are straight-line from the subject, centre to centre.'
         : 'Click ◎ on a parcel to make it the subject and see how far the others are from it.';
+    }
+    if (focusKey && !items.some(({ item }) => item.key === focusKey)) {
+      focusKey = '';
+      mapReady.then(() => setKeptFocus(map, null));
     }
     if ($list) {
       $list.textContent = '';
@@ -16582,9 +16590,17 @@ function wireKeptParcels() {
         // Click a row (not its ◎ or ×) to move the map to that parcel
         // (Jason, 2026-12-15). Before its outline arrives there is nowhere to go.
         const goTo = () => {
-          if (p.geometry) mapReady.then(() => flyToFeature(map, { type: 'Feature', geometry: p.geometry }));
+          if (!p.geometry) return;
+          focusKey = p.key;
+          mapReady.then(() => {
+            setKeptFocus(map, p.geometry);
+            flyToFeature(map, { type: 'Feature', geometry: p.geometry });
+          });
+          for (const el of $list.querySelectorAll('.kept-tray-focused')) el.classList.remove('kept-tray-focused');
+          li.classList.add('kept-tray-focused');
         };
         li.classList.add('kept-tray-goto');
+        if (p.key === focusKey) li.classList.add('kept-tray-focused');
         li.addEventListener('click', (e) => { if (!e.target.closest('button')) goTo(); });
         addr.tabIndex = 0;
         addr.setAttribute('role', 'button');
