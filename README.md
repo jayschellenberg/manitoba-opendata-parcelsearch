@@ -365,6 +365,29 @@ municipality number + roll (`600|38800.000`), never the roll alone, and one
 kept set can span several RMs. A popup Keep is skipped where the record
 carries no municipality number.
 
+**Go to a kept parcel** (2026-12-15). Click a parcel in the box (anywhere on
+its row but ◎ and ×), or Tab to its address and press Enter: the map zooms to
+it, outlines it in solid dark magenta on a white edge over a stronger fill
+(drawn above every other layer), marks its row with a magenta bar, and opens a
+small popup just above it: the address, the municipality and roll, and with a subject tagged
+its distance, e.g. "0.91 km from the subject, 216 Logan Ave" ("Subject
+property" on the subject itself; plain "km from the subject" when the subject
+has no civic address). A click on the map or the popup's × closes the popup
+but leaves the highlight; clicking another kept parcel moves both, and the
+parcel leaving the box clears them. An open popup follows the subject being
+tagged, changed or cleared. A parcel still "(address pending)" has no outline
+yet, so its click does nothing until the outline arrives.
+
+**Subject and distances** (2026-12-14). ◎ on a row tags that parcel as the
+subject property: the box lists it first and the rest nearest to farthest,
+each with its straight-line distance, centre to centre; the subject is drawn
+in the subject red; it becomes the Sales Analysis subject; and after Show all the grid gains a
+**Dist (km)** column. Click ◎ again to drop the tag.
+
+**Clear what?** (2026-12-14). With kept parcels in the box, **Clear All** asks
+first: **Clear search only** (the kept list is carried across the reset),
+**Clear search and kept parcels**, or Cancel.
+
 On the map, a kept parcel **outside** the current results is drawn with a
 magenta dashed outline and a light magenta wash under the results, so the set
 can be seen growing while later searches run. A kept parcel that **is** in the
