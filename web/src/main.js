@@ -289,6 +289,7 @@ import {
   setSubjectData,
   setKeptData,
   setKeptFocus,
+  updateKeptFocusLines,
   setSubjectRadius,
   setParcelNumberData,
   setParcelNumbersVisible,
@@ -16587,20 +16588,31 @@ function wireKeptParcels() {
             ? 'Waiting for this parcel\'s outline'
             : 'Straight-line distance from the subject property, centre to centre';
         }
+        // The popup's lines: address, roll, and with a subject tagged, how far
+        // this parcel is from it (the same figure the tray shows).
+        const popupLines = () => [
+          addr.textContent,
+          [p.muni, `Roll ${displayRoll(p.roll)}`].filter(Boolean).join(' · '),
+          isSubject ? 'Subject property'
+            : hasSubject && distKm != null ? `${formatKeptKm(distKm)} km from the subject` : '',
+        ];
         // Click a row (not its ◎ or ×) to move the map to that parcel
         // (Jason, 2026-12-15). Before its outline arrives there is nowhere to go.
         const goTo = () => {
           if (!p.geometry) return;
           focusKey = p.key;
           mapReady.then(() => {
-            setKeptFocus(map, p.geometry, [addr.textContent, [p.muni, `Roll ${displayRoll(p.roll)}`].filter(Boolean).join(' · ')]);
+            setKeptFocus(map, p.geometry, popupLines());
             flyToFeature(map, { type: 'Feature', geometry: p.geometry });
           });
           for (const el of $list.querySelectorAll('.kept-tray-focused')) el.classList.remove('kept-tray-focused');
           li.classList.add('kept-tray-focused');
         };
         li.classList.add('kept-tray-goto');
-        if (p.key === focusKey) li.classList.add('kept-tray-focused');
+        if (p.key === focusKey) {
+          li.classList.add('kept-tray-focused');
+          updateKeptFocusLines(popupLines());
+        }
         li.addEventListener('click', (e) => { if (!e.target.closest('button')) goTo(); });
         addr.tabIndex = 0;
         addr.setAttribute('role', 'button');
