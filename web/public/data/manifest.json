@@ -1,40 +1,40 @@
 {
   "manifest_version": 1,
-  "generated_at": "2026-12-15T09:36:48.181Z",
+  "generated_at": "2026-12-16T15:36:58.492Z",
   "datasets": {
     "legal_index": {
       "file": "legal-index.json",
       "schema_version": 1,
-      "size_bytes": 138495202,
-      "modified_at": "2026-12-15T09:32:24.206Z",
-      "generated_at": "2026-12-15T09:30:47Z",
+      "size_bytes": 138502651,
+      "modified_at": "2026-12-16T15:32:32.890Z",
+      "generated_at": "2026-12-16T15:30:51Z",
       "source": "parcels.parquet",
-      "source_modified": "2026-12-15T09:06:29Z",
-      "row_count": 438473
+      "source_modified": "2026-12-16T14:17:00Z",
+      "row_count": 438484
     },
     "assessment_index": {
       "file": "assessment-index.json",
       "schema_version": 1,
-      "size_bytes": 29879931,
-      "modified_at": "2026-12-15T09:34:47.435Z",
-      "generated_at": "2026-12-15T09:33:02Z",
+      "size_bytes": 29881924,
+      "modified_at": "2026-12-16T15:34:57.759Z",
+      "generated_at": "2026-12-16T15:33:11Z",
       "source": "tax_history.parquet",
-      "source_modified": "2026-12-15T09:06:32Z",
-      "row_count": 438621,
+      "source_modified": "2026-12-16T14:17:05Z",
+      "row_count": 438652,
       "year_min": 2026,
       "year_max": 2027,
       "vacant_threshold_pct": 2,
-      "nominal_vacant_count": 201774,
-      "zero_buildings_count": 195685
+      "nominal_vacant_count": 201799,
+      "zero_buildings_count": 195715
     },
     "muni_vintage": {
       "file": "muni-vintage.json",
       "schema_version": 1,
-      "size_bytes": 35913,
-      "modified_at": "2026-12-09T15:38:07.560Z",
-      "generated_at": "2026-12-09T15:38:07.556Z",
+      "size_bytes": 35961,
+      "modified_at": "2026-12-16T15:36:58.491Z",
+      "generated_at": "2026-12-16T15:36:58.488Z",
       "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-      "source_modified": "2026-12-09T10:49:52.532Z",
+      "source_modified": "2026-12-16T11:59:42.029Z",
       "precision": "month",
       "row_count": 186
     },

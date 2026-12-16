@@ -1,9 +1,9 @@
 {
  "version": 1,
  "metadata": {
-  "generated_at": "2026-12-09T15:38:07.556Z",
+  "generated_at": "2026-12-16T15:36:58.488Z",
   "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-  "source_modified": "2026-12-09T10:49:52.532Z",
+  "source_modified": "2026-12-16T11:59:42.029Z",
   "precision": "month",
   "row_count": 186
  },
@@ -100,8 +100,8 @@
    "muni_no": "105",
    "name": "BIFROST-RIVERTON (MUNICIPALITY)",
    "region": "Interlake",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -188,8 +188,8 @@
    "muni_no": "167",
    "name": "CARTWRIGHT-ROBLIN  (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -204,8 +204,8 @@
    "muni_no": "114",
    "name": "CLANWILLIAM-ERICKSON (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -269,7 +269,7 @@
    "name": "DAUPHIN (RM)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -292,8 +292,8 @@
    "muni_no": "119",
    "name": "DE SALABERRY (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -348,8 +348,8 @@
    "muni_no": "101",
    "name": "ELLICE-ARCHIE (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -373,7 +373,7 @@
    "name": "ETHELBERT (MUNICIPALITY)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -436,8 +436,8 @@
    "muni_no": "142",
    "name": "GLENELLA-LANSDOWNE (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -468,8 +468,8 @@
    "muni_no": "132",
    "name": "GRANDVIEW  (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -500,8 +500,8 @@
    "muni_no": "135",
    "name": "HANOVER (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -604,8 +604,8 @@
    "muni_no": "143",
    "name": "LAKESHORE (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -692,8 +692,8 @@
    "muni_no": "147",
    "name": "MCCREARY (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -716,8 +716,8 @@
    "muni_no": "149",
    "name": "MINITONAS-BOWSMAN (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -732,8 +732,8 @@
    "muni_no": "159",
    "name": "MINTO-ODANAH (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -781,7 +781,7 @@
    "name": "MOSSEY RIVER (MUNICIPALITY)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -860,8 +860,8 @@
    "muni_no": "340",
    "name": "NIVERVILLE (TOWN)",
    "region": "Southeast",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -876,8 +876,8 @@
    "muni_no": "155",
    "name": "NORTH CYPRESS-LANGFORD (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -908,8 +908,8 @@
    "muni_no": "107",
    "name": "OAKVIEW (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-15",
    "cadence_months": 6
   },
   {
@@ -1036,16 +1036,16 @@
    "muni_no": "164",
    "name": "RHINELAND (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
    "muni_no": "181",
    "name": "RIDING MOUNTAIN WEST (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1068,8 +1068,8 @@
    "muni_no": "182",
    "name": "ROBLIN (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1100,8 +1100,8 @@
    "muni_no": "170",
    "name": "ROSEDALE (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1116,8 +1116,8 @@
    "muni_no": "172",
    "name": "ROSSER (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-23",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1204,16 +1204,16 @@
    "muni_no": "189",
    "name": "SPRINGFIELD (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-24",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
    "muni_no": "174",
    "name": "ST ANDREWS (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1317,15 +1317,15 @@
    "name": "SWAN VALLEY WEST (MUNICIPALITY)",
    "region": "West & Parkland",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
    "muni_no": "194",
    "name": "TACHE (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1364,8 +1364,8 @@
    "muni_no": "195",
    "name": "THOMPSON (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1429,15 +1429,15 @@
    "name": "WEST INTERLAKE (RM)",
    "region": "Interlake",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
    "muni_no": "201",
    "name": "WEST ST PAUL (RM)",
    "region": "Winnipeg",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-16",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {
@@ -1492,8 +1492,8 @@
    "muni_no": "183",
    "name": "YELLOWHEAD (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   }
  ]

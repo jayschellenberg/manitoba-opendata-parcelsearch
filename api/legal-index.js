@@ -23,7 +23,7 @@ export const config = {
 };
 
 const RELEASE_URL =
-  'https://github.com/jayschellenberg/manitoba-opendata-parcelsearch/releases/download/data-2026-12-15/legal-index.json';
+  'https://github.com/jayschellenberg/manitoba-opendata-parcelsearch/releases/download/data-2026-12-16/legal-index.json';
 
 export default async function handler() {
   let upstream;
