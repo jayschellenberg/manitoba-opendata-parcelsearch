@@ -151,39 +151,102 @@ function fillLegalCell(td, subject) {
     + 'since — check that the size and boundary describe what actually sold.';
 }
 
+const COLUMNS = 11;
+const uniq = (vals) => [...new Set(vals.filter(Boolean))].join('; ') || '—';
+
+/**
+ * Every parcel in a multi-parcel deal (Jason, 2026-12-16): roll, address,
+ * legal at sale, size and boundary per parcel, the looked-up one marked.
+ * Only parcels in the same municipality's sales list are known here.
+ */
+function dealDetailRow(e) {
+  const tr = document.createElement('tr');
+  tr.className = 'sales-history-deal';
+  tr.hidden = true;
+  const td = document.createElement('td');
+  td.colSpan = COLUMNS;
+  const table = document.createElement('table');
+  table.className = 'sales-history-deal-table';
+  const head = table.createTHead().insertRow();
+  for (const h of ['Roll', 'Address', 'Legal at sale', 'Size at sale', 'Boundary', 'Primary property']) {
+    const th = document.createElement('th');
+    th.textContent = h;
+    head.appendChild(th);
+  }
+  const body = table.createTBody();
+  const subjectRolls = new Set(e.subject.map((m) => m.roll));
+  for (const m of e.parcels) {
+    const row = body.insertRow();
+    const isSubject = subjectRolls.has(m.roll);
+    if (isSubject) row.className = 'is-subject';
+    const cells = [
+      rollText(m.roll) + (isSubject ? ' (this property)' : ''),
+      m.address || '—',
+      null,
+      sizeText(m),
+      m.boundary || '—',
+      m.primaryProperty || '—',
+    ];
+    for (const c of cells) {
+      const cell = row.insertCell();
+      if (c === null) fillLegalCell(cell, [m]);
+      else cell.textContent = c;
+    }
+  }
+  td.appendChild(table);
+  tr.appendChild(td);
+  return tr;
+}
+
+function dealToggle(e, detail) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sales-history-deal-toggle';
+  b.setAttribute('aria-expanded', 'false');
+  const label = (open) => `${e.dealParcels} parcels ${open ? '▾' : '▸'}`;
+  b.textContent = label(false);
+  b.title = `One transaction covering rolls ${e.rolls.map(rollText).join(', ')} — the consideration is for all of them. Click to list each parcel.`;
+  b.addEventListener('click', () => {
+    detail.hidden = !detail.hidden;
+    b.setAttribute('aria-expanded', String(!detail.hidden));
+    b.textContent = label(!detail.hidden);
+  });
+  return b;
+}
+
 function renderRows(entries) {
   const $body = $('sales-history-rows');
   $body.textContent = '';
   for (const e of entries) {
     const tr = document.createElement('tr');
     const s = e.subject;
-    const uniq = (vals) => [...new Set(vals.filter(Boolean))].join('; ') || '—';
+    const multi = e.dealParcels > 1;
+    const detail = multi ? dealDetailRow(e) : null;
     const cells = [
       e.saleDate || '—',
       money(e.consideration),
       e.saleTypeGroup || '—',
       uniq(s.map((m) => m.address)),
-      null, // legal at sale — filled below, it carries the change flag
+      'legal', // carries the change flag
       s.map((m) => rollText(m.roll)).join(', '),
-      e.dealParcels > 1 ? `${e.dealParcels} parcels` : 'single',
+      multi ? 'deal' : 'single',
       uniq(s.map(sizeText).filter((t) => t !== '—')),
       uniq(s.map((m) => m.boundary)),
       uniq(e.parcels.map((m) => m.primaryProperty)),
     ];
-    for (const c of cells) {
+    cells.forEach((c, i) => {
       const td = document.createElement('td');
-      if (c === null) fillLegalCell(td, s);
+      if (i === 4) fillLegalCell(td, s);
+      else if (i === 6 && multi) td.appendChild(dealToggle(e, detail));
       else td.textContent = c;
       tr.appendChild(td);
-    }
+    });
     // N1 ID: each id links to its Report Writer record (new tab).
     const n1Td = document.createElement('td');
     appendN1Links(document, n1Td, e.n1Id);
     tr.appendChild(n1Td);
-    if (e.dealParcels > 1) {
-      tr.title = `One transaction covering rolls ${e.rolls.map(rollText).join(', ')} — the consideration is for all of them.`;
-    }
     $body.appendChild(tr);
+    if (detail) $body.appendChild(detail);
   }
 }
 
