@@ -130,6 +130,27 @@ function sizeText(m) {
   return '—';
 }
 
+/**
+ * The legal description at the sale, and a flag when today's legal is
+ * different (subdivision, consolidation, re-survey…). The comparison was made
+ * in the export (mao-scrape legal_sale_view): the PDF's at-sale legal against
+ * the current assessment roll, ignoring cosmetic differences.
+ */
+function fillLegalCell(td, subject) {
+  const atSale = [...new Set(subject.map((m) => m.legalAtSale).filter(Boolean))];
+  td.textContent = atSale.join('; ') || '—';
+  const changed = subject.filter((m) => m.legalNow);
+  if (!changed.length) return;
+  const now = [...new Set(changed.map((m) => m.legalNow))].join('; ');
+  const flag = document.createElement('span');
+  flag.className = 'sales-history-legal-changed';
+  flag.textContent = `Changed since sale — now ${now}`;
+  td.appendChild(flag);
+  td.title = `The legal description at the sale (${atSale.join('; ') || 'unknown'}) differs from today's `
+    + `assessment roll (${now}). The parcel may have been subdivided, consolidated or re-surveyed `
+    + 'since — check that the size and boundary describe what actually sold.';
+}
+
 function renderRows(entries) {
   const $body = $('sales-history-rows');
   $body.textContent = '';
@@ -142,6 +163,7 @@ function renderRows(entries) {
       money(e.consideration),
       e.saleTypeGroup || '—',
       uniq(s.map((m) => m.address)),
+      null, // legal at sale — filled below, it carries the change flag
       s.map((m) => rollText(m.roll)).join(', '),
       e.dealParcels > 1 ? `${e.dealParcels} parcels` : 'single',
       uniq(s.map(sizeText).filter((t) => t !== '—')),
@@ -150,7 +172,8 @@ function renderRows(entries) {
     ];
     for (const c of cells) {
       const td = document.createElement('td');
-      td.textContent = c;
+      if (c === null) fillLegalCell(td, s);
+      else td.textContent = c;
       tr.appendChild(td);
     }
     // N1 ID: each id links to its Report Writer record (new tab).

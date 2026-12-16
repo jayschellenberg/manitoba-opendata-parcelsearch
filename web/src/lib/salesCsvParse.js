@@ -83,7 +83,21 @@ const HEADER_ALIASES = {
   // crosswalk (mao-scrape DESIGN-N1-CROSSWALK.md). Blank = not matched yet,
   // which the N1 filter uses as its "needs entering into N1" signal.
   n1Id:             ['n1 id', 'n1id', 'n1'],
+  // The legal AT THE SALE (the bi-monthly sales PDF first, MAO's sales grid
+  // as fallback) and today's legal where it no longer matches — for the
+  // Sales history dialog's changed-legal flag (mao-scrape parcel_change_lib.R
+  // legal_sale_view, 2026-12-16). Both sparse: Legal At Sale is blank when it
+  // would only repeat Legal Description; Legal Now is blank unless the legal
+  // changed. "-" holds an empty position in a stacked cell (LEGAL_PLACEHOLDER).
+  legalAtSale:      ['legal at sale', 'legalatsale'],
+  legalNow:         ['legal now', 'legalnow'],
 };
+
+// An empty position inside a stacked Legal At Sale / Legal Now cell. Written
+// as "-" because splitStackedCell drops trailing blank lines, after which a
+// lone remaining value would apply to every parcel of the sale.
+const LEGAL_PLACEHOLDER = '-';
+const unplaceholder = (v) => (v === LEGAL_PLACEHOLDER ? '' : v);
 
 /**
  * Sniff the row delimiter. Tab wins when the first non-empty line
@@ -247,6 +261,8 @@ function recordsFromRows(rows, cols, skipped = null) {
     const changes   = valuesAt(cols.parcelChange);
     const bases     = valuesAt(cols.sizeBasis);
     const n1Ids     = valuesAt(cols.n1Id);
+    const legalsAtSale = valuesAt(cols.legalAtSale);
+    const legalsNow    = valuesAt(cols.legalNow);
 
     const parcels = [];
     for (let k = 0; k < rolls.length; k++) {
@@ -270,6 +286,8 @@ function recordsFromRows(rows, cols, skipped = null) {
         ...(cols.parcelChange   >= 0 ? { parcelChange:   pickValue(changes, k) }   : {}),
         ...(cols.sizeBasis      >= 0 ? { sizeBasis:      pickValue(bases, k) }     : {}),
         ...(cols.n1Id           >= 0 ? { n1Id:           pickValue(n1Ids, k) }     : {}),
+        ...(cols.legalAtSale    >= 0 ? { legalAtSale: unplaceholder(pickValue(legalsAtSale, k)) } : {}),
+        ...(cols.legalNow       >= 0 ? { legalNow:    unplaceholder(pickValue(legalsNow, k)) }    : {}),
       });
     }
     if (parcels.length === 0) {

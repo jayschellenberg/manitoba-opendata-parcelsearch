@@ -8650,7 +8650,16 @@ body.phone .topbar-title .app-build { display: none; }
 }
 .sales-history-lookup button { flex: 0 0 auto; }
 .sales-history-table td:nth-child(4),
-.sales-history-table td:nth-child(9) { white-space: normal; min-width: 160px; }
+.sales-history-table td:nth-child(5),
+.sales-history-table td:nth-child(10) { white-space: normal; min-width: 160px; }
+/* Legal description changed since the sale (salesHistoryDialog.js fillLegalCell). */
+.sales-history-legal-changed {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b91c1c;
+}
 #sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
 #sales-history-choices[hidden] { display: none; }
 #sales-history-mao { white-space: nowrap; }

@@ -72,3 +72,36 @@ assert.equal(new Date(span.min).getFullYear(), 2015);
 assert.equal(new Date(span.max).getFullYear(), 2023);
 
 console.log('salesHistory.test.js: all assertions passed');
+
+// Legal at sale + changed-legal flag (2026-12-16). Sparse export columns:
+// Legal At Sale blank = same as Legal Description; Legal Now blank = unchanged;
+// "-" holds an empty position in a stacked cell.
+{
+  const NL = '\n';
+  const legalCsv = [
+    'Sale Date,Consideration,Municipality,Roll Number,Street Address,Legal Description,Primary Property,Legal At Sale,Legal Now',
+    // grid already shows the new plan; the PDF legal is what sold
+    '2018-12-06,"$500,000",RM OF ARGYLE,107100.000,,1--640947,,NE26-4-14W,1--640947',
+    // unchanged single parcel: both cells blank
+    '2020-01-01,"$10,000",RM OF ARGYLE,200.000,,LOT 7,,,',
+    // two-parcel deal, only the first changed: placeholder keeps parcel 2 clean
+    `2021-03-03,"$90,000",RM OF ARGYLE,"300.000${NL}400.000",,"LOT 3${NL}LOT 4",,,"LOT 3A${NL}-"`,
+  ].join('\n');
+  const recs = parseSalesCsv(legalCsv);
+  const h1 = salesHistoryFor(recs, ['107100'], helpers);
+  assert.equal(h1[0].subject[0].legalAtSale, 'NE26-4-14W');
+  assert.equal(h1[0].subject[0].legalNow, '1--640947');
+  const h2 = salesHistoryFor(recs, ['200'], helpers);
+  assert.equal(h2[0].subject[0].legalAtSale, 'LOT 7');   // falls back to Legal Description
+  assert.equal(h2[0].subject[0].legalNow, '');
+  const h3 = salesHistoryFor(recs, ['400'], helpers);
+  assert.equal(h3[0].subject[0].legalAtSale, 'LOT 4');
+  assert.equal(h3[0].subject[0].legalNow, '');            // "-" is not a change
+  assert.equal(salesHistoryFor(recs, ['300'], helpers)[0].subject[0].legalNow, 'LOT 3A');
+  // an older shard without the columns: listing legal, no change claimed
+  assert.equal(records[0].legalAtSale, undefined);
+  const old = salesHistoryFor(records, ['100'], helpers)[0].subject[0];
+  assert.equal(old.legalAtSale, 'LOT 1');
+  assert.equal(old.legalNow, '');
+}
+console.log('salesHistory legal-at-sale tests passed');

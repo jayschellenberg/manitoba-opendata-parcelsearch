@@ -70,6 +70,12 @@ function memberOf(rec, canonicalRoll) {
     roll: canonicalRoll(rec.rollNumber),
     address: String(rec.streetAddress || '').trim(),
     legal: String(rec.legalDescription || '').trim(),
+    // The legal as at the sale (PDF first; blank column = same as Legal
+    // Description) and today's legal when it differs — '' when unchanged or
+    // unknown. Older shards carry neither column: the at-sale legal falls
+    // back to the listing's, and no change is claimed.
+    legalAtSale: String(rec.legalAtSale || rec.legalDescription || '').trim(),
+    legalNow: String(rec.legalNow || '').trim(),
     primaryProperty: String(rec.primaryProperty || '').trim(),
     isPrimary: !!rec.isPrimary,
     acres: size.acres,
