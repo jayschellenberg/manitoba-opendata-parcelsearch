@@ -226,7 +226,7 @@ export function initParcelListImport({
 
   function validate() {
     if (!$mapWarn || !$resolve) return;
-    const msg = validateMapping(mapping);
+    const msg = validateMapping(mapping, parsed);
     // Also flag duplicate field types — applyMapping will surface
     // them anyway, but the modal can warn before resolve too.
     const types = mapping.filter((t) => t && t !== 'ignore');
@@ -463,7 +463,7 @@ function isRecognizedSalesExport(parsed, mapping) {
   for (const t of mapping) if (t && t !== 'ignore') counts[t] = (counts[t] || 0) + 1;
   if (counts.muniName !== 1 || counts.roll !== 1) return false;   // muni-name + roll signature
   if (Object.values(counts).some((n) => n > 1)) return false;     // no field mapped twice
-  return validateMapping(mapping) == null;                        // overall mapping valid
+  return validateMapping(mapping, parsed) == null;                // overall mapping valid
 }
 
 function flashWarn(btn, msg) {

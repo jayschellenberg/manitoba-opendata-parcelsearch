@@ -478,6 +478,54 @@ await test('mixed lists keep rolls on the roll path and quarters on the STR path
   assert.equal(out.notices.length, 1);
 });
 
+// ---- LINC rows ---------------------------------------------------
+//
+// The parser splits a LINC in the Roll # column into roll + muniNo and
+// tags the row with linc / lincMuniNo. Such a row resolves with no lookup.
+
+await test('a LINC row resolves from its own municipality number, no lookup', async () => {
+  let lookups = 0;
+  const rows = [
+    { ...makeRow({ roll: '218600.000', muniNo: 410, lineNo: 1 }), linc: '410R218600000', lincMuniNo: 410 },
+    { ...makeRow({ roll: '707400.000', muniNo: 168, lineNo: 2 }), linc: '168R707400000', lincMuniNo: 168 },
+  ];
+  const out = await resolveParcelList(rows, {
+    lookupRollSet: (r) => { lookups++; return lookup(r); },
+    lookupStrSet: lookupStr,
+  });
+  assert.equal(lookups, 0);
+  assert.equal(out.unresolved.length, 0);
+  assert.deepEqual(out.parcelKeys, [
+    { muni_no: 410, roll_no_txt: '218600.000' },
+    { muni_no: 168, roll_no_txt: '707400.000' },
+  ]);
+  assert.deepEqual(out.resolved.map((r) => r.via), ['linc', 'linc']);
+});
+
+await test('a Muni # that disagrees with the LINC leaves the row unresolved', async () => {
+  const rows = [
+    { ...makeRow({ roll: '218600.000', muniNo: 275, lineNo: 1 }), linc: '410R218600000', lincMuniNo: 410 },
+  ];
+  const out = await resolveParcelList(rows, { lookupRollSet: lookup, lookupStrSet: lookupStr });
+  assert.equal(out.resolved.length, 0);
+  assert.equal(out.parcelKeys.length, 0);
+  assert.equal(out.unresolved.length, 1);
+  assert.match(out.unresolved[0].reason, /410R218600000 is municipality 410, but the row's Muni # is 275/);
+});
+
+await test('LINC rows and plain-roll rows resolve side by side', async () => {
+  const rows = [
+    { ...makeRow({ roll: '218600.000', muniNo: 410, lineNo: 1 }), linc: '410R218600000', lincMuniNo: 410 },
+    makeRow({ roll: '218600.000', legal: 'NW26-2-13E', lineNo: 2 }),
+  ];
+  const out = await resolveParcelList(rows, { lookupRollSet: lookup, lookupStrSet: lookupStr });
+  assert.equal(out.unresolved.length, 0);
+  assert.deepEqual(out.parcelKeys, [
+    { muni_no: 410, roll_no_txt: '218600.000' },
+    { muni_no: 275, roll_no_txt: '218600.000' },
+  ]);
+});
+
 // ---- summary ----------------------------------------------------
 
 const fails = results.filter((r) => r.status === 'fail');

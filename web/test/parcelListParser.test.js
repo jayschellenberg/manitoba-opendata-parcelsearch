@@ -688,6 +688,78 @@ await test('gridStrToken emits the derived-index encoding, zero-stripped', async
   assert.equal(gridStrToken(null), '');
 });
 
+// ---------- LINC in the Roll # column ----------
+//
+// A LINC is the municipality number, R, then the nine-digit roll
+// ("168R707400000" = municipality 168, roll 707400.000). It names its own
+// municipality, so a list of LINCs needs no second column.
+
+console.log('\nLINC in the Roll # column');
+
+await test('a headerless single column of LINCs is the roll column', () => {
+  const p = parseParcelList('168R707400000\n102R107100000\n353R190240000');
+  assert.equal(p.headers, null);
+  assert.deepEqual(p.guesses, ['roll']);
+  assert.equal(validateMapping(p.guesses, p), null);
+});
+
+await test('a LINC header names the roll column', () => {
+  const p = parseParcelList('LINC\n168R707400000\n102R107100000');
+  assert.deepEqual(p.headers, ['LINC']);
+  assert.deepEqual(p.guesses, ['roll']);
+  assert.equal(validateMapping(p.guesses, p), null);
+});
+
+await test('a column mixing LINCs and plain rolls is still the roll column', () => {
+  const p = parseParcelList('168R707400000\n218600\n102R107100000');
+  assert.deepEqual(p.guesses, ['roll']);
+  assert.equal(validateMapping(p.guesses, p), null);
+});
+
+await test('a roll column of plain rolls alone still needs another identifier', () => {
+  const p = parseParcelList('Roll\n218600\n219000');
+  assert.deepEqual(p.guesses, ['roll']);
+  const msg = validateMapping(p.guesses, p);
+  assert.ok(msg && msg.includes('Muni'), `expected an error, got: ${msg}`);
+  // …and without the parsed columns the old rule is unchanged.
+  assert.ok(validateMapping(['roll', 'ignore']) != null);
+});
+
+await test('applyMapping splits a LINC into its roll and municipality number', () => {
+  const p = parseParcelList('168R707400000\n102r000050000\n218600');
+  const { rows } = applyMapping(p, ['roll'], { canonicalRoll });
+  assert.equal(rows[0].roll, '707400.000');
+  assert.equal(rows[0].muniNo, 168);
+  assert.equal(rows[0].linc, '168R707400000');
+  assert.equal(rows[0].lincMuniNo, 168);
+  // Lower-case r, left-padded roll.
+  assert.equal(rows[1].roll, '50.000');
+  assert.equal(rows[1].muniNo, 102);
+  assert.equal(rows[1].linc, '102R000050000');
+  // A plain roll keeps exactly the row shape it always had.
+  assert.equal(rows[2].roll, '218600.000');
+  assert.equal(rows[2].muniNo, null);
+  assert.equal('linc' in rows[2], false);
+  assert.equal('lincMuniNo' in rows[2], false);
+});
+
+await test('a supplied Muni # is kept beside the LINC, so a mismatch can be seen', () => {
+  const p = parseParcelList('Roll\tMuni #\n168R707400000\t168\n168R707400000\t275');
+  assert.deepEqual(p.guesses, ['roll', 'muni']);
+  const { rows } = applyMapping(p, p.guesses, { canonicalRoll });
+  assert.equal(rows[0].muniNo, 168);
+  assert.equal(rows[0].lincMuniNo, 168);
+  assert.equal(rows[1].muniNo, 275);       // what the row said
+  assert.equal(rows[1].lincMuniNo, 168);   // what the LINC says
+});
+
+await test('a short roll part is not a LINC and stays an ordinary cell', () => {
+  const p = parseParcelList('Roll\tMuni #\n168R7074\t168');
+  const { rows } = applyMapping(p, p.guesses, { canonicalRoll });
+  assert.equal('linc' in rows[0], false);
+  assert.equal(rows[0].roll, '168R7074');
+});
+
 const fails = results.filter((r) => r.status === 'fail');
 console.log(`\n${results.length - fails.length}/${results.length} passed`);
 if (fails.length > 0) {

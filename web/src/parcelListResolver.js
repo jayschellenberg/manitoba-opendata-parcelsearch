@@ -3,7 +3,11 @@
  * lib/parcelListParser.js and emits parcelKeys ({muni_no, roll_no_txt})
  * for the existing searchParcels() path. Resolution priority per row:
  *
- *   1. muniNo supplied — trusted as-is, no lookup
+ *   1. muniNo supplied — trusted as-is, no lookup. A LINC in the Roll #
+ *      column ("168R707400000") supplies it too: the parser has already
+ *      split it into roll 707400.000 and muniNo 168. A Muni # column that
+ *      names a different municipality than the LINC is a contradiction and
+ *      the row is left unresolved, never guessed.
  *   2. muniName supplied — reconciled to a muni_no via the injected
  *      resolveMuniNames (Roll Entry name lookup); the sales-export shape
  *   3. title supplied — match against legal-index candidates by roll
@@ -138,12 +142,19 @@ export async function resolveParcelList(rows, opts = {}) {
       unresolved.push({ ...row, reason: 'Row has no roll # and no section-township-range legal (e.g. NE27-7-4E) — cannot resolve to a parcel' });
       continue;
     }
+    if (row.linc && Number.isFinite(row.muniNo) && row.muniNo !== row.lincMuniNo) {
+      unresolved.push({
+        ...row,
+        reason: `LINC ${row.linc} is municipality ${row.lincMuniNo}, but the row's Muni # is ${row.muniNo}`,
+      });
+      continue;
+    }
     if (Number.isFinite(row.muniNo)) {
       resolved.push({
         lineNo: row.lineNo,
         muniNo: row.muniNo,
         roll: row.roll,
-        via: 'muni-supplied',
+        via: row.linc ? 'linc' : 'muni-supplied',
         site: row.site ?? null,
         raw: row.raw,
       });

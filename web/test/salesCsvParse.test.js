@@ -12,7 +12,7 @@
 
 import assert from 'node:assert/strict';
 // (MAO-export column tests are appended at the end of this file.)
-import { parseSalesCsv, splitStackedCell } from '../src/lib/salesCsvParse.js';
+import { parseSalesCsv, parseSalesCsvWithReport, splitStackedCell } from '../src/lib/salesCsvParse.js';
 
 const results = [];
 function test(name, fn) {
@@ -508,6 +508,74 @@ test('a single stacked value applies to every parcel', () => {
   const recs = parseSalesCsv(csv);
   assert.equal(recs.length, 2);
   assert.ok(recs.every((r) => r.saleTypeGroup === 'FARM BARE LAND'));
+});
+
+// ---- LINC in the Roll Number column (opt-in) ----------------------
+//
+// "102R107100000" is municipality 102, roll 107100.000. Only the Sales
+// Analysis upload/paste asks for it (acceptLinc); every other caller must
+// keep getting exactly the records it always did.
+
+console.log('\nLINC in the Roll Number column');
+
+const LINC_ROWS = HEADER + '\n'
+  + 'Dec 30, 2025\t$100,000\t\t102R107100000\t1 MAIN ST\tNE26-4-14W\tLAND\n'
+  + 'Dec 29, 2025\t$200,000\tRM OF ARGYLE\t102R000050000\t\t\tLAND\n'
+  + 'Dec 28, 2025\t$300,000\tRM OF ARGYLE\t107100\t\t\tLAND\n';
+
+test('without acceptLinc nothing changes: a LINC with no municipality is dropped', () => {
+  const { records, skipped } = parseSalesCsvWithReport(LINC_ROWS);
+  assert.equal(records.length, 2);
+  assert.equal(skipped.length, 1);
+  assert.equal(records[0].rollNumber, '102R000050000');   // left exactly as typed
+  assert.equal('linc' in records[0], false);
+  assert.deepEqual(parseSalesCsv(LINC_ROWS), records);
+});
+
+test('acceptLinc: a LINC becomes its roll and carries its municipality number', () => {
+  const { records, skipped } = parseSalesCsvWithReport(LINC_ROWS, { acceptLinc: true });
+  assert.equal(skipped.length, 0);
+  assert.equal(records.length, 3);
+  assert.equal(records[0].rollNumber, '107100.000');
+  assert.equal(records[0].municipality, '');
+  assert.equal(records[0].linc, '102R107100000');
+  assert.equal(records[0].lincMuniNo, 102);
+  assert.equal(records[0].saleDate, 'Dec 30, 2025');
+  assert.equal(records[0].legalDescription, 'NE26-4-14W');
+  // Left-padded roll, municipality also typed: both kept for the caller to compare.
+  assert.equal(records[1].rollNumber, '50.000');
+  assert.equal(records[1].municipality, 'RM OF ARGYLE');
+  assert.equal(records[1].lincMuniNo, 102);
+  // A plain roll keeps exactly the record shape it always had.
+  assert.equal(records[2].rollNumber, '107100');
+  assert.equal('linc' in records[2], false);
+  assert.equal('lincMuniNo' in records[2], false);
+});
+
+test('acceptLinc: the Municipality column may be absent when rolls are LINCs', () => {
+  const csv = 'Sale Date,Consideration,Roll Number\n'
+    + '2025-12-30,100000,102R107100000\n'
+    + '2025-12-29,200000,107100\n';
+  // Default: no Municipality column means no sales table at all.
+  assert.deepEqual(parseSalesCsvWithReport(csv), { records: [], skipped: [] });
+  const { records, skipped } = parseSalesCsvWithReport(csv, { acceptLinc: true });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].linc, '102R107100000');
+  assert.equal(records[0].rollNumber, '107100.000');
+  // The plain roll has no municipality from anywhere, so it is reported, not kept.
+  assert.equal(skipped.length, 1);
+  assert.equal(skipped[0].rollNumber, '107100');
+});
+
+test('acceptLinc: a stacked multi-parcel sale of LINCs is one group', () => {
+  const csv = 'Sale Date,Consideration,Municipality,Roll Number\n'
+    + '2025-12-30,500000,,"102R107100000\n353R190240000"\n';
+  const { records } = parseSalesCsvWithReport(csv, { acceptLinc: true });
+  assert.equal(records.length, 2);
+  assert.deepEqual(records.map((r) => r.lincMuniNo), [102, 353]);
+  assert.deepEqual(records.map((r) => r.rollNumber), ['107100.000', '190240.000']);
+  assert.equal(records[0].groupId, records[1].groupId);
+  assert.equal(records[1].consideration, '500000');
 });
 
 const fails = results.filter((r) => r.status === 'fail');

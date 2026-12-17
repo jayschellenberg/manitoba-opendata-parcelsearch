@@ -8018,11 +8018,14 @@ async function handleSalesUpload(file) {
     // Cache this CSV for the Recent uploads picker — only when the
     // text actually parsed to records (failed parses skip the cache
     // entirely so a malformed file doesn't pollute the history).
-    const { records, skipped: parserSkipped } = parseSalesCsvWithReport(text);
+    const { records, skipped: parserSkipped } = parseSalesCsvWithReport(text, { acceptLinc: true });
+    // A LINC in the Roll Number column: fill in the municipality it names
+    // before anything below groups, dedupes or lists the records by name.
+    await nameLincSalesRecords(records);
     // The fallback source for the Sales history dialog (no database imported).
     loadedSalesRecords = records;
     if (records.length === 0) {
-      setCount('No usable rows in CSV. Expecting Roll Number + Municipality columns.');
+      setCount('No usable rows in CSV. Expecting Roll Number + Municipality columns (a LINC in Roll Number needs no Municipality).');
       return;
     }
     rememberUpload(fileName, text);
@@ -8041,13 +8044,26 @@ async function handleSalesUpload(file) {
     const knownMuniNames = $municipality
       ? Array.from($municipality.options).map((o) => o.value).filter(Boolean)
       : [];
+    // Roll Entry spells eight names with a doubled space ("ROSSBURN
+    // (MUNICIPALITY)", HAMIOTA, RIVERDALE, …) and searchParcels matches the
+    // name exactly, while normalizeMuniFromCsv collapses whitespace. Without
+    // this map back to the dropdown's own spelling, every sale in those
+    // municipalities came back "Roll # not found".
+    const squashMuniName = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    const exactMuniName = new Map(knownMuniNames.map((n) => [squashMuniName(n), n]));
     const unmatchedRecords = [];
     for (const r of records) {
+      if (r.lincProblem) {
+        // Shown as typed: the LINC is what the user can find in their sheet.
+        unmatchedRecords.push({ ...r, rollNumber: r.linc, reason: r.lincProblem });
+        continue;
+      }
       if (!r.rollNumber || !r.municipality) {
         unmatchedRecords.push({ ...r, reason: 'Roll # or Municipality blank in CSV row' });
         continue;
       }
       let muni = normalizeMuniFromCsv(r.municipality);
+      if (muni) muni = exactMuniName.get(squashMuniName(muni)) || muni;
       if (!muni) {
         // MAO's Northern Affairs names ("HARWILL-NORTHERN AFFAIRS ACT",
         // "MUNICIPAL AND NORTHERN RELATIONS") — see northernMuniCandidates.
@@ -10474,6 +10490,45 @@ function filterFcForChanged(fc, isChanged) {
     type: 'FeatureCollection',
     features: fc.features.filter((f) => isChanged(f.properties || {})),
   };
+}
+
+/**
+ * Sales records whose Roll Number was a LINC (parseSalesCsvWithReport with
+ * acceptLinc) carry `lincMuniNo` and may have no Municipality. Fill the
+ * name in from the number, in the dropdown's own spelling, so the record
+ * reads like any other from here on. Mutates the records.
+ *
+ * The LINC decides: a blank or unreadable Municipality is replaced by the
+ * LINC's. A Municipality that reads as a DIFFERENT one is a contradiction;
+ * the record gets `lincProblem` and is listed as unmatched with that reason,
+ * never looked up as the same roll number in the wrong place.
+ */
+async function nameLincSalesRecords(records) {
+  const lincRecs = (records || []).filter((r) => r && r.lincMuniNo != null);
+  if (lincRecs.length === 0) return;
+  const muniFeats = await municipalityFeatures().catch(() => []);
+  const squash = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const noByName = new Map();
+  for (const f of muniFeats) {
+    const no = Number(f?.properties?.MUNI_NO);
+    const name = squash(f?.properties?.MUNI_LIST_NAME_WITH_TYPE);
+    if (name && Number.isFinite(no)) noByName.set(name, no);
+  }
+  for (const r of lincRecs) {
+    const name = findMunicipality(muniFeats, r.lincMuniNo)?.properties?.MUNI_LIST_NAME_WITH_TYPE || '';
+    if (!name) {
+      r.lincProblem = muniFeats.length === 0
+        ? `${r.linc}: the municipality list did not load, so the LINC could not be placed`
+        : `${r.linc}: no municipality is numbered ${r.lincMuniNo}`;
+      continue;
+    }
+    const givenNo = r.municipality ? noByName.get(squash(normalizeMuniFromCsv(r.municipality))) : undefined;
+    if (givenNo != null && givenNo !== r.lincMuniNo) {
+      r.lincProblem = `${r.linc} is in ${squash(name)}, not ${squash(r.municipality)}`;
+      continue;
+    }
+    r.municipality = name;
+  }
 }
 
 /** Convert a CSV-style muni string ('CITY OF WINKLER', 'RM OF
@@ -20542,9 +20597,15 @@ function adoptSubjectFeature(feat, raw, muni, { quiet = false, note = 'Distance 
  * re-stamp distances onto the current CSV row set. Surfaces failures
  * via setCount() so the user sees what went wrong (bad roll, wrong
  * muni, etc.) without opening the console.
+ *
+ * A LINC ("168R707400000") names its own municipality, so it is looked up
+ * as typed and the dropdown is not consulted. That dropdown only lists the
+ * municipalities in the current import; a subject outside them could not be
+ * picked there at all, which is exactly the case a LINC is typed for.
  */
 async function applySubjectFromInput() {
   const raw = $subjectRoll?.value?.trim();
+  const linc = parseLinc(raw);
   // Pick the muni for the subject in priority order:
   //   1. The inline subject-muni dropdown when visible (multi-muni
   //      uploads — user explicitly picks which matched muni)
@@ -20564,19 +20625,33 @@ async function applySubjectFromInput() {
     setCount('Subject: enter a roll number first.');
     return;
   }
-  if (!muni) {
-    setCount('Subject: pick a municipality before setting a subject roll.');
+  if (!muni && !linc) {
+    setCount('Subject: pick a municipality before setting a subject roll, or enter a LINC (168R707400000).');
     return;
   }
   $subjectApply.disabled = true;
   const prevLabel = $subjectApply.textContent;
   $subjectApply.textContent = '…';
   try {
-    const fc = await searchParcels({ municipality: muni, roll: raw });
+    const fc = linc
+      ? await searchParcels({ municipality: '', roll: linc.linc })
+      : await searchParcels({ municipality: muni, roll: raw });
     const feat = fc?.features?.[0];
     if (!feat) {
-      setCount(`Subject: roll ${raw} not found in ${muni}.`);
+      setCount(linc
+        ? `Subject: LINC ${linc.linc} not found (municipality ${linc.muniNo}, roll ${displayRoll(linc.roll)}).`
+        : `Subject: roll ${raw} not found in ${muni}.`);
       return;
+    }
+    if (linc) {
+      // The municipality the LINC landed in, for the status line, and for the
+      // dropdown when it is one of its choices, so a plain roll typed next is
+      // read against the same place.
+      const found = String(feat.properties?.Muni_Name_With_Typ || '');
+      if (found && $subjectMuni && [...$subjectMuni.options].some((o) => o.value === found)) {
+        $subjectMuni.value = found;
+      }
+      muni = found.replace(/\s+/g, ' ').trim() || `municipality ${linc.muniNo}`;
     }
     // Stamp _isSubject so the shared popup builder can flag the row
     // with the "Subject parcel" header instead of a sales-style line.

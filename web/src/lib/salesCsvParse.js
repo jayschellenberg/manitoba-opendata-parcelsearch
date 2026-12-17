@@ -44,6 +44,7 @@
  */
 
 import { tokenizeRows, tokenizeRowsFixedWidth } from './delimitedRows.js';
+import { parseLinc } from './linc.js';
 
 /**
  * Header aliases per field — both human-readable ("Sale Date") and
@@ -114,8 +115,11 @@ export function detectSalesDelimiter(text) {
  * Locate each field's column from the header row. Returns null when the
  * two required columns (Roll Number, Municipality) aren't both present —
  * without them no row can be resolved to a parcel.
+ *
+ * With `acceptLinc` the Municipality column may be absent: a LINC in the
+ * Roll Number column names its own municipality (see recordsFromRows).
  */
-function mapSalesColumns(headerRow) {
+function mapSalesColumns(headerRow, { acceptLinc = false } = {}) {
   const header = (headerRow || []).map((c) => String(c || '').trim().toLowerCase());
   const idx = (names) => {
     for (const n of names) {
@@ -126,7 +130,8 @@ function mapSalesColumns(headerRow) {
   };
   const cols = {};
   for (const [field, names] of Object.entries(HEADER_ALIASES)) cols[field] = idx(names);
-  if (cols.rollNumber < 0 || cols.municipality < 0) return null;
+  if (cols.rollNumber < 0) return null;
+  if (cols.municipality < 0 && !acceptLinc) return null;
   return cols;
 }
 
@@ -229,8 +234,15 @@ function pickValue(values, k) {
  * Turn tokenized rows into per-parcel records. Shared by both the naive
  * and the reassembled tokenization so parseSalesCsv can score them
  * against each other.
+ *
+ * `acceptLinc`: a Roll Number cell holding a LINC ("168R707400000" =
+ * municipality 168, roll 707400.000) becomes that roll, and the record
+ * carries `linc` and `lincMuniNo`. Such a record is kept even with a blank
+ * Municipality; the caller fills the name in from the number. Off by
+ * default, so every caller that has not asked for it gets exactly the
+ * records it always did.
  */
-function recordsFromRows(rows, cols, skipped = null) {
+function recordsFromRows(rows, cols, skipped = null, { acceptLinc = false } = {}) {
   const out = [];
   let groupCounter = 0;
   let currentGroup = null;
@@ -266,15 +278,17 @@ function recordsFromRows(rows, cols, skipped = null) {
 
     const parcels = [];
     for (let k = 0; k < rolls.length; k++) {
-      const rollNumber  = rolls[k] || '';
+      const linc = acceptLinc ? parseLinc(rolls[k]) : null;
+      const rollNumber  = linc ? linc.roll : (rolls[k] || '');
       const municipality = pickValue(munis, k);
       // Same guard as before the multi-parcel work: a record with no
       // roll or no municipality can't be resolved, so it never enters
-      // the record list.
-      if (!rollNumber || !municipality) continue;
+      // the record list. A LINC is its own municipality.
+      if (!rollNumber || (!municipality && !linc)) continue;
       parcels.push({
         municipality,
         rollNumber,
+        ...(linc ? { linc: linc.linc, lincMuniNo: linc.muniNo } : {}),
         streetAddress:    pickValue(addresses, k),
         legalDescription: pickValue(legals, k),
         primaryProperty:  pickValue(primaries, k),
@@ -341,16 +355,20 @@ function recordsFromRows(rows, cols, skipped = null) {
  * parseSalesCsvWithReport returns `{records, skipped}`, where `skipped` lists
  * the non-blank rows that produced no record (`line` is the row's position in
  * whichever tokenization won), so an upload can say what it left out.
+ *
+ * `opts.acceptLinc` (default false) reads a LINC in the Roll Number column;
+ * see recordsFromRows. Only the Sales Analysis upload/paste asks for it.
  */
-export function parseSalesCsvWithReport(text) {
+export function parseSalesCsvWithReport(text, opts = {}) {
+  const acceptLinc = opts.acceptLinc === true;
   const delimiter = detectSalesDelimiter(text);
   const naiveRows = tokenizeRows(text, delimiter);
   if (naiveRows.length < 2) return { records: [], skipped: [] };
-  const cols = mapSalesColumns(naiveRows[0]);
+  const cols = mapSalesColumns(naiveRows[0], { acceptLinc });
   if (!cols) return { records: [], skipped: [] };
 
   let skipped = [];
-  let records = recordsFromRows(naiveRows, cols, skipped);
+  let records = recordsFromRows(naiveRows, cols, skipped, { acceptLinc });
 
   // Ragged output — some row narrower than the header — has two possible
   // causes, and they want opposite fixes:
@@ -370,7 +388,7 @@ export function parseSalesCsvWithReport(text) {
     const wideRows = tokenizeRowsFixedWidth(text, delimiter, width);
     if (wideRows.length >= 2) {
       const sk = [];
-      const reassembled = recordsFromRows(wideRows, cols, sk);
+      const reassembled = recordsFromRows(wideRows, cols, sk, { acceptLinc });
       if (reassembled.length > records.length) { records = reassembled; skipped = sk; }
     }
 
@@ -386,7 +404,7 @@ export function parseSalesCsvWithReport(text) {
       const anchoredRows = tokenizeRowsDateAnchored(text, delimiter);
       if (anchoredRows.length >= 2) {
         const sk = [];
-        const anchored = recordsFromRows(anchoredRows, cols, sk);
+        const anchored = recordsFromRows(anchoredRows, cols, sk, { acceptLinc });
         if (anchored.length > records.length) { records = anchored; skipped = sk; }
       }
     }

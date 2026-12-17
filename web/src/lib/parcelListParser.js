@@ -1,7 +1,7 @@
 /*
  * Parser for parcel-list imports. Accepts a tab / comma / space
  * separated paste or CSV/TSV upload of columns drawn from:
- *   - Roll #
+ *   - Roll #  (or a LINC, "168R707400000", which names its own municipality)
  *   - Muni #  (numeric assessment code)
  *   - Municipality (name)  (e.g. "RM OF SPRINGFIELD" — sales-export shape)
  *   - Legal description (grid or lot-block-plan form)
@@ -27,6 +27,7 @@
  */
 
 import { tokenizeRows, tokenizeRowsFixedWidth } from './delimitedRows.js';
+import { parseLinc } from './linc.js';
 
 // ---- regexes ------------------------------------------------------
 
@@ -58,7 +59,7 @@ const TITLE_DECORATED_RE = /^(CT\s*\d+(\/\d+)?|\d+\/\d+)$/i;
  * cell content decides between a numeric code and a name.
  */
 const HEADER_PATTERNS = {
-  roll:  /^(rolls?|roll\s*#s?|roll\s*nos?\.?|roll\s*num(ber)?s?|roll_no(_txt)?)$/i,
+  roll:  /^(rolls?|roll\s*#s?|roll\s*nos?\.?|roll\s*num(ber)?s?|roll_no(_txt)?|lincs?)$/i,
   muniName: /^(muni(cipality)?\s*name)$/i,
   muni:  /^(munis?|muni\s*#|muni\s*nos?\.?|muni\s*num(ber)?|muni\s*code|muni_no|municipality|municipality\s*#|municipality\s*nos?\.?|municipality\s*num(ber)?|municipality\s*code)$/i,
   legal: /^(legal|legal_?\s*desc|legal_?\s*description|description|leg\s*desc|qq|qs)$/i,
@@ -300,6 +301,9 @@ function cellShape(cell) {
   if (looksLikeMuniName(c)) return 'muniName';
   // Decorated title (has CT prefix or /N suffix).
   if (TITLE_DECORATED_RE.test(c)) return 'title';
+  // LINC ("168R707400000"): municipality number, R, nine-digit roll. No
+  // other column's values read like one.
+  if (parseLinc(c)) return 'linc';
   // Pure integer — bucket by digit count.
   if (/^\d+$/.test(c)) {
     if (c.length <= 4) return 'numSmall'; // muni candidate
@@ -319,7 +323,7 @@ function cellShape(cell) {
 function guessColumnType(columnCells, headerCell) {
   const hdrHint = headerToFieldType(headerCell);
 
-  const tally = { empty: 0, legal: 0, title: 0, muniName: 0, numSmall: 0, numMed: 0, numOther: 0, other: 0 };
+  const tally = { empty: 0, legal: 0, title: 0, muniName: 0, linc: 0, numSmall: 0, numMed: 0, numOther: 0, other: 0 };
   for (const c of columnCells) {
     const k = cellShape(c);
     tally[k] = (tally[k] || 0) + 1;
@@ -348,6 +352,10 @@ function guessColumnType(columnCells, headerCell) {
   if (tally.muniName / nonEmpty >= 0.6) return 'muniName';
   if (tally.legal / nonEmpty >= 0.6) return 'legal';
   if (tally.title / nonEmpty >= 0.6) return 'title';
+
+  // LINCs are rolls. A column that mixes them with plain rolls is still the
+  // roll column; the plain ones resolve the way they always have.
+  if (tally.linc > 0 && (tally.linc + tally.numSmall + tally.numMed) / nonEmpty >= 0.6) return 'roll';
 
   if ((tally.numSmall + tally.numMed) / nonEmpty >= 0.6) {
     const distinct = new Set(columnCells.filter(Boolean)).size;
@@ -547,6 +555,11 @@ export function parseParcelList(text) {
  * Roll is canonicalized via the injected canonicalRoll helper (kept
  * as an injection point so this module stays free of arcgis.js
  * imports — easier to unit-test).
+ *
+ * A LINC in the Roll # column ("168R707400000") is split into its roll and
+ * its municipality number: the row gets `roll` 707400.000 and, when no
+ * Muni # was supplied, `muniNo` 168. Such a row also carries `linc` and
+ * `lincMuniNo`, so the resolver can tell a supplied Muni # that disagrees.
  */
 export function applyMapping(parsed, mapping, { canonicalRoll } = {}) {
   const issues = [];
@@ -579,9 +592,12 @@ export function applyMapping(parsed, mapping, { canonicalRoll } = {}) {
     const siteRaw = get('site');
 
     const cleanRoll = cleanCell(rollRaw);
-    const roll = cleanRoll && canonicalRoll ? canonicalRoll(cleanRoll) : cleanRoll;
+    const linc = parseLinc(cleanRoll);
+    const rollText = linc ? linc.roll : cleanRoll;
+    const roll = rollText && canonicalRoll ? canonicalRoll(rollText) : rollText;
     const muniDigits = cleanCell(muniRaw).replace(/[^\d]/g, '');
-    const muniNo = muniDigits ? Number(muniDigits) : null;
+    const suppliedMuniNo = muniDigits ? Number(muniDigits) : null;
+    const muniNo = suppliedMuniNo ?? (linc ? linc.muniNo : null);
     const muniName = cleanCell(muniNameRaw) || null;
     const legal = legalRaw ? parseLegalToken(legalRaw) : null;
     const title = cleanCell(titleRaw);
@@ -595,6 +611,8 @@ export function applyMapping(parsed, mapping, { canonicalRoll } = {}) {
       legal,
       title,
       site,
+      // Only on a LINC row, so every other row keeps the shape it always had.
+      ...(linc ? { linc: linc.linc, lincMuniNo: linc.muniNo } : {}),
       raw: { roll: rollRaw, muni: muniRaw, muniName: muniNameRaw, legal: legalRaw, title: titleRaw, site: siteRaw },
     });
   }
@@ -602,16 +620,27 @@ export function applyMapping(parsed, mapping, { canonicalRoll } = {}) {
   return { rows, issues };
 }
 
+/** Does the column mapped to Roll # hold at least one LINC? */
+function rollColumnHasLinc(mapping, parsed) {
+  const col = mapping.indexOf('roll');
+  if (col < 0) return false;
+  return (parsed?.columns?.[col] || []).some((cell) => parseLinc(cleanCell(cell)) !== null);
+}
+
 /**
  * Validation helper for the modal's "Resolve" button. Returns
  * null when the mapping is acceptable, or a short reason string
  * describing what's missing.
+ *
+ * `parsed` (the parseParcelList result) is optional. With it, a Roll #
+ * column that holds LINCs stands on its own: a LINC names its municipality,
+ * so no second identifier column is needed.
  */
-export function validateMapping(mapping) {
+export function validateMapping(mapping, parsed = null) {
   const types = new Set(mapping.filter((t) => t && t !== 'ignore'));
   const hasIdentifier = types.has('muni') || types.has('muniName') || types.has('legal') || types.has('title');
-  if (!hasIdentifier) {
-    return 'Map at least one of Muni #, Municipality (name), Legal Desc, or Title # so each row can be resolved to a parcel.';
+  if (!hasIdentifier && !rollColumnHasLinc(mapping, parsed)) {
+    return 'Map at least one of Muni #, Municipality (name), Legal Desc, or Title # so each row can be resolved to a parcel. (A Roll # column of LINCs, like 168R707400000, needs none.)';
   }
   if (!types.has('roll') && !types.has('muni')) {
     // Without Roll # we can't intersect candidates; without Muni # we
