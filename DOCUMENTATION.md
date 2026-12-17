@@ -110,8 +110,19 @@ Soil Type / CLI / soil columns, and they differ a lot in cost:
   - Each is a ~200 KB per-muni dictionary; lookup is per parcel.
   - Measured: about 0.6 s for 10 municipalities in parallel, against a 38 s
     upload.
+  - When an overlap cannot be computed (GEOS refuses the intersection), the
+    builder retries that soil polygon one parcel at a time, then with both
+    shapes snapped to a 1 mm and a 1 cm grid. A parcel that still fails is
+    left out of the shard and named in `_meta.left_out`, so it takes the live
+    join below instead of showing a composition with a soil missing. The run
+    prints every retry and ends with an `Overlap errors:` line. Until
+    2026-12-17 an error dropped the polygon for every parcel touching it and
+    printed nothing; on the exports with rounded shapes that left 3,144
+    parcels under half covered. Checks: `Rscript r/test_soilfacts_utils.R`.
+  - Not on a schedule: rebuild by hand with `Rscript r/build_soilfacts.R`
+    (`--out <dir>` for a trial run that leaves the published set alone).
 - **The live parcel × soil-polygon join**, for shard misses (town lots, small
-  parcels, the north).
+  parcels, the north, and any parcel a shard left out).
   - About 30 ms per parcel, plus the ArcGIS fetch.
   - Still waits for the Agricultural column preset or the Soil overlay.
 

@@ -49,15 +49,33 @@
 # OUTPUT
 # ------
 #   mb-parcel-data/soilfacts/<MUNI_SLUG>.json
-#     { "_meta": { built, source, parcels, polygons, min_acres },
+#     { "_meta": { built, muni, source, parcels, polygons, min_acres,
+#                  left_out },      (left_out only when it is not empty)
 #       "soils": { "<OBJECTID>": { n1,c1,e1,a1,g1,t1, n2,..., n3,... } },
 #       "rolls": { "<Roll_No_Txt>": [[oid, ratio], ...] } }
 #
 # Slug is safe_filename() below, byte-identical to the other shard builders,
 # over Muni_Name_With_Typ (PINEY (RM) -> PINEY_RM), NOT Municipality.
 #
-# Run:  Rscript r/build_soilfacts.R [MUNI_NAME_WITH_TYP ...]
-#       with no arguments, every municipality.
+# WHEN AN OVERLAP CANNOT BE COMPUTED
+# ---------------------------------
+# GEOS sometimes refuses an intersection (TopologyException). The overlap
+# code in soilfacts_utils.R retries that soil polygon one parcel at a time,
+# then with both shapes snapped to a small grid. A parcel with an overlap
+# that still cannot be computed is LEFT OUT of the shard and listed in
+# `_meta.left_out`, so the app runs its live join for it instead of showing a
+# composition with a soil missing. Every retry and every parcel left out is
+# printed, and the run ends with one line that is always there:
+#
+#   Overlap errors: polygons retried N | overlaps recovered N (N after repair) | parcels left out N
+#
+# Until 2026-12-17 an error skipped the soil polygon for every parcel it
+# touched and printed nothing; see soilfacts_utils.R for what that cost.
+#
+# Run:  Rscript r/build_soilfacts.R [--out <dir>] [MUNI_NAME_WITH_TYP ...]
+#       with no municipality, every municipality.
+#       --out writes the shards and the index to <dir> instead of the
+#       published set, for a trial run.
 
 suppressPackageStartupMessages({
   library(sf); library(dplyr); library(arrow); library(jsonlite); library(httr); library(stringi)
@@ -68,6 +86,18 @@ script_dir <- tryCatch({
   dirname(normalizePath(sub("^--file=", "", a[grep("^--file=", a)])))
 }, error = function(e) "r")
 source(file.path(script_dir, "config.R"))
+source(file.path(script_dir, "soilfacts_utils.R"))
+
+args <- commandArgs(trailingOnly = TRUE)
+OUT_DIR <- NULL
+.out_i <- match("--out", args)
+if (!is.na(.out_i)) {
+  if (.out_i == length(args)) stop("--out needs a directory")
+  OUT_DIR <- args[.out_i + 1L]
+  args <- args[-c(.out_i, .out_i + 1L)]
+}
+if (any(startsWith(args, "--"))) stop("Unknown option: ", paste(args[startsWith(args, "--")], collapse = " "))
+wanted <- args
 
 MIN_ACRES  <- 20
 # Equal-area, because these ratios are areas. EPSG:3979 is CONFORMAL and
@@ -85,7 +115,7 @@ SOIL_FIELDS <- c(
          rep(1:3, times = 6))
 )
 
-out_dir <- file.path(mb_parcel_data_root, "soilfacts")
+out_dir <- if (!is.null(OUT_DIR)) OUT_DIR else file.path(mb_parcel_data_root, "soilfacts")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 cache_dir <- file.path(mb_parcelsearch_root, "build-cache", "soilfacts")
 dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
@@ -136,11 +166,19 @@ soil_for_extent <- function(bb, key) {
       outFields = paste(SOIL_FIELDS, collapse = ","),
       returnGeometry = "true", outSR = "4326", f = "geojson"
     ), encode = "form") |> httr::content(as = "text", encoding = "UTF-8")
-    g <- tryCatch(sf::st_read(txt, quiet = TRUE), error = function(e) NULL)
-    if (!is.null(g) && nrow(g)) parts[[length(parts) + 1]] <- g
+    # A chunk that does not parse is an error for the whole municipality. It
+    # used to be dropped, and the cache written below would then be missing
+    # up to 500 polygons for good, with nothing to say so.
+    g <- tryCatch(sf::st_read(txt, quiet = TRUE), error = function(e)
+      stop(sprintf("soil polygons %d to %d of %d could not be read: %s",
+                   i, min(i + 499, length(oids)), length(oids), conditionMessage(e))))
+    if (nrow(g)) parts[[length(parts) + 1]] <- g
   }
-  if (!length(parts)) return(NULL)
+  if (!length(parts)) stop("the service listed ", length(oids), " soil polygons and returned none")
   soil <- do.call(rbind, parts)
+  if (nrow(soil) != length(oids)) {
+    stop(sprintf("the service listed %d soil polygons and returned %d", length(oids), nrow(soil)))
+  }
   # Written to cache before any repair so the cache mirrors the source.
   sf::st_write(soil, cache, quiet = TRUE, delete_dsn = TRUE)
   soil
@@ -177,12 +215,21 @@ muni_map <- sf::st_read(tail(sort(roll_files), 1L),
 
 pq <- dplyr::inner_join(pq, muni_map, by = "MuniCode")
 
-wanted <- commandArgs(trailingOnly = TRUE)
 munis <- sort(unique(pq$Muni_Name_With_Typ))
 if (length(wanted)) munis <- munis[munis %in% wanted]
 cat(sprintf("Municipalities to build: %d\n\n", length(munis)))
 
 # --- per-municipality build ------------------------------------------------
+# A municipality that produces nothing this run keeps whatever shard an
+# earlier run wrote. Say so, because that file is still served.
+old_shard_note <- function(muni) {
+  f <- file.path(out_dir, paste0(slug_of(muni), ".json"))
+  if (!file.exists(f)) return("")
+  sprintf(" (shard from %s left in place)", format(file.mtime(f), "%Y-%m-%d"))
+}
+
+tot <- c(polygons_retried = 0L, recovered = 0L, recovered_repaired = 0L, left_out = 0L)
+
 for (muni in munis) {
   t0 <- Sys.time()
   rows <- dplyr::filter(pq, Muni_Name_With_Typ == muni)
@@ -194,7 +241,9 @@ for (muni in munis) {
   soil <- tryCatch(soil_for_extent(bb, slug_of(muni)), error = function(e) {
     cat(sprintf("%-28s soil fetch failed: %s\n", muni, conditionMessage(e))); NULL
   })
-  if (is.null(soil) || !nrow(soil)) { cat(sprintf("%-28s no soil coverage\n", muni)); next }
+  if (is.null(soil) || !nrow(soil)) {
+    cat(sprintf("%-28s no soil coverage%s\n", muni, old_shard_note(muni))); next
+  }
 
   # Repair before any predicate: the survey carries self-intersections, and
   # river-lot parcels are rejected unrepaired (see the s2 note in the
@@ -204,6 +253,17 @@ for (muni in munis) {
 
   pa <- sf::st_transform(parcels, ALBERS)
   so <- sf::st_transform(soil, ALBERS)
+  # Valid in degrees is not valid in metres: projecting can fold a narrow
+  # shape back over itself. Only the shapes that fail the check are touched,
+  # so a valid one comes through exactly as it was.
+  for (nm in c("pa", "so")) {
+    lyr <- get(nm)
+    bad <- which(!sf::st_is_valid(lyr) %in% TRUE)
+    if (length(bad)) {
+      sf::st_geometry(lyr)[bad] <- sf::st_make_valid(sf::st_geometry(lyr)[bad])
+      assign(nm, lyr)
+    }
+  }
   pa$.area <- as.numeric(sf::st_area(pa))
   pa <- pa[pa$.area > 0, ]
 
@@ -212,34 +272,45 @@ for (muni in munis) {
   # identical results.
   hits <- sf::st_intersects(so, pa)
 
-  acc <- vector("list", nrow(pa))
-  for (si in seq_along(hits)) {
-    pis <- hits[[si]]
-    if (!length(pis)) next
-    inter <- tryCatch(
-      sf::st_intersection(sf::st_geometry(pa)[pis], sf::st_geometry(so)[si]),
-      error = function(e) NULL)
-    if (is.null(inter) || !length(inter)) next
-    a <- as.numeric(sf::st_area(inter))
-    for (k in seq_along(pis)) {
-      if (!is.finite(a[k]) || a[k] <= 0) next
-      ratio <- min(1, a[k] / pa$.area[pis[k]])
-      if (ratio <= 0) next
-      acc[[pis[k]]] <- rbind(acc[[pis[k]]],
-                             data.frame(oid = so$OBJECTID[si], r = ratio))
-    }
-  }
+  ov <- soil_overlap_pairs(sf::st_geometry(pa), sf::st_geometry(so), hits)
 
-  rolls <- list(); used <- integer(0)
-  for (i in seq_len(nrow(pa))) {
-    d <- acc[[i]]
-    if (is.null(d) || !nrow(d)) next
-    d <- d[order(-d$r), , drop = FALSE]
-    rolls[[pa$Roll_No_Txt[i]]] <- lapply(seq_len(nrow(d)), function(k)
-      list(d$oid[k], round(d$r[k], 6)))
-    used <- union(used, d$oid)
+  # A parcel with any overlap that could not be computed is left out whole:
+  # no entry sends the app to its live join, a partial entry would be shown.
+  left_idx <- sort(unique(ov$failed$pi))
+  left_out <- unique(pa$Roll_No_Txt[left_idx])
+
+  pr <- ov$pairs
+  pr$r <- pmin(1, pr$area / pa$.area[pr$pi])
+  pr <- pr[is.finite(pr$r) & pr$r > 0 & !(pr$pi %in% left_idx), , drop = FALSE]
+  pr$oid <- so$OBJECTID[pr$si]
+  # Largest share first; ties keep soil-polygon order.
+  pr <- pr[order(pr$pi, -pr$r, pr$si), , drop = FALSE]
+
+  rolls <- list()
+  for (g in split(seq_len(nrow(pr)), pr$pi)) {
+    rolls[[pa$Roll_No_Txt[pr$pi[g[1]]]]] <- lapply(g, function(k)
+      list(pr$oid[k], round(pr$r[k], 6)))
   }
-  if (!length(rolls)) { cat(sprintf("%-28s no overlaps\n", muni)); next }
+  rolls[left_out] <- NULL
+  used <- unique(pr$oid)
+
+  st <- ov$stats
+  tot["polygons_retried"]   <- tot["polygons_retried"] + st[["polygons_retried"]]
+  tot["recovered"]          <- tot["recovered"] + st[["recovered"]]
+  tot["recovered_repaired"] <- tot["recovered_repaired"] + st[["recovered_repaired"]]
+  tot["left_out"]           <- tot["left_out"] + length(left_out)
+  retry_note <- if (st[["polygons_retried"]] > 0L) sprintf(
+    "%-28s   retried %d soil polygons parcel by parcel: %d overlaps recovered (%d after repair), %d parcels left out\n",
+    "", st[["polygons_retried"]], st[["recovered"]] + st[["recovered_repaired"]],
+    st[["recovered_repaired"]], length(left_out)) else ""
+  fail_note <- if (nrow(ov$failed)) paste0(sprintf(
+    "%-28s   LEFT OUT roll %s: soil polygon %s: %s\n", "",
+    pa$Roll_No_Txt[ov$failed$pi], so$OBJECTID[ov$failed$si], ov$failed$error), collapse = "") else ""
+
+  if (!length(rolls)) {
+    cat(sprintf("%-28s no overlaps%s\n", muni, old_shard_note(muni)), retry_note, fail_note, sep = "")
+    next
+  }
 
   sd <- sf::st_drop_geometry(soil[match(used, soil$OBJECTID), , drop = FALSE])
   soils <- setNames(lapply(seq_len(nrow(sd)), function(i) {
@@ -267,6 +338,8 @@ for (muni in munis) {
                    source = basename(pq_path), min_acres = MIN_ACRES,
                    parcels = length(rolls), polygons = length(soils)),
     soils = soils, rolls = rolls)
+  # Present only when a parcel was left out, so a clean shard is unchanged.
+  if (length(left_out)) payload$`_meta`$left_out <- as.list(left_out)
 
   # Temp + rename: an in-place overwrite under D:\Dropbox\ClaudeCode can
   # report success and change nothing.
@@ -279,7 +352,13 @@ for (muni in munis) {
               muni, length(rolls), length(soils),
               file.size(dest) / 1024,
               as.numeric(difftime(Sys.time(), t0, units = "secs"))))
+  cat(retry_note, fail_note, sep = "")
 }
+
+# Always printed, so a log can be checked for it whether or not anything failed.
+cat(sprintf("\nOverlap errors: polygons retried %d | overlaps recovered %d (%d after repair) | parcels left out %d\n",
+            tot[["polygons_retried"]], tot[["recovered"]] + tot[["recovered_repaired"]],
+            tot[["recovered_repaired"]], tot[["left_out"]]))
 
 # --- index ----------------------------------------------------------------
 #
@@ -296,12 +375,14 @@ index_path <- file.path(out_dir, "_index.json")
 shard_files <- list.files(out_dir, pattern = "[.]json$", full.names = TRUE)
 shard_files <- shard_files[basename(shard_files) != "_index.json"]
 idx <- list()
+set_left_out <- 0L
 for (f in shard_files) {
   d <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
   if (is.null(d) || is.null(d$rolls)) next
   nm <- d$`_meta`$muni
   if (is.null(nm) || !nzchar(nm)) next
   idx[[nm]] <- list(file = basename(f), count = length(d$rolls))
+  set_left_out <- set_left_out + length(d$`_meta`$left_out)
 }
 if (length(idx)) {
   tmp <- paste0(index_path, ".tmp")
@@ -309,6 +390,7 @@ if (length(idx)) {
   if (file.exists(index_path)) file.remove(index_path)
   file.rename(tmp, index_path)
   cat(sprintf("\nIndex: %d municipalities -> %s\n", length(idx), basename(index_path)))
+  cat(sprintf("Parcels left out across the whole set: %d\n", set_left_out))
 } else {
   cat("\nIndex: nothing to write.\n")
 }

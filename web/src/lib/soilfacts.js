@@ -4,7 +4,7 @@
  *
  * WHAT A SHARD HOLDS, AND WHY IT HOLDS SO LITTLE.
  *
- *   { _meta: { built, muni, source, min_acres, parcels, polygons },
+ *   { _meta: { built, muni, source, min_acres, parcels, polygons, left_out? },
  *     soils: { "29049": { u, n1,c1,e1,t1,g1,a1, n2,…, n3,… } },
  *     rolls: { "100.000": [[29049, 0.635], [29112, 0.365]] } }
  *
@@ -31,7 +31,9 @@
  * above its MIN_ACRES, which is where soil is the question being asked. A
  * parcel with no entry is not an error: the caller falls back to the live
  * scoped fetch and join for those, so a mixed result set gets shard speed
- * for the farmland and correct answers for the rest.
+ * for the farmland and correct answers for the rest. The builder relies on
+ * that: a parcel whose overlap it could not compute is left out (and named
+ * in `_meta.left_out`) rather than written with a soil missing.
  */
 
 /** The per-slot attribute names the rollup reads, in ArcGIS's spelling. */
