@@ -7,7 +7,8 @@
  *   - the map popup's "Sales history" link: opened with the parcel's
  *     municipality and roll, runs at once;
  *   - the Sales Analysis "Sales history…" button: an empty form taking a
- *     municipality and a roll number or part of a street address.
+ *     municipality and a roll number or part of a street address — or a
+ *     LINC ("168R707400000", lib/linc.js) on its own, which names both.
  *
  * WHERE THE SALES COME FROM. The imported MAO sales database first
  * (lib/salesStore.js) — the municipality's whole shard, so the history is
@@ -33,6 +34,8 @@ import { muniIdentitiesMatch } from './lib/muniIdentity.js';
 import { salesDbAvailable, describeImport, getSalesFor } from './lib/salesStore.js';
 import { safeExternalUrl } from './lib/safeUrl.js';
 import { appendN1Links } from './lib/n1Link.js';
+import { parseLinc } from './lib/linc.js';
+import { municipalityFeatures } from './lib/muniAt.js';
 import { canonicalRoll } from './arcgis.js';
 
 const $ = (id) => document.getElementById(id);
@@ -293,12 +296,44 @@ async function showFor({ municipality, rolls, label = '', maoUrl = null }) {
     : `No sales for this property in ${src.label}${spanText}.`);
 }
 
+/**
+ * The municipality a MAO number belongs to, as a name loadSource can match:
+ * the archive's own spelling where it has that municipality, otherwise the
+ * boundary file's dropdown name. '' when neither knows the number.
+ */
+async function municipalityNameForNumber(muniNo) {
+  const info = await archiveInfo();
+  const hit = (info.munis || []).find((m) => Number(m.muni_no) === muniNo);
+  if (hit?.municipality) return hit.municipality;
+  const feats = await municipalityFeatures().catch(() => []);
+  const f = feats.find((x) => Number(x?.properties?.MUNI_NO) === muniNo);
+  return String(f?.properties?.MUNI_LIST_NAME_WITH_TYPE || '').trim();
+}
+
 async function runQuery(municipality, text) {
-  const muni = String(municipality || '').trim();
-  const q = String(text || '').trim();
-  if (!muni) { setStatus('Enter the municipality — a roll number repeats across municipalities.'); return; }
-  if (!q) { setStatus('Enter a roll number or part of a street address.'); return; }
+  let muni = String(municipality || '').trim();
+  let q = String(text || '').trim();
   const my = ++runId;
+  // A LINC carries its municipality, so the municipality box may be left
+  // empty; it is filled in from the LINC. A different municipality already
+  // typed there is a contradiction, said rather than silently resolved.
+  const linc = parseLinc(q);
+  if (linc) {
+    const name = await municipalityNameForNumber(linc.muniNo);
+    if (my !== runId) return;
+    if (!name) { setStatus(`${linc.linc}: no municipality is numbered ${linc.muniNo}.`); return; }
+    if (muni && !muniIdentitiesMatch(name, muni, { allowTypeFallback: true })) {
+      setStatus(`${linc.linc} is in ${name}, not ${muni}. Clear the municipality to look it up by LINC.`);
+      return;
+    }
+    if (!muni) {
+      muni = name;
+      $('sales-history-muni').value = name;
+    }
+    q = linc.roll;
+  }
+  if (!muni) { setStatus('Enter the municipality (a roll number repeats across municipalities), or a LINC such as 168R707400000.'); return; }
+  if (!q) { setStatus('Enter a roll number or part of a street address.'); return; }
   renderChoices(null);
   renderRows([]);
   setMaoLink(null);

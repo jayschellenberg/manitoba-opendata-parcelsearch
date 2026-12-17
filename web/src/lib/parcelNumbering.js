@@ -48,10 +48,18 @@ export function rollNumericValue(props) {
  * actually typed; rolls not in it (or no map at all) return +Infinity so
  * they fall past the entered ones and sort among themselves by the normal
  * rule.
+ *
+ * A roll typed as a LINC names its municipality too, so the caller keys it
+ * `"<muni number>|<Roll_No_Txt>"`. That key is tried first: two LINCs with
+ * the same roll number in different municipalities each keep their own
+ * position, where a roll-only key would give both the later one's.
  */
 export function enteredOrderValue(props, rollOrder) {
   if (!rollOrder) return Infinity;
-  const pos = rollOrder.get(String(props?.Roll_No_Txt ?? ''));
+  const roll = String(props?.Roll_No_Txt ?? '');
+  const muni = muniCodeValue(props);
+  const keyed = Number.isFinite(muni) ? rollOrder.get(`${muni}|${roll}`) : undefined;
+  const pos = Number.isFinite(keyed) ? keyed : rollOrder.get(roll);
   return Number.isFinite(pos) ? pos : Infinity;
 }
 

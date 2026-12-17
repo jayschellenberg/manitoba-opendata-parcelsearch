@@ -189,6 +189,7 @@ import {
   fetchSoilPalette,
   parseRollList,
   missingRollsFromResults,
+  scopeRollInputToMuni,
   canonicalRoll,
   acresFromFrontageField,
   fetchRollLayerPublishedDate,
@@ -374,6 +375,7 @@ import {
   condoUnitOf, condoUnitLabel, condoSortKey, condoSaleKeys, saleKeyOf, passesCondoFilter,
 } from './lib/condoUnit.js';
 import { polygonBboxMidpoint } from './lib/polygonCentroid.js';
+import { parseLinc, hasLinc } from './lib/linc.js';
 import {
   strRefsFromRecord, distinctSections, sectionWhere, placeFromSurvey,
   municipalityCentre, findMunicipality, muniNoForListName,
@@ -6299,6 +6301,10 @@ function updateNumberingAvailability() {
  * "154350.000". One position per typed roll — `+`, `&` and `|` separate the
  * same way a comma does, so "83100+83200" is two parcels taking two numbers.
  *
+ * A roll typed as a LINC ("168R707400000") is keyed "<muni number>|<roll>"
+ * instead: it means that roll in that municipality only (see
+ * lib/parcelNumbering.js enteredOrderValue).
+ *
  * Returns null for an empty field — that's what hides the checkbox.
  * `rollCount` distinguishes "one roll typed" (no meaningful order) from a
  * real list.
@@ -6309,7 +6315,10 @@ function buildEnteredRollOrder(rollInput) {
   const rolls = parseRollList(rollInput);
   if (rolls.length === 0) return null;
   const byRoll = new Map();
-  rolls.forEach((roll, i) => byRoll.set(canonicalRoll(roll), i));
+  rolls.forEach((roll, i) => {
+    const linc = parseLinc(roll);
+    byRoll.set(linc ? `${linc.muniNo}|${linc.roll}` : canonicalRoll(roll), i);
+  });
   return { byRoll, rollCount: rolls.length };
 }
 
@@ -6382,6 +6391,9 @@ const SALE_PIN_OPTIONS = { maxPins: 500, neighbourWindow: 1000, muniCentreFallba
 async function resolveUnmappedRolls(missingRolls, municipality, {
   fallbackLegal = null, maxPins = MAX_UNMAPPED,
   neighbourWindow = NEIGHBOUR_ROLL_WINDOW, muniCentreFallback = false,
+  // The municipality by MAO number instead of by dropdown name — a roll typed
+  // as a LINC names its municipality that way, with none picked.
+  muniNo: givenMuniNo = null,
 } = {}) {
   if (!missingRolls?.length) return [];
   try {
@@ -6391,7 +6403,9 @@ async function resolveUnmappedRolls(missingRolls, municipality, {
       municipalityFeatures().catch(() => []),
     ]);
     const recsByRoll = new Map(legalRecs || []);
-    const muniNo = municipality ? muniNoForListName(muniFeats, municipality) : null;
+    const muniNo = givenMuniNo != null
+      ? Number(givenMuniNo)
+      : (municipality ? muniNoForListName(muniFeats, municipality) : null);
     // A picked municipality the boundary file can't name would otherwise
     // widen the lookup to every municipality — stand down instead.
     if (municipality && muniNo == null) return [];
@@ -6473,6 +6487,29 @@ async function resolveUnmappedRolls(missingRolls, municipality, {
     console.warn('Unmapped-roll lookup failed (non-fatal):', err);
     return [];
   }
+}
+
+/**
+ * Status-line clause for LINCs typed while another municipality is picked,
+ * or '' when there are none: "168R707400000 is in ROCKWOOD (RM), not
+ * STONEWALL (TOWN)". Lists up to five; a municipality number the boundary
+ * file does not carry is said as the number.
+ *
+ * @param {Array<{token: string, muniNo: number, muniName: string}>} list
+ */
+function lincElsewhereNote(list, pickedMuni) {
+  if (!list?.length) return '';
+  // The province stores some names with a doubled space ("ROSSBURN
+  // (MUNICIPALITY)"); the dropdown value has to keep it, a sentence does not.
+  const tidy = (name) => String(name || '').replace(/\s+/g, ' ').trim();
+  const picked = tidy(pickedMuni);
+  const where = (e) => tidy(e.muniName) || `municipality ${e.muniNo}`;
+  if (list.length === 1) {
+    return `${list[0].token} is in ${where(list[0])}, not ${picked}`;
+  }
+  const shown = list.slice(0, 5).map((e) => `${e.token} (${where(e)})`).join(', ');
+  const tail = list.length > 5 ? ` and ${list.length - 5} more` : '';
+  return `${list.length} LINCs are in other municipalities, not ${picked}: ${shown}${tail}`;
 }
 
 /**
@@ -7347,6 +7384,43 @@ async function runSearch() {
   propertySearchShown = true;
   setMapData(EMPTY_FC, EMPTY_FC, EMPTY_FC);
 
+  // A LINC in the Roll # box ("168R707400000" is municipality 168, roll
+  // 707400.000) names its own municipality. With none picked it goes to
+  // searchParcels as typed and is looked up by municipality number + roll.
+  // With one picked, a LINC in that municipality is just its roll, so it is
+  // rewritten to the roll here and everything below (the water filter, the
+  // as-of date, the not-yet-mapped pins) reads plain rolls as it always has.
+  // A LINC in another municipality cannot match this search; it is named in
+  // the status line rather than searched as a bare roll, which would find a
+  // different parcel that happens to share the number.
+  let lincElsewhere = [];
+  if (inputs.municipality && hasLinc(parseRollList(inputs.roll))) {
+    const muniFeats = await municipalityFeatures().catch(() => []);
+    if (searchSuperseded(searchGeneration)) return;
+    const pickedNo = muniNoForListName(muniFeats, inputs.municipality);
+    // No number for the picked municipality (the boundary file did not load):
+    // leave the LINCs as typed. searchParcels still ANDs the municipality
+    // with each LINC's own, so the results are right either way.
+    if (pickedNo != null) {
+      const scoped = scopeRollInputToMuni(inputs.roll, pickedNo);
+      lincElsewhere = scoped.elsewhere.map((e) => ({
+        ...e,
+        muniName: findMunicipality(muniFeats, e.muniNo)?.properties?.MUNI_LIST_NAME_WITH_TYPE || '',
+      }));
+      inputs.roll = scoped.roll;
+      // Every roll typed is in another municipality. Searching on would run
+      // the municipality with no roll at all and list its first thousand
+      // parcels as if they answered.
+      if (!inputs.roll) {
+        setBusy(false);
+        setCount(`No parcels found: ${lincElsewhereNote(lincElsewhere, inputs.municipality)}. Clear the municipality to search by LINC.`);
+        clearTable();
+        setMapData(EMPTY_FC, EMPTY_FC, EMPTY_FC);
+        return;
+      }
+    }
+  }
+
   // Resolve a ticked water-influence box into a roll list BEFORE the query
   // runs, so it constrains the search rather than trimming its results.
   //
@@ -7456,7 +7530,29 @@ async function runSearch() {
       const stillMissing = missingRollsFromResults(inputs.roll, parcelFc);
       if (stillMissing.length > 0) {
         setCount('Checking the assessment roll for parcels not yet mapped…');
-        const unmapped = await resolveUnmappedRolls(stillMissing, inputs.municipality);
+        // A missing LINC is looked up in its own municipality. (With a
+        // municipality picked there are none left by now: they were rewritten
+        // to plain rolls above, or set aside as being somewhere else.)
+        const plainMissing = [];
+        const lincMissing = new Map();   // muni number -> rolls
+        for (const token of stillMissing) {
+          const linc = parseLinc(token);
+          if (!linc) plainMissing.push(token);
+          else if (!inputs.municipality) {
+            if (!lincMissing.has(linc.muniNo)) lincMissing.set(linc.muniNo, []);
+            lincMissing.get(linc.muniNo).push(linc.roll);
+          }
+        }
+        const unmapped = plainMissing.length
+          ? await resolveUnmappedRolls(plainMissing, inputs.municipality)
+          : [];
+        for (const [muniNo, rolls] of lincMissing) {
+          if (searchSuperseded(searchGeneration)) return;
+          unmapped.push(...await resolveUnmappedRolls(rolls, '', { muniNo }));
+        }
+        // Each lookup numbers its stand-ins from -1; one result set needs
+        // them distinct (they become the map's feature ids).
+        unmapped.forEach((f, i) => { f.properties.OBJECTID = -(i + 1); });
         if (searchSuperseded(searchGeneration)) return;
         if (unmapped.length > 0) {
           parcelFc = { ...parcelFc, features: [...(parcelFc.features || []), ...unmapped] };
@@ -7596,15 +7692,20 @@ async function runSearch() {
         .filter((r) => !sinceSet.has(canonicalRoll(r)));
     }
 
+    // LINCs set aside as being in another municipality (see the top of
+    // runSearch): said on the status line whatever else the search found.
+    const elsewhereNote = lincElsewhereNote(lincElsewhere, inputs.municipality);
+    const elsewhereTail = elsewhereNote ? ` Also: ${elsewhereNote}.` : '';
+
     if (n === 0) {
       if (createdSinceNote) {
         setCount(`No parcels found as of ${historicalLoadedSnap}: ${createdSinceNote}. Turn Historical off to search today’s roll.`);
       } else if (hasList) {
         setCount(`No parcels returned from Roll Entry for any of the ${listParcelKeys.length} ${listSource === 'kept' ? 'kept parcels' : 'imported list rows'}. Check that the rolls are current in MAO.`);
       } else if (isBulkRollSearch) {
-        setCount(`No parcels found. None of the ${rollList.length} rolls matched in this municipality. Try removing filters or changing municipality.`);
+        setCount(`No parcels found. None of the ${rollList.length} rolls matched${inputs.municipality ? ' in this municipality' : ''}. Try removing filters or changing municipality.${elsewhereTail}`);
       } else {
-        setCount('No parcels found. Try removing filters or changing municipality.');
+        setCount(`No parcels found. Try removing filters or changing municipality.${elsewhereTail}`);
       }
       return;
     }
@@ -7617,6 +7718,7 @@ async function runSearch() {
       const tail = missingRolls.length > 10 ? ` and ${missingRolls.length - 10} others` : '';
       capNotes.push(`${missingRolls.length} of ${rollList.length} not found: ${inline}${tail}`);
     }
+    if (elsewhereNote) capNotes.push(elsewhereNote);
     const unmappedNote = unmappedCountNote(parcelFc.features);
     if (unmappedNote) capNotes.push(unmappedNote);
     const asOfOnlyNote = snapshotOnlyNote(parcelFc.features);

@@ -29,9 +29,13 @@ globalThis.sessionStorage = makeFakeStorage();
 
 const { _internals, canonicalRoll, parseRollList } = await import('../src/arcgis.js');
 const {
-  escapeSql, buildParcelClauses, canonicalRollList, rollKeyWhereClause, chunkRollKeys,
+  escapeSql, buildParcelClauses, rollSearchTargets, rollKeyWhereClause, chunkRollKeys,
   overlayCacheKey, ZONING_URL, DEVPLAN_URL,
 } = _internals;
+
+// The plain-roll half of what a Roll # input sends to the parcel query.
+// (LINC tokens, the other half, are covered in linc.test.js.)
+const canonicalRollList = (input) => rollSearchTargets(input).rolls;
 
 const results = [];
 function test(name, fn) {

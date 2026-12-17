@@ -338,9 +338,11 @@
               Spacing never matters: 284950&amp;373300, 284950 &amp; 373300 and 284950, 373300 are the same
               search, and a column pasted straight from a spreadsheet lands as one chip per roll.
               Press Enter or any separator to commit a chip; Backspace on an empty input removes the
-              last one. Accepts both 3600 and 3600.000. For a cross-muni list, use Import list… (under
-              Additional Searches) to paste 2–4 columns and have each row's muni resolved
-              automatically.</span>
+              last one. Accepts both 3600 and 3600.000. A LINC — municipality number, R, then the
+              nine-digit roll, as in 168R707400000 — finds that one parcel with no municipality
+              picked, and a list of LINCs can span municipalities. For a cross-muni list of plain
+              rolls, use Import list… (under Additional Searches) to paste 2–4 columns and have each
+              row's muni resolved automatically.</span>
           </span>
 
           <!-- Resolved-list pill. Populated by main.js after the
@@ -2772,8 +2774,8 @@
                    placeholder="Municipality" aria-label="Municipality" />
             <datalist id="sales-history-munis"></datalist>
             <input id="sales-history-query" type="text" autocomplete="off"
-                   placeholder="Roll # or street address"
-                   aria-label="Roll number or part of a street address" />
+                   placeholder="Roll #, LINC or street address"
+                   aria-label="Roll number, LINC or part of a street address" />
             <button type="submit" class="parcel-list-modal-btn primary">Look up</button>
           </form>
           <p class="parcel-list-modal-help" id="sales-history-status" aria-live="polite"></p>

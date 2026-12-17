@@ -70,6 +70,7 @@ import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
 import { reconcileMuniSpelling } from './lib/muniIdentity.js';
 import booleanIntersects from '@turf/boolean-intersects';
 import { FLOOD_GROUPS } from './lib/flood.js';
+import { parseLinc } from './lib/linc.js';
 // Manitoba Water Rights Licensing (WALLAS) lives on a different host and
 // a different ArcGIS flavour (a 10.51 MapServer, not an AGOL hosted
 // FeatureServer), so its client is its own module. What this file needs
@@ -295,10 +296,14 @@ async function fetchSnapshotShard(muniName) {
 function filterSnapshotFeatures(features, args) {
   const { roll, addressStreet, duMode, duMin } = args || {};
   let out = features;
-  const rollList = canonicalRollList(roll);
-  if (rollList.length > 0) {
+  const { rolls: rollList, keys: lincKeys } = rollSearchTargets(roll);
+  if (rollList.length > 0 || lincKeys.length > 0) {
     const rollSet = new Set(rollList);
-    out = out.filter((f) => rollSet.has(f.properties?.Roll_No_Txt));
+    // A LINC names its municipality as well as its roll, so it only matches
+    // the feature that carries both.
+    const keySet = new Set(lincKeys.map((k) => `${k.muni_no}|${k.roll_no_txt}`));
+    out = out.filter((f) => rollSet.has(f.properties?.Roll_No_Txt)
+      || (keySet.size > 0 && keySet.has(parcelMuniRollKey(f.properties))));
   }
   if (addressStreet) {
     const variants = addressSearchVariants(addressStreet);
@@ -319,28 +324,7 @@ async function searchParcelsFromSnapshot(args) {
   // Group by muni_no, resolve each muni_no to its shard via the manifest's
   // muni_no field, then filter each shard for the requested rolls.
   if (hasParcelKeys(parcelKeys)) {
-    const byMuni = new Map();
-    for (const k of parcelKeys) {
-      const code = Number(k.muni_no);
-      if (!Number.isFinite(code)) continue;
-      const roll = canonicalRoll(k.roll_no_txt);
-      if (!roll) continue;
-      if (!byMuni.has(code)) byMuni.set(code, new Set());
-      byMuni.get(code).add(roll);
-    }
-    const codeToName = new Map();
-    for (const [name, entry] of Object.entries(rollEntrySnapshot?.munis || {})) {
-      if (entry?.muni_no != null) codeToName.set(Number(entry.muni_no), name);
-    }
-    const all = [];
-    for (const [code, rolls] of byMuni) {
-      const muniName = codeToName.get(code);
-      if (!muniName) continue;
-      const shard = await fetchSnapshotShard(muniName);
-      for (const f of shard.features) {
-        if (rolls.has(f.properties?.Roll_No_Txt)) all.push(f);
-      }
-    }
+    const all = await snapshotFeaturesForKeys(parcelKeys);
     // Apply the same attribute filters the live path ANDs onto a
     // parcelKeys query. searchParcels hands fetchRollEntryByKeyChunks the
     // buildParcelClauses output alongside the key clause, so address and
@@ -357,10 +341,48 @@ async function searchParcelsFromSnapshot(args) {
     const features = filterSnapshotFeatures(shard.features, args);
     return { type: 'FeatureCollection', features, _truncated: false };
   }
+  // No muni picked, but a LINC in the Roll # input names its own — the same
+  // per-municipality shard lookup the list import uses. Plain rolls typed
+  // beside it still can't be searched here (see below).
+  const { keys: lincKeys } = rollSearchTargets(args?.roll);
+  if (lincKeys.length > 0) {
+    const all = await snapshotFeaturesForKeys(lincKeys);
+    const filtered = filterSnapshotFeatures(all, { ...args, roll: null });
+    return { type: 'FeatureCollection', features: filtered, _truncated: false };
+  }
   // Without a muni (or parcelKeys) the snapshot can't usefully search —
   // we'd have to load all 186 shards. Return empty rather than burn
   // hundreds of MB on what's almost certainly an unintended path.
   return makeEmptyFc({ truncated: false });
+}
+
+/** The snapshot features for [{muni_no, roll_no_txt}, ...]: group by
+ *  muni_no, resolve each to its shard via the manifest's muni_no field, then
+ *  pick the requested rolls out of each shard. */
+async function snapshotFeaturesForKeys(parcelKeys) {
+  const byMuni = new Map();
+  for (const k of parcelKeys) {
+    const code = Number(k.muni_no);
+    if (!Number.isFinite(code)) continue;
+    const roll = canonicalRoll(k.roll_no_txt);
+    if (!roll) continue;
+    if (!byMuni.has(code)) byMuni.set(code, new Set());
+    byMuni.get(code).add(roll);
+  }
+  const codeToName = new Map();
+  for (const [name, entry] of Object.entries(rollEntrySnapshot?.munis || {})) {
+    if (entry?.muni_no != null) codeToName.set(Number(entry.muni_no), name);
+  }
+  const all = [];
+  for (const [code, rolls] of byMuni) {
+    const muniName = codeToName.get(code);
+    if (!muniName) continue;
+    const shard = await fetchSnapshotShard(muniName);
+    for (const f of shard.features) {
+      if (rolls.has(f.properties?.Roll_No_Txt)) all.push(f);
+    }
+  }
+  return all;
 }
 
 async function fetchAllParcelsInMunicipalityFromSnapshot(municipality) {
@@ -397,7 +419,9 @@ export async function searchParcels(args) {
     parcelKeys,
   } = args || {};
   const clauses = buildParcelClauses(args || {});
-  const rollList = canonicalRollList(args?.roll);
+  // Plain rolls go into a Roll_No_Txt IN-list; LINCs ("168R707400000") carry
+  // their municipality and go in as (municipality number, roll) keys.
+  const { rolls: rollList, keys: lincKeys } = rollSearchTargets(args?.roll);
 
   // Zone / Dev-Plan category aren't fields on Roll_Entry — they live on the
   // overlay layers. We resolve them to a list of parcel OBJECTIDs by spatial
@@ -421,7 +445,8 @@ export async function searchParcels(args) {
     clauses.length === 0 &&
     !oidFilter &&
     !hasParcelKeys(parcelKeys) &&
-    rollList.length === 0
+    rollList.length === 0 &&
+    lincKeys.length === 0
   ) {
     return makeEmptyFc({ truncated: false });
   }
@@ -436,25 +461,64 @@ export async function searchParcels(args) {
     return fetchRollEntryByKeyChunks(parcelKeys, clauses);
   }
 
-  // Roll-list path: when the user supplied a roll list (single value, comma
-  // paste, or bulk sales-CSV upload), split into chunks before joining the
-  // IN-list into the WHERE clause. Large IN-lists silently truncate at the
-  // service side — see ROLL_LIST_CHUNK_SIZE comment for the empirical case.
-  if (rollList.length > 0) {
-    if (rollList.length <= ROLL_LIST_CHUNK_SIZE) {
-      const inList = rollList.map((v) => `'${escapeSql(v)}'`).join(',');
-      const where = [...clauses, `Roll_No_Txt IN (${inList})`].join(' AND ');
-      // Cannot bind at today's 50-roll threshold, but the ceiling here is
-      // coupled to ROLL_LIST_CHUNK_SIZE: raise that and MAX_RESULTS would start
-      // silently truncating this branch while the chunked one below stayed
-      // correct. Same ceiling on both keeps the two halves honest together.
-      return fetchRollEntryWhere(where, ROLL_LIST_MAX_RESULTS);
-    }
-    return fetchRollListChunked(clauses, rollList);
+  // LINC path: each LINC is one (municipality, roll) pair, which is exactly
+  // what the parcel-key lookup takes, so it needs no municipality picked.
+  // Every other clause still applies — with a municipality picked, a LINC in
+  // another one simply does not come back. Plain rolls typed beside the LINCs
+  // run as the roll list they always were, and the two answers are merged.
+  if (lincKeys.length > 0) {
+    if (rollList.length === 0) return fetchRollEntryByKeyChunks(lincKeys, clauses);
+    const [byKey, byRoll] = await Promise.all([
+      fetchRollEntryByKeyChunks(lincKeys, clauses),
+      fetchRollEntryByRollList(clauses, rollList),
+    ]);
+    return mergeParcelFcs(byKey, byRoll);
   }
+
+  if (rollList.length > 0) return fetchRollEntryByRollList(clauses, rollList);
 
   const where = clauses.join(' AND ');
   return fetchRollEntryWhere(where, MAX_RESULTS);
+}
+
+/**
+ * Roll-list path: when the user supplied a roll list (single value, comma
+ * paste, or bulk sales-CSV upload), split into chunks before joining the
+ * IN-list into the WHERE clause. Large IN-lists silently truncate at the
+ * service side — see ROLL_LIST_CHUNK_SIZE comment for the empirical case.
+ */
+function fetchRollEntryByRollList(clauses, rollList) {
+  if (rollList.length <= ROLL_LIST_CHUNK_SIZE) {
+    const inList = rollList.map((v) => `'${escapeSql(v)}'`).join(',');
+    const where = [...clauses, `Roll_No_Txt IN (${inList})`].join(' AND ');
+    // Cannot bind at today's 50-roll threshold, but the ceiling here is
+    // coupled to ROLL_LIST_CHUNK_SIZE: raise that and MAX_RESULTS would start
+    // silently truncating this branch while the chunked one below stayed
+    // correct. Same ceiling on both keeps the two halves honest together.
+    return fetchRollEntryWhere(where, ROLL_LIST_MAX_RESULTS);
+  }
+  return fetchRollListChunked(clauses, rollList);
+}
+
+/** Two parcel answers as one, each parcel once. A roll typed both plain and
+ *  as a LINC comes back from both queries. */
+function mergeParcelFcs(a, b) {
+  const features = [];
+  const seen = new Set();
+  for (const f of [...(a?.features || []), ...(b?.features || [])]) {
+    const oid = f.properties?.OBJECTID;
+    const key = oid == null
+      ? `${f.properties?.Municipality || ''}|${f.properties?.Roll_No_Txt || ''}`
+      : `oid:${oid}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    features.push(f);
+  }
+  return {
+    type: 'FeatureCollection',
+    features,
+    _truncated: a?._truncated === true || b?._truncated === true,
+  };
 }
 
 /**
@@ -551,7 +615,7 @@ function buildParcelClauses({ addressStreet, addressFrom, addressTo, municipalit
   if (municipality)    clauses.push(`Muni_Name_With_Typ = '${escapeSql(municipality)}'`);
   // Roll # handling moved into searchParcels() — large IN-lists need to
   // be chunked across multiple queries (see ROLL_LIST_CHUNK_SIZE).
-  // canonicalRollList() builds the deduped, normalized list searchParcels
+  // rollSearchTargets() builds the deduped, normalized list searchParcels
   // then splits.
 
   // Dwelling-units filter. The source field is Dwelling_Units (smallInteger).
@@ -699,18 +763,37 @@ async function fetchRollListChunked(baseClauses, canonicalRolls) {
 }
 
 /**
- * Parse a free-form roll-list input (single value, comma/whitespace/newline
- * separated, paste from a spreadsheet) into the canonical, deduplicated
- * form Roll_Entry stores: <digits>.<3 digits>. Inputs that don't shape
- * into a roll are passed through unchanged so the missing-rolls
- * diagnostic in main.js can still surface them by input form.
+ * What a free-form Roll # input (single value, comma/whitespace/newline
+ * separated, paste from a spreadsheet) asks the parcel query for:
+ *
+ *   rolls  plain rolls in the canonical form Roll_Entry stores,
+ *          <digits>.<3 digits>, for a Roll_No_Txt IN-list
+ *   keys   one {muni_no, roll_no_txt} per LINC ("168R707400000" is
+ *          municipality 168, roll 707400.000 — see lib/linc.js), the shape
+ *          the parcel-key lookup takes
+ *
+ * Both deduplicated. A token that is neither shape stays in `rolls` as
+ * typed, matches nothing, and is reported back by the missing-rolls
+ * diagnostic in main.js in the form it was typed.
  */
-function canonicalRollList(roll) {
-  const parsed = parseRollList(roll);
-  if (parsed.length === 0) return [];
-  const expanded = new Set();
-  for (const r of parsed) expanded.add(canonicalRoll(r));
-  return [...expanded];
+function rollSearchTargets(roll) {
+  const rolls = new Set();
+  const keys = new Map();
+  for (const token of parseRollList(roll)) {
+    const linc = parseLinc(token);
+    if (linc) keys.set(`${linc.muniNo}|${linc.roll}`, { muni_no: linc.muniNo, roll_no_txt: linc.roll });
+    else rolls.add(canonicalRoll(token));
+  }
+  return { rolls: [...rolls], keys: [...keys.values()] };
+}
+
+/** "<municipality number>|<canonical roll>" for a parcel's properties, or ''
+ *  when its Municipality field carries no number. */
+function parcelMuniRollKey(props) {
+  const muni = String(props?.Municipality || '').match(/^\s*(\d+)\s*-/)?.[1];
+  const roll = props?.Roll_No_Txt;
+  if (!muni || roll == null) return '';
+  return `${Number(muni)}|${canonicalRoll(roll)}`;
 }
 
 function hasParcelKeys(parcelKeys) {
@@ -4316,15 +4399,59 @@ export function missingRollsFromResults(input, parcelFc) {
   const wanted = parseRollList(input);
   if (wanted.length === 0) return [];
   const have = new Set();
+  // A LINC is found only by the parcel in ITS municipality: the same roll
+  // number coming back from another one does not answer it.
+  const haveKeys = new Set();
   for (const f of parcelFc?.features || []) {
     const r = f.properties?.Roll_No_Txt;
-    if (r != null) have.add(canonicalRoll(r));
+    if (r == null) continue;
+    have.add(canonicalRoll(r));
+    const key = parcelMuniRollKey(f.properties);
+    if (key) haveKeys.add(key);
   }
   const missing = [];
   for (const r of wanted) {
-    if (!have.has(canonicalRoll(r))) missing.push(r);
+    const linc = parseLinc(r);
+    const found = linc
+      ? haveKeys.has(`${linc.muniNo}|${linc.roll}`)
+      : have.has(canonicalRoll(r));
+    if (!found) missing.push(r);
   }
   return missing;
+}
+
+/**
+ * Rewrite a Roll # input for a search scoped to one municipality.
+ *
+ * With a municipality picked, a LINC in that municipality is simply its roll,
+ * so it is replaced by the plain roll and everything that reads the input
+ * afterwards sees rolls only. A LINC in any other municipality cannot match
+ * the search, so it is taken out and handed back in `elsewhere` for the
+ * caller to name — searching it as a bare roll would find the wrong parcel.
+ *
+ * @param {string} input   the Roll # field as typed
+ * @param {number} muniNo  the picked municipality's MAO number
+ * @returns {{roll: string, elsewhere: Array<{token: string, muniNo: number}>}}
+ */
+export function scopeRollInputToMuni(input, muniNo) {
+  const want = Number(muniNo);
+  const kept = [];
+  const seen = new Set();
+  const elsewhere = [];
+  for (const token of parseRollList(input)) {
+    const linc = parseLinc(token);
+    if (linc && linc.muniNo !== want) {
+      elsewhere.push({ token, muniNo: linc.muniNo });
+      continue;
+    }
+    const value = linc ? linc.roll : token;
+    // "707400" and "168R707400000" are one roll here; keep the first.
+    const canon = canonicalRoll(value);
+    if (seen.has(canon)) continue;
+    seen.add(canon);
+    kept.push(value);
+  }
+  return { roll: kept.join(','), elsewhere };
 }
 
 // SQL string literal escape: double any single quotes per Esri SQL92 dialect.
@@ -4339,7 +4466,7 @@ function escapeSql(s) {
 export const _internals = {
   escapeSql,
   buildParcelClauses,
-  canonicalRollList,
+  rollSearchTargets,
   rollKeyWhereClause,
   chunkRollKeys,
   overlayCacheKey,

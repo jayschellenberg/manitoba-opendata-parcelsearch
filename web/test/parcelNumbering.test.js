@@ -222,6 +222,20 @@ assert.equal(rollNumericValue({}), Infinity);
   assert.equal(enteredOrderValue({ Roll_No_Txt: '100.000' }, null), Infinity);
 }
 
+// A roll typed as a LINC is keyed "<muni number>|<roll>": the same roll
+// number in two municipalities keeps two positions, and a parcel in a third
+// municipality with that roll number is not one of the typed ones.
+{
+  const order = new Map([['163|707400.000', 0], ['176|707400.000', 1], ['3600.000', 2]]);
+  const at = (municipality, roll) => enteredOrderValue({ Municipality: municipality, Roll_No_Txt: roll }, order);
+  assert.equal(at('163 - RM OF HANOVER', '707400.000'), 0);
+  assert.equal(at('176 - RM OF STE. ANNE', '707400.000'), 1);
+  assert.equal(at('168 - RM OF ROCKWOOD', '707400.000'), Infinity);
+  // A plain typed roll still matches whichever municipality returned it.
+  assert.equal(at('168 - RM OF ROCKWOOD', '3600.000'), 2);
+  assert.equal(enteredOrderValue({ Roll_No_Txt: '3600.000' }, order), 2);
+}
+
 // ---- entry order: rolls the typed list doesn't name fall to the end --
 // A water-influence or zoning filter can widen a roll search beyond what
 // was typed; those extras keep the muni-then-roll rule, after the typed ones.
