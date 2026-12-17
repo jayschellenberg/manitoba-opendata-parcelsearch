@@ -119,8 +119,10 @@ Soil Type / CLI / soil columns, and they differ a lot in cost:
     2026-12-17 an error dropped the polygon for every parcel touching it and
     printed nothing; on the exports with rounded shapes that left 3,144
     parcels under half covered. Checks: `Rscript r/test_soilfacts_utils.R`.
-  - Not on a schedule: rebuild by hand with `Rscript r/build_soilfacts.R`
-    (`--out <dir>` for a trial run that leaves the published set alone).
+  - Rebuilt monthly since 2026-12-17, as the last step of
+    `landfacts-refresh-wrapper.ps1` (14th 22:00, about 30 min). By hand:
+    `Rscript r/build_soilfacts.R` (`--out <dir>` for a trial run that leaves
+    the published set alone).
 - **The live parcel × soil-polygon join**, for shard misses (town lots, small
   parcels, the north, and any parcel a shard left out).
   - About 30 ms per parcel, plus the ArcGIS fetch.

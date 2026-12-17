@@ -1,6 +1,7 @@
-# landfacts-refresh-wrapper.ps1 -- fetch any new crop-inventory year, then
-# rebuild the land-facts shards' crop fields (the Land Cover headline) under
-# Task Scheduler, logging the run and surfacing a failure loudly.
+# landfacts-refresh-wrapper.ps1 -- fetch any new crop-inventory year, rebuild
+# the land-facts shards' crop fields (the Land Cover headline), then rebuild
+# the soil-facts shards, under Task Scheduler, logging the run and surfacing a
+# failure loudly.
 #
 # Registered by schedule_landfacts.ps1 (monthly, 14th 22:00). Safe to run by
 # hand at any time.
@@ -9,6 +10,8 @@
 #   powershell -ExecutionPolicy Bypass -File landfacts-refresh-wrapper.ps1
 #   powershell -ExecutionPolicy Bypass -File landfacts-refresh-wrapper.ps1 -Muni BEAUSEJOUR   # one muni, a trial
 #   powershell -ExecutionPolicy Bypass -File landfacts-refresh-wrapper.ps1 -SkipFetch         # rebuild only
+#   powershell -ExecutionPolicy Bypass -File landfacts-refresh-wrapper.ps1 -SkipSoil          # land facts only
+#   powershell -ExecutionPolicy Bypass -File landfacts-refresh-wrapper.ps1 -SoilOnly          # soil facts only
 #
 # WHAT IT IS FOR. Since 2026-09-15 the Land Cover / Cult % columns, popup and
 # Dominant overlay lead with the crop inventory read per pixel over the last
@@ -19,7 +22,7 @@
 # last build fell back to the register, and a new inventory year never entered
 # the window until someone fetched it. This closes that loop.
 #
-# TWO STEPS, in order:
+# THREE STEPS, in order:
 #   1. rural-report/fetch_aci.sh -- idempotent; skips cached years, so it is a
 #      no-op eleven months a year and picks up the new inventory the month AAFC
 #      publishes it (2024 landed 2025-07-31, 2025 landed by 2026-08). A failed
@@ -30,10 +33,20 @@
 #      CARRIES relief, wetland and water from the existing shard. ~2 h for the
 #      province. A shard is only ever replaced whole (temp-then-rename in the
 #      builder), so a run killed midway leaves the previous shard in place.
+#   3. r/build_soilfacts.R -- rebuilds the soil-facts shards (each parcel of 20
+#      acres or more against the Soil Survey) from the same Parquet. ~30 min.
+#      Added 2026-12-17: it was on no schedule, and the published set had sat
+#      three months behind the parcels. The soil survey barely moves, but the
+#      parcels do, and a reshaped or new parcel keeps its old soil shares (or
+#      none) until this runs. It shares nothing with step 2 but the Parquet,
+#      so it runs whether or not step 2 succeeded; a failure here fails the
+#      task. Skipped on a -Muni trial and with -SkipSoil; -SoilOnly runs it
+#      alone. A parcel the builder had to leave out of a shard is reported as
+#      a finding, not a failure: the app uses its live lookup for it.
 #
 # WHY THE 14TH AT 22:00. The 15th 04:30 publish (mb-parcelsearch-publish-
 # indexes -> update-cdn-pin.ps1) commits and pins whatever is in mb-parcel-data.
-# Starting the night before leaves ~6 h for a ~2 h build, so the rebuilt shards
+# Starting the night before leaves ~6 h for ~2.5 h of builds, so the rebuilt shards
 # are what gets published rather than waiting a month. It also runs after the
 # Sunday-13th-ish mao-assembly weekly, so the Parquet it reads is settled, and
 # clear of the 14th 03:40 DU snapshot.
@@ -48,12 +61,15 @@
 
 param(
   [string]$Muni,
-  [switch]$SkipFetch
+  [switch]$SkipFetch,
+  [switch]$SkipSoil,
+  [switch]$SoilOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RFile     = Join-Path $ScriptDir 'r\build_landfacts.R'
+$SoilRFile = Join-Path $ScriptDir 'r\build_soilfacts.R'
 $FetchSh   = Join-Path (Split-Path -Parent $ScriptDir) 'rural-report\fetch_aci.sh'
 $IndexJson = Join-Path (Split-Path -Parent $ScriptDir) 'mb-parcel-data\landfacts\_index.json'
 $LogDir    = Join-Path $ScriptDir 'logs'
@@ -130,7 +146,93 @@ if (-not $RscriptExe) { Write-Error 'Rscript.exe not found on PATH or under C:\P
 $rscriptDirect = $RscriptExe -replace '\\bin\\Rscript\.exe$', '\bin\x64\Rscript.exe'
 if (Test-Path $rscriptDirect) { $RscriptExe = $rscriptDirect }
 
+# ---- soil facts (step 3), as functions --------------------------------------
+# One function, so -SoilOnly and the scheduled run go through the same code.
+# Returns a hashtable: Code (the builder's exit code), Built (municipalities
+# written), Retried / Recovered (soil polygons retried parcel by parcel and
+# the overlaps that gave), LeftOut (parcels the whole shard set leaves to the
+# live lookup), FetchFailed (municipalities whose soil download failed).
+#
+# The builder's output goes to the log line by line through Write-LogLine, not
+# through Tee-Object like the land-facts build: Tee-Object writes UTF-16 into a
+# log whose other lines are ANSI. The numbers are read from memory, so they do
+# not depend on reading that mixed file back.
+function Invoke-SoilFacts {
+    $r = @{ Code = 0; Built = 0; Retried = 0; Recovered = 0; LeftOut = 0; FetchFailed = 0 }
+    if (-not (Test-Path $SoilRFile)) {
+        Write-Log ('soil: script not found: {0}' -f $SoilRFile)
+        $r.Code = 1
+        return $r
+    }
+    Write-Log ('soil: {0} {1}' -f $RscriptExe, $SoilRFile)
+    $out = New-Object 'System.Collections.Generic.List[string]'
+    Push-Location $ScriptDir
+    # Same stderr-is-terminating guard as Invoke-Native.
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    try {
+        & $RscriptExe $SoilRFile 2>&1 | ForEach-Object {
+            $l = "$_"
+            $out.Add($l)
+            Write-LogLine ('    ' + $l)
+        }
+        $r.Code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevEAP
+        Pop-Location
+    }
+
+    $r.Built       = @($out | Where-Object { $_ -match '\d+ parcels\s+\d+ polygons\s+[\d.]+ KB' }).Count
+    $r.FetchFailed = @($out | Where-Object { $_ -match 'soil fetch failed' }).Count
+    $runLeftOut = 0
+    # The builder always ends its overlap work with this line. Without it the
+    # run did not get that far, whatever the exit code says.
+    $sum = @($out | Where-Object { $_ -match '^Overlap errors: polygons retried \d+' }) | Select-Object -Last 1
+    if ($sum -and $sum -match 'polygons retried (\d+) \| overlaps recovered (\d+) \(\d+ after repair\) \| parcels left out (\d+)') {
+        $r.Retried = [int]$Matches[1]; $r.Recovered = [int]$Matches[2]; $runLeftOut = [int]$Matches[3]
+    } elseif ($r.Code -eq 0) {
+        Write-Log 'soil: the builder ended without its "Overlap errors:" line -- treating the run as failed'
+        $r.Code = 1
+    }
+    # The whole-set count includes shards this run did not rewrite.
+    $set = @($out | Where-Object { $_ -match '^Parcels left out across the whole set: (\d+)' }) | Select-Object -Last 1
+    if ($set -and $set -match 'whole set: (\d+)') { $r.LeftOut = [int]$Matches[1] } else { $r.LeftOut = $runLeftOut }
+
+    Write-Log ('soil: built {0} municipalities; {1} soil polygons retried, {2} overlaps recovered; {3} parcels left to the live lookup; {4} soil downloads failed; exit {5}' -f `
+        $r.Built, $r.Retried, $r.Recovered, $r.LeftOut, $r.FetchFailed, $r.Code)
+    return $r
+}
+
+function Write-SoilFailure([int]$ExitCode) {
+    Write-Host ''
+    Write-Host '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
+    Write-Host ('!!  SOIL FACTS REBUILD FAILED (exit {0}).' -f $ExitCode)
+    Write-Host '!!'
+    Write-Host '!!  Each shard in mb-parcel-data\soilfacts is replaced whole or not at all,'
+    Write-Host '!!  so the site keeps serving a working set; a mix of old and new shards'
+    Write-Host '!!  is safe.'
+    Write-Host '!!'
+    Write-Host ('!!  Detail: {0}' -f $LogFile)
+    Write-Host '!!  Usual causes: the mao-assembly Parquet or RollEntry_*.gpkg missing.'
+    Write-Host '!!  Rerun this step alone: landfacts-refresh-wrapper.ps1 -SoilOnly'
+    Write-Host '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
+}
+
 Write-Log ('landfacts refresh start; log {0}' -f $LogFile)
+
+if ($SoilOnly) {
+    $soil = @(Invoke-SoilFacts)[-1]
+    if ($soil.Code -ne 0) { Write-SoilFailure $soil.Code; exit $soil.Code }
+    Write-Host ''
+    if ($soil.LeftOut -gt 0 -or $soil.FetchFailed -gt 0) {
+        Write-Host ('[landfacts-refresh] soil facts done with findings: {0} parcels left to the live lookup, {1} soil downloads failed -- see {2}' -f $soil.LeftOut, $soil.FetchFailed, $LogFile)
+    } else {
+        Write-Host '[landfacts-refresh] soil facts done.'
+    }
+    exit 0
+}
 
 # ---- 1. new crop-inventory year, if AAFC has published one ------------------
 if ($SkipFetch) {
@@ -190,11 +292,26 @@ if ($meta) {
     Write-Log ('index: WARNING could not read {0}' -f $IndexJson)
 }
 
+# ---- 4. soil facts ---------------------------------------------------------
+# After the land-facts summary, and whatever $code says: the two builds share
+# nothing but the Parquet.
+$soil = $null
+if ($SkipSoil) {
+    Write-Log 'soil: skipped (-SkipSoil)'
+} elseif ($Muni) {
+    Write-Log 'soil: skipped (a -Muni run is a land-facts trial)'
+} else {
+    $soil = @(Invoke-SoilFacts)[-1]
+}
+$soilFailed   = ($null -ne $soil) -and ($soil.Code -ne 0)
+$soilFindings = ($null -ne $soil) -and (-not $soilFailed) -and ($soil.LeftOut -gt 0 -or $soil.FetchFailed -gt 0)
+
 # Prune logs older than 400 days -- a year of runs plus a margin.
 Get-ChildItem $LogDir -Filter 'landfacts-refresh-*.log' -ErrorAction SilentlyContinue |
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-400) } |
     Remove-Item -Force -ErrorAction SilentlyContinue
 
+if ($soilFailed) { Write-SoilFailure $soil.Code }
 Write-Host ''
 if ($code -ne 0) {
     Write-Host '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
@@ -211,8 +328,11 @@ if ($code -ne 0) {
     Write-Host '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
     exit $code
 }
-if ($partial.Count -or $failed.Count) {
-    Write-Host ('[landfacts-refresh] done with findings: {0} municipalities with an incomplete mix, {1} window failures -- see {2}' -f $partial.Count, $failed.Count, $LogFile)
+if ($soilFailed) { exit $soil.Code }
+if ($partial.Count -or $failed.Count -or $soilFindings) {
+    $soilNote = ''
+    if ($soilFindings) { $soilNote = '; soil: {0} parcels left to the live lookup, {1} soil downloads failed' -f $soil.LeftOut, $soil.FetchFailed }
+    Write-Host ('[landfacts-refresh] done with findings: {0} municipalities with an incomplete mix, {1} window failures{2} -- see {3}' -f $partial.Count, $failed.Count, $soilNote, $LogFile)
     exit 0
 }
 Write-Host '[landfacts-refresh] done.'

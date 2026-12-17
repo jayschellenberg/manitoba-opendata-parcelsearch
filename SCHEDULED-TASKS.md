@@ -122,8 +122,10 @@ more than 5 % of rolls lose units at once. **No alerting of its own**; task-heal
 only thing that notices a failure.
 
 **landfacts-refresh.** Monthly AAFC crop-inventory fetch (via Git bash) plus land-facts
-shard rebuild into `mb-parcel-data`. About 2 h. Timed the night before publish-indexes so
-the shards get committed. **No alerting of its own.**
+shard rebuild into `mb-parcel-data` (about 2 h), then, since 2026-12-17, the soil-facts
+shard rebuild (`r/build_soilfacts.R`, about 30 min). Timed the night before publish-indexes
+so the shards get committed. A failure in either build fails the task. **No alerting of its
+own.**
 
 **monthly-refresh.** Runs `monthly-refresh.bat`: mao-scrape delta, index and shard
 rebuilds, manifest validation. No commit or push. Exit 3 means a soft shard failure.

@@ -865,6 +865,16 @@ fields rebuild on this schedule; relief, wetland and water are carried from
 the existing shard and are re-read only by a hand run without `--crop-only`
 (their sources move on a scale of years).
 
+**Soil facts ride the same task since 2026-12-17.** After the land-facts build
+the wrapper runs `r/build_soilfacts.R` (~30 min), which rebuilds every
+soil-facts shard from the same Parquet. It was on no schedule before, and the
+published set had sat three months behind the parcels. It runs whether or not
+the land-facts build succeeded, and its own failure fails the task. A parcel
+the builder leaves out of a shard (an overlap it could not compute; see
+DOCUMENTATION.md, soil in the results table) is logged as a finding, not a
+failure. `-SkipSoil` leaves the step out, `-SoilOnly` runs it alone, and a
+`-Muni` trial skips it.
+
 One artefact, four federal rasters, one number per parcel per layer — the
 open-data land record for every farmland parcel, pre-baked so the grid and
 popup never touch a raster.
