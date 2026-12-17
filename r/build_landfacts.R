@@ -140,6 +140,11 @@
 #       shape as flood/landcover so lookupMuniManifestEntry() resolves it.
 #       `_meta` carries years, the window and cultivated rule, sources,
 #       thresholds and the ACI cache vintage.
+#   <mb-parcel-data>/landfacts/_shapes/<MUNI_KEY>.json
+#       The shape record: per roll, a short id of the coordinates its relief,
+#       wetland and water figures were read for. Written after every shard.
+#       The app never fetches it; --crop-only reads it to decide which
+#       parcels to read again. See landfacts_shapes.R.
 #
 # HOW IT RUNS
 # -----------
@@ -158,6 +163,17 @@
 # the slow part; the crop inventory is local. It rebuilds whether or not the
 # shard exists, so it needs no --force.
 #
+# Since 2026-12-17 a parcel is carried only when its coordinates are the ones
+# its figures were read for (the shape record beside the shard). A parcel
+# that is new, reshaped or has no record is read again in the same run, in
+# small windows, so a figure in the shard always describes the parcel as it
+# is now. Before that the carry was by roll number alone: a reshaped parcel
+# kept its old figures and a new one stayed blank until a full build by hand.
+# A read that fails leaves that parcel's figures blank and unrecorded, and
+# the next run tries it again. A municipality with no shape record is read
+# in full. The run ends with a line that says how many were carried, read
+# again and left blank; landfacts-refresh-wrapper.ps1 reports it.
+#
 # --out <dir> writes shards and index somewhere other than mb-parcel-data.
 # Use it for any trial run: the 04:30 auto-publish (auto-publish-indexes.ps1
 # -> update-cdn-pin.ps1) commits and pins EVERYTHING in mb-parcel-data, so a
@@ -172,7 +188,8 @@
 #   Rscript r/build_landfacts.R --muni PINEY      # one muni (substring match)
 #   Rscript r/build_landfacts.R --muni 610        # ... or by MuniCode
 #   Rscript r/build_landfacts.R --force           # rebuild even if present
-#   Rscript r/build_landfacts.R --crop-only       # crop fields only, carry the rest
+#   Rscript r/build_landfacts.R --crop-only       # crop fields; relief, wetland and
+#                                                 # water only where the parcel changed
 #   Rscript r/build_landfacts.R --limit 50 --out <dir>   # trial run, safely
 #   Rscript r/build_landfacts.R --index-only      # rebuild _index.json only
 
@@ -187,6 +204,7 @@ suppressPackageStartupMessages({
 
 .cfg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
 source(if (length(.cfg)) file.path(dirname(sub("^--file=", "", .cfg[1])), "config.R") else "r/config.R")
+source(if (length(.cfg)) file.path(dirname(sub("^--file=", "", .cfg[1])), "landfacts_shapes.R") else "r/landfacts_shapes.R")
 
 # rural-report's constants and cache paths are relative to its own root, so
 # point its env overrides there before sourcing.
@@ -263,10 +281,19 @@ HAVE_EXACT <- requireNamespace("exactextractr", quietly = TRUE)
 # Crop a raster once to the extent of a parcel set (+ halo, metres in the
 # raster's own CRS units where projected) and return it with the parcels
 # transformed to match.
-crop_to <- function(r, parcels, halo = 0.02) {
+#
+# The halo is a share of the extent, so on a small extent it used to shrink to
+# nothing: one quarter section is 800 m across and 5% of that is 40 m, barely
+# one 30 m cell. Slope needs a full ring of neighbours, so the margin is never
+# less than `min_cells` cells. On a municipality-wide extent the share is far
+# larger than that and nothing changes; it matters when --crop-only reads a
+# handful of changed parcels on their own small window.
+crop_to <- function(r, parcels, halo = 0.02, min_cells = 4) {
   v <- sf::st_transform(parcels, sf::st_crs(terra::crs(r)))
   e <- terra::ext(terra::vect(v))
-  dx <- (e$xmax - e$xmin) * halo; dy <- (e$ymax - e$ymin) * halo
+  rs <- terra::res(r)
+  dx <- max((e$xmax - e$xmin) * halo, min_cells * rs[1])
+  dy <- max((e$ymax - e$ymin) * halo, min_cells * rs[2])
   e2 <- terra::ext(e$xmin - dx, e$xmax + dx, e$ymin - dy, e$ymax + dy)
   list(r = terra::crop(r, e2, snap = "out"), v = v)
 }
@@ -547,6 +574,9 @@ if (!INDEX_ONLY) {
       if (HAVE_EXACT) " (exactextractr)" else " (terra fallback — slow)", "\n")
 
   # --- 2. per-muni shards -----------------------------------------------------
+  shape_dir <- file.path(output_dir, SHAPE_DIR)
+  dir.create(shape_dir, showWarnings = FALSE, recursive = TRUE)
+  tally <- c(carry = 0L, new = 0L, reshaped = 0L, unrecorded = 0L, full = 0L, blank = 0L)
   for (key in muni_keys) {
     fname <- file.path(output_dir, paste0(key, ".json"))
     if (file.exists(fname) && !FORCE && !CROP_ONLY) { cat("  skip  ", key, "(exists)\n"); next }
@@ -570,24 +600,51 @@ if (!INDEX_ONLY) {
     })
     if (is.null(mx)) mx <- rep(list(NULL), nrow(p))
 
-    # The slow, remote layers: carried from the existing shard under
-    # --crop-only, computed otherwise. A parcel new since that shard was
-    # built gets NA rather than a stale neighbour's number.
-    carry <- file.path(carry_dir, paste0(key, ".json"))
-    old <- if (CROP_ONLY && file.exists(carry)) jsonlite::fromJSON(carry, simplifyVector = FALSE) else NULL
-    if (!is.null(old)) {
+    # The slow, remote layers. A full build reads them for every parcel.
+    # --crop-only carries them from the existing shard, but only for a parcel
+    # whose coordinates are the ones its figures were read for (the shape
+    # record, landfacts_shapes.R). A parcel that is new, reshaped or has no
+    # record is read again here, grouped so that a few scattered parcels do
+    # not crop the whole municipality. A read that fails leaves the figures
+    # blank; the roll then gets no id on record and the next run tries again.
+    n_p   <- nrow(p)
+    ids   <- shape_ids(sf::st_geometry(p))
+    rel   <- rep(list(list(rel = NA, z = c(NA, NA), slp = NA)), n_p)
+    wet   <- rep(list(list(wet = NA, wc = "")), n_p)
+    wat   <- rep(list(list(gsw = NA, gsi = NA)), n_p)
+    state <- rep("full", n_p)
+    if (CROP_ONLY) {
+      carry <- file.path(carry_dir, paste0(key, ".json"))
+      old   <- if (file.exists(carry)) jsonlite::fromJSON(carry, simplifyVector = FALSE) else list()
+      state <- slow_plan(p$Roll_No_Txt, ids, names(old),
+                         read_shape_record(file.path(carry_dir, SHAPE_DIR, paste0(key, ".json"))))
       pick <- function(o, k, n = 1L) { v <- unlist(o[[k]]); if (is.null(v)) rep(NA, n) else v }
-      rel <- lapply(p$Roll_No_Txt, function(r) { o <- old[[r]]
-        list(rel = pick(o, "rel"), z = pick(o, "z", 2L), slp = pick(o, "slp")) })
-      wet <- lapply(p$Roll_No_Txt, function(r) { o <- old[[r]]
-        list(wet = pick(o, "wet"), wc = o$wc %||% "") })
-      wat <- lapply(p$Roll_No_Txt, function(r) { o <- old[[r]]
-        list(gsw = pick(o, "gsw"), gsi = pick(o, "gsi")) })
-    } else {
-      wet <- tryCatch(wetland_all(p), error = function(e) rep(list(list(wet = NA, wc = "")), nrow(p)))
-      wat <- tryCatch(water_all(p),   error = function(e) rep(list(list(gsw = NA, gsi = NA)), nrow(p)))
-      rel <- tryCatch(relief_all(p),  error = function(e) rep(list(list(rel = NA, z = c(NA, NA), slp = NA)), nrow(p)))
+      for (i in which(state == "carry")) {
+        o <- old[[p$Roll_No_Txt[i]]]
+        rel[[i]] <- list(rel = pick(o, "rel"), z = pick(o, "z", 2L), slp = pick(o, "slp"))
+        wet[[i]] <- list(wet = pick(o, "wet"), wc = o$wc %||% "")
+        wat[[i]] <- list(gsw = pick(o, "gsw"), gsi = pick(o, "gsi"))
+      }
+      # Carried figures that turn out incomplete are read again (slow_recheck).
+      state <- slow_recheck(state, slow_complete(rel, wet, wat))
     }
+    todo <- which(state != "carry")
+    if (length(todo)) {
+      grp <- if (CROP_ONLY) slow_groups(shape_centres(sf::st_geometry(p)[todo]), n_p) else rep(1L, length(todo))
+      for (g in unique(grp)) {
+        ix <- todo[grp == g]
+        pp <- p[ix, ]
+        w <- tryCatch(wetland_all(pp), error = function(e) NULL)
+        a <- tryCatch(water_all(pp),   error = function(e) NULL)
+        r <- tryCatch(relief_all(pp),  error = function(e) NULL)
+        if (length(w) == length(ix)) wet[ix] <- w
+        if (length(a) == length(ix)) wat[ix] <- a
+        if (length(r) == length(ix)) rel[ix] <- r
+      }
+    }
+    done <- slow_complete(rel, wet, wat)
+    for (s in names(tally)) tally[[s]] <- tally[[s]] + sum(state == s)
+    tally[["blank"]] <- tally[["blank"]] + sum(!done)
 
     for (i in seq_len(nrow(p))) {
       rec <- list(
@@ -601,9 +658,32 @@ if (!INDEX_ONLY) {
       res[[i]] <- rec
     }
     write_json_safe(res, fname, auto_unbox = TRUE, digits = NA, na = "null", null = "null")
+    # The shape record goes down AFTER the shard, never before. If the run dies
+    # between the two, the old record stands beside the new shard and the next
+    # run reads those parcels again, which costs seconds. The other order
+    # would leave a record vouching for figures that were never written.
+    ids[!done] <- NA
+    write_json_safe(shape_record(p$Roll_No_Txt, ids), file.path(shape_dir, paste0(key, ".json")),
+                    auto_unbox = TRUE)
     n_mix <- sum(!vapply(mx, is.null, logical(1)))
-    cat(sprintf(" %6.0f s  (%d/%d with land mix)\n",
+    cat(sprintf(" %6.0f s  (%d/%d with land mix)",
                 as.numeric(difftime(Sys.time(), t0, units = "secs")), n_mix, nrow(p)))
+    if (CROP_ONLY && length(todo))
+      cat(sprintf("  [relief/wetland/water read again: %d (%d new, %d reshaped, %d no record) in %d window%s]",
+                  length(todo), sum(state == "new"), sum(state == "reshaped"), sum(state == "unrecorded"),
+                  length(unique(grp)), if (length(unique(grp)) == 1L) "" else "s"))
+    if (any(!done)) cat(sprintf("  [%d left blank]", sum(!done)))
+    cat("\n")
+  }
+  # One line the wrapper reads. "left blank" counts parcels in the shards just
+  # written that lack a figure; each is unrecorded and is read again next run.
+  if (CROP_ONLY) {
+    cat(sprintf("Relief, wetland and water: carried %d | read again %d (new %d, reshaped %d, no shape record %d) | left blank %d\n",
+                tally[["carry"]], tally[["new"]] + tally[["reshaped"]] + tally[["unrecorded"]],
+                tally[["new"]], tally[["reshaped"]], tally[["unrecorded"]], tally[["blank"]]))
+  } else {
+    cat(sprintf("Relief, wetland and water: carried 0 | read again %d (full build) | left blank %d\n",
+                tally[["full"]], tally[["blank"]]))
   }
 }
 

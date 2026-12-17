@@ -507,6 +507,13 @@ columns and the **Crop History** map overlay (§3.7.1).
   per parcel, about two hours for the province. The per-parcel path it
   replaces (`rural-report`) is the reference implementation and
   `rural-report/tests/crosscheck_shards.py` asserts the two agree.
+- **Monthly refresh:** `--crop-only` rebuilds the crop fields for every parcel
+  and carries relief, wetland and water. Since 2026-12-17 a parcel is carried
+  only when its coordinates are the ones those figures were read for; a new
+  or reshaped parcel is read again in the same run. The per-roll shape record
+  is `landfacts/_shapes/<MUNI>.json` (the app never fetches it); the rule is
+  in `r/landfacts_shapes.R`, checked by `Rscript r/test_landfacts_shapes.R`.
+  A parcel whose read failed shows no figure until the next run.
 - **Record:** `cp[17]` crop % per year, `dom[17]` dominant class code per year
   (`null` = not observed, never 0), `rel`, `slp`, `z[min,max]`, `wet`, `wc`
   (wetland classes present), `gsw`, `gsi`. ~215 bytes per parcel; the client

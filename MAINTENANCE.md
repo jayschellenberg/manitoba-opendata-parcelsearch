@@ -850,7 +850,7 @@ rather than a URL swap (DataMB merges both DFAs into one 2-feature layer keyed
 on `Designated_Flood_Area_Zone`). The Data Status dialog's "Flood zone shards"
 row says so on the face of it.
 
-### 6d. Land facts — crop history, relief, wetland, water  (cadence: crop fields **monthly, scheduled** — 14th 22:00, published the 15th 04:30; a new inventory year enters the month AAFC publishes it; relief/wetland/water by hand, rarely)
+### 6d. Land facts — crop history, relief, wetland, water  (cadence: crop fields **monthly, scheduled** — 14th 22:00, published the 15th 04:30; a new inventory year enters the month AAFC publishes it; relief/wetland/water **monthly for new or reshaped parcels** since 2026-12-17, in full by hand, rarely)
 
 **Scheduled since 2026-09-15.** `schedule_landfacts.ps1` registers
 `mb-parcelsearch-landfacts-refresh` (monthly, 14th 22:00, S4U — register it
@@ -860,10 +860,12 @@ row says so on the face of it.
 publishes it; the loop is open-ended on the year) and then
 `r/build_landfacts.R --crop-only` (~2 h), so the 15th 04:30 publish pins the
 rebuilt shards. Logs in `logs\landfacts-refresh-*.log`; overdue coverage from
-`mb-parcelsearch-task-health`, which discovers the registrar. Only the crop
-fields rebuild on this schedule; relief, wetland and water are carried from
-the existing shard and are re-read only by a hand run without `--crop-only`
-(their sources move on a scale of years).
+`mb-parcelsearch-task-health`, which discovers the registrar. The crop fields
+rebuild for every parcel on this schedule. Relief, wetland and water are
+carried from the existing shard for a parcel whose coordinates have not
+changed since those figures were read, and read again for the rest (next
+paragraph but one). Reading all three again for every parcel is still a hand
+run without `--crop-only` (their sources move on a scale of years).
 
 **Soil facts ride the same task since 2026-12-17.** After the land-facts build
 the wrapper runs `r/build_soilfacts.R` (~30 min), which rebuilds every
@@ -874,6 +876,67 @@ the builder leaves out of a shard (an overlap it could not compute; see
 DOCUMENTATION.md, soil in the results table) is logged as a finding, not a
 failure. `-SkipSoil` leaves the step out, `-SoilOnly` runs it alone, and a
 `-Muni` trial skips it.
+
+**New and reshaped parcels get relief, wetland and water read again since
+2026-12-17.** Until then `--crop-only` carried those three by roll number
+alone, so a roll whose parcel had been reshaped, split or consolidated kept
+the figures of its old shape, and a new roll stayed blank, until a full build
+by hand. About 300 farm-size parcels change coordinates in a month (136 of
+175,020 between the 2026-11-29 and 2026-12-13 roll snapshots). How wrong the
+carried figures were, measured once: in Macdonald, 2026-11-08 to 2026-12-13,
+14 of the 66 reshaped parcels differed from a fresh read, the largest by 0.1 m
+of relief, 0.01 of slope, 0.08 points of wetland and 0.03 points of
+intermittent water. Small, because those 66 were boundary adjustments; a split
+or a new parcel (wrong by the whole difference between two pieces of land, or
+blank) was not in that sample. The builder now
+keeps a shape record beside each shard, `landfacts/_shapes/<MUNI>.json`: per
+roll, a short id of the coordinates its figures were read for
+(`r/landfacts_shapes.R` has the rule and the reasons). On a `--crop-only` run
+a parcel is carried only if its id is unchanged; a new, reshaped or
+unrecorded parcel is read again, in small windows, a few minutes for the
+province. What to know when something looks off:
+
+- The run ends with `Relief, wetland and water: carried N | read again N
+  (new, reshaped, no shape record) | left blank N`, and the wrapper repeats
+  it as a `relief/wetland/water:` log line.
+- **Left blank** means a read failed (a raster host was unreachable). Those
+  parcels show no figure rather than an old one, get no id on record, and
+  are read again on the next run. The wrapper reports the count as a
+  finding, not a failure.
+- **No shape record** for a whole municipality (file deleted, or the id rule
+  changed version) means every parcel in it is read again: slow, never wrong.
+  For the province that is a full build: about 3 h on one process, going by
+  the per-municipality timings (a full read runs about 1.7 times a
+  `--crop-only` one), not by an end-to-end run.
+- A shard and its record belong together. Installing a trial build by hand
+  means copying the `_shapes` folder with the shards.
+- The records were first written on 2026-12-17 by a one-time script, from
+  the 2026-12-16 export, the one the full rebuild of 2026-12-16 read (all 147
+  shards carry that evening's timestamp). That script is not in the repo on
+  purpose: a record may only be written for figures that were read for the
+  shape it names, and only the builder knows that. Checked the same day:
+  - a `--crop-only` run of all 147 municipalities against the seeded set
+    carried 173,718 parcels, read none again, and wrote 147 shards and 147
+    records byte-identical to the published ones;
+  - a full fresh read of Morris RM, Morris Town and Ritchot (3,132 parcels)
+    was byte-identical to the published shards;
+  - 142 parcels in three municipalities forced through the new read path
+    came back byte-identical to the published shards;
+  - a refresh of Macdonald from the 2026-11-08 export to the 2026-12-13 one
+    (66 reshaped parcels) was byte-identical to a full build from 2026-12-13;
+  - an unreachable wetland raster left 3 parcels blank and unrecorded, and
+    the next run read them and matched the published shard.
+- `Rscript r/test_landfacts_shapes.R` checks the id, the record and the
+  plan on synthetic shapes.
+
+The same change fixed the wrapper's own summary. It had piped the build
+through `Tee-Object` (UTF-16) into an ANSI log and then read the log back,
+matched nothing, and written `built: 0 municipalities; 0 with an incomplete
+land mix; 0 window-stack failures` on all three scheduled runs (2026-10-14,
+11-14, 12-14), so an incomplete land mix would have gone unreported. None
+did: read back on 2026-12-17, the three logs show 155, 148 and 147 shards,
+every one with its full land mix. Both builds now go through one runner that
+logs line by line and keeps the lines in memory for the summary.
 
 One artefact, four federal rasters, one number per parcel per layer — the
 open-data land record for every farmland parcel, pre-baked so the grid and
@@ -918,7 +981,7 @@ dance in §1b. Until that runs the column stays blank rather than saying
 Two more flags, added 2026-09-15:
 
 ```
-npm run landfacts:shards -- --crop-only            # crop fields only; carries relief/wetland/water from the existing shard (~4 s per 60 parcels)
+npm run landfacts:shards -- --crop-only            # crop fields for every parcel; relief/wetland/water carried, and read again only for new or reshaped parcels (~4 s per 60 parcels)
 npm run landfacts:shards -- --muni 610 --limit 40 --out <dir>   # a trial run, written OUTSIDE mb-parcel-data
 ```
 

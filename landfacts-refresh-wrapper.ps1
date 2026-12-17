@@ -33,6 +33,13 @@
 #      CARRIES relief, wetland and water from the existing shard. ~2 h for the
 #      province. A shard is only ever replaced whole (temp-then-rename in the
 #      builder), so a run killed midway leaves the previous shard in place.
+#      Since 2026-12-17 the carry is per parcel shape, not per roll number: a
+#      parcel whose coordinates changed since its figures were read, or that
+#      is new, has them read again in the same run (about 300 parcels and a
+#      few minutes in an ordinary month). Before that a reshaped parcel kept
+#      its old figures and a new one stayed blank until a full build by hand.
+#      A read that fails leaves that parcel blank and it is read again next
+#      run; the count is logged and reported as a finding, not a failure.
 #   3. r/build_soilfacts.R -- rebuilds the soil-facts shards (each parcel of 20
 #      acres or more against the Soil Survey) from the same Parquet. ~30 min.
 #      Added 2026-12-17: it was on no schedule, and the published set had sat
@@ -146,17 +153,52 @@ if (-not $RscriptExe) { Write-Error 'Rscript.exe not found on PATH or under C:\P
 $rscriptDirect = $RscriptExe -replace '\\bin\\Rscript\.exe$', '\bin\x64\Rscript.exe'
 if (Test-Path $rscriptDirect) { $RscriptExe = $rscriptDirect }
 
+# ---- run an R builder, log every line, hand the lines back -------------------
+# Returns a hashtable: Code (Rscript's exit code) and Out (every line it
+# printed, stderr included). Each line also goes to the log through
+# Write-LogLine and to the console. The parameter is not called $RArgs because
+# the script below has an $rArgs of its own and PowerShell names ignore case.
+#
+# The summaries below are read from Out, in memory, never from the log file.
+# Until 2026-12-17 the land-facts build was piped through Tee-Object, which
+# writes UTF-16 into a log whose other lines are ANSI. The summary step then
+# read the log back with Get-Content, matched nothing in the mixed file, and
+# wrote "built: 0 municipalities; 0 with an incomplete land mix; 0
+# window-stack failures" on all three scheduled runs (2026-10-14, 11-14 and
+# 12-14), which built 155, 148 and 147 shards. An incomplete land mix or a
+# failed window stack would have gone unreported. None did: the three logs
+# were read back on 2026-12-17 and every shard had its full land mix.
+function Invoke-RLogged([string[]]$ScriptAndArgs) {
+    $out = New-Object 'System.Collections.Generic.List[string]'
+    $exit = 1
+    Push-Location $ScriptDir
+    # Same stderr-is-terminating guard as Invoke-Native: R's message() progress
+    # would otherwise kill the build on its first line.
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    try {
+        & $RscriptExe @ScriptAndArgs 2>&1 | ForEach-Object {
+            $l = "$_"
+            $out.Add($l)
+            Write-LogLine ('    ' + $l)
+            Write-Host $l
+        }
+        $exit = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevEAP
+        Pop-Location
+    }
+    return @{ Code = $exit; Out = $out }
+}
+
 # ---- soil facts (step 3), as functions --------------------------------------
 # One function, so -SoilOnly and the scheduled run go through the same code.
 # Returns a hashtable: Code (the builder's exit code), Built (municipalities
 # written), Retried / Recovered (soil polygons retried parcel by parcel and
 # the overlaps that gave), LeftOut (parcels the whole shard set leaves to the
 # live lookup), FetchFailed (municipalities whose soil download failed).
-#
-# The builder's output goes to the log line by line through Write-LogLine, not
-# through Tee-Object like the land-facts build: Tee-Object writes UTF-16 into a
-# log whose other lines are ANSI. The numbers are read from memory, so they do
-# not depend on reading that mixed file back.
 function Invoke-SoilFacts {
     $r = @{ Code = 0; Built = 0; Retried = 0; Recovered = 0; LeftOut = 0; FetchFailed = 0 }
     if (-not (Test-Path $SoilRFile)) {
@@ -165,24 +207,9 @@ function Invoke-SoilFacts {
         return $r
     }
     Write-Log ('soil: {0} {1}' -f $RscriptExe, $SoilRFile)
-    $out = New-Object 'System.Collections.Generic.List[string]'
-    Push-Location $ScriptDir
-    # Same stderr-is-terminating guard as Invoke-Native.
-    $prevEAP = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    $PSNativeCommandUseErrorActionPreference = $false
-    try {
-        & $RscriptExe $SoilRFile 2>&1 | ForEach-Object {
-            $l = "$_"
-            $out.Add($l)
-            Write-LogLine ('    ' + $l)
-        }
-        $r.Code = $LASTEXITCODE
-    }
-    finally {
-        $ErrorActionPreference = $prevEAP
-        Pop-Location
-    }
+    $run = @(Invoke-RLogged @($SoilRFile))[-1]
+    $out = $run.Out
+    $r.Code = $run.Code
 
     $r.Built       = @($out | Where-Object { $_ -match '\d+ parcels\s+\d+ polygons\s+[\d.]+ KB' }).Count
     $r.FetchFailed = @($out | Where-Object { $_ -match 'soil fetch failed' }).Count
@@ -256,28 +283,15 @@ $rArgs = @($RFile, '--crop-only')
 if ($Muni) { $rArgs += @('--muni', $Muni) }
 Write-Log ('build: {0} {1}' -f $RscriptExe, ($rArgs -join ' '))
 
-Push-Location $ScriptDir
-# Same stderr-is-terminating guard as Invoke-Native, inline because this call
-# tees to the log as it goes rather than returning its output. R's message()
-# progress would otherwise kill the build on its first line.
-$prevEAP = $ErrorActionPreference
-$ErrorActionPreference = 'Continue'
-$PSNativeCommandUseErrorActionPreference = $false
-try {
-    & $RscriptExe @rArgs 2>&1 | Tee-Object -FilePath $LogFile -Append
-    $code = $LASTEXITCODE
-}
-finally {
-    $ErrorActionPreference = $prevEAP
-    Pop-Location
-}
+$land = @(Invoke-RLogged $rArgs)[-1]
+$code = $land.Code
 
 # ---- 3. what got built ---------------------------------------------------------
 # The builder prints "(n/m with land mix)" per municipality and "[land mix
 # failed: ...]" when the window stack could not be built for one. Both are
 # findings worth a line here; neither is fatal on its own (the shard still
 # carries cp/dom and the app falls back to the register for that muni).
-$log = Get-Content $LogFile -ErrorAction SilentlyContinue
+$log = $land.Out
 $built   = @($log | Where-Object { $_ -match '\(\d+/\d+ with land mix\)' })
 $partial = @($built | Where-Object { $_ -match '\((\d+)/(\d+) with land mix\)' -and $Matches[1] -ne $Matches[2] })
 $failed  = @($log | Where-Object { $_ -match 'land mix failed' })
@@ -285,6 +299,22 @@ $meta = $null
 try { $meta = (Get-Content $IndexJson -Raw | ConvertFrom-Json)._meta } catch { }
 
 Write-Log ('built: {0} municipalities; {1} with an incomplete land mix; {2} window-stack failures' -f $built.Count, $partial.Count, $failed.Count)
+
+# Relief, wetland and water. The builder ends its shard work with one line:
+# how many parcels kept their figures, how many were read again because the
+# parcel is new or its shape changed, and how many were left blank because a
+# read failed. A blank parcel is read again next run, so it is a finding. No
+# line at all on a clean exit means the builder is not the one this wrapper
+# was written for, and the run is failed rather than reported as fine.
+$slowBlank = 0
+$slow = @($log | Where-Object { $_ -match '^Relief, wetland and water: carried \d+' }) | Select-Object -Last 1
+if ($slow -and $slow -match 'carried (\d+) \| read again (\d+) (\([^)]*\)) \| left blank (\d+)') {
+    $slowBlank = [int]$Matches[4]
+    Write-Log ('relief/wetland/water: carried {0} parcels; read again {1} {2}; left blank {3}' -f $Matches[1], $Matches[2], $Matches[3], $Matches[4])
+} elseif ($code -eq 0) {
+    Write-Log 'relief/wetland/water: the builder ended without its "Relief, wetland and water:" line -- treating the run as failed'
+    $code = 1
+}
 if ($meta) {
     Write-Log ('index: generated {0}, source {1}, window {2}, rule >= {3} years{4}' -f $meta.generated_at, $meta.source,
         ($meta.window -join '-'), $meta.cult_rule.min_years, $(if ($meta.cult_rule.recent_override) { ' or latest year' } else { '' }))
@@ -329,10 +359,10 @@ if ($code -ne 0) {
     exit $code
 }
 if ($soilFailed) { exit $soil.Code }
-if ($partial.Count -or $failed.Count -or $soilFindings) {
+if ($partial.Count -or $failed.Count -or $slowBlank -gt 0 -or $soilFindings) {
     $soilNote = ''
     if ($soilFindings) { $soilNote = '; soil: {0} parcels left to the live lookup, {1} soil downloads failed' -f $soil.LeftOut, $soil.FetchFailed }
-    Write-Host ('[landfacts-refresh] done with findings: {0} municipalities with an incomplete mix, {1} window failures{2} -- see {3}' -f $partial.Count, $failed.Count, $soilNote, $LogFile)
+    Write-Host ('[landfacts-refresh] done with findings: {0} municipalities with an incomplete mix, {1} window failures, {2} parcels with relief/wetland/water left blank{3} -- see {4}' -f $partial.Count, $failed.Count, $slowBlank, $soilNote, $LogFile)
     exit 0
 }
 Write-Host '[landfacts-refresh] done.'

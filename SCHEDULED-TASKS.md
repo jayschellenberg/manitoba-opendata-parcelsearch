@@ -122,8 +122,9 @@ more than 5 % of rolls lose units at once. **No alerting of its own**; task-heal
 only thing that notices a failure.
 
 **landfacts-refresh.** Monthly AAFC crop-inventory fetch (via Git bash) plus land-facts
-shard rebuild into `mb-parcel-data` (about 2 h), then, since 2026-12-17, the soil-facts
-shard rebuild (`r/build_soilfacts.R`, about 30 min). Timed the night before publish-indexes
+shard rebuild into `mb-parcel-data` (about 2 h; since 2026-12-17 it also reads relief,
+wetland and water again for parcels that are new or reshaped, a few minutes), then, since
+2026-12-17, the soil-facts shard rebuild (`r/build_soilfacts.R`, about 30 min). Timed the night before publish-indexes
 so the shards get committed. A failure in either build fails the task. **No alerting of its
 own.**
 

@@ -11,7 +11,10 @@
 # remembered fetch_aci.sh. That is exactly the kind of manual step that lags
 # for weeks (the water shards did, until 2026-08).
 #
-# WHY THE 14TH AT 22:00. The wrapper runs ~2 h (fetch is a no-op most months).
+# WHY THE 14TH AT 22:00. The wrapper runs ~2.5 h: the land-facts build ~2 h
+# (with a few minutes of relief, wetland and water re-reads for new or reshaped
+# parcels since 2026-12-17), then the soil-facts build ~30 min. The fetch is a
+# no-op most months.
 # mb-parcelsearch-publish-indexes fires on the 15th at 04:30 and commits + pins
 # everything in mb-parcel-data, so a build that starts the night before is
 # what gets published; one that started on the 15th would wait a month. 22:00
