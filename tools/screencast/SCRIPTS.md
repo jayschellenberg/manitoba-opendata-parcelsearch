@@ -12,8 +12,8 @@ _Before recording: wait for it_
 **1.** Most searches start with a municipality. Pick it from the list, or type a few letters to jump to it. The map flies to the municipality and outlines it.
 <br>_[pick "BRANDON (CITY)" in #municipality]_
 
-**2.** If you already know the roll number, type it here. Press Enter or a comma to add it as a chip. Several rolls can be stacked in one search, which is the everyday case for a farm with six quarters or a portfolio, and the next video shows that in detail.
-<br>_[click .chip-input[data-target="roll"] .chip-input-text; type "510875"; press Enter]_
+**2.** If you already know the roll number, type it here. Press Enter or a comma to add it as a chip. Several rolls can be stacked in one search, which is the everyday case for a farm with six quarters or a portfolio, and the next video shows that in detail. A LINC works here too: the municipality number, the letter R, then the nine-digit roll. A LINC finds its parcel with no municipality picked, so one list can span several municipalities.
+<br>_[click .chip-input[data-target="roll"] .chip-input-text; type "510875"; press Enter; hover .chip-input[data-target="roll"] .chip-input-text]_
 
 **3.** Press Search. The parcel is highlighted on the map and listed in the results table below.
 <br>_[click #search; wait for it]_
@@ -79,8 +79,8 @@ NE27-7-4E" in #parcel-list-import-text]_
 **7.** Multiple rolls is the everyday case: a farm with several quarters, or a client's portfolio. Type them straight into the roll box, separated by a comma, a space or an ampersand, or paste the whole list from a spreadsheet. Each becomes a chip, one search returns all of them, and numbering labels them on the map in the order you entered.
 <br>_[click #clear; pick "BRANDON (CITY)" in #municipality; click .chip-input[data-target="roll"] .chip-input-text; type "510875, 525063"; press Enter; click #search; wait for it; click [data-pill=numbering] [data-mode=entry]]_
 
-**8.** One more way: Keep, beside the Search button, holds the ticked parcels from one search, so the next search can be mapped together with them. That is every way to get parcels into the tool. Next, the map layers.
-<br>_[hover #roll-keep-btn]_
+**8.** One more way: Keep, beside the Search button, puts the ticked parcels in the Kept parcels list, so the next search can be mapped together with them. Click a kept parcel to move the map to it. Tag one as the subject with the target button, and the others show their straight-line distance from it, in the list and in a distance column in the table. With parcels kept, Clear asks whether to clear the search only, or the kept parcels too. That is every way to get parcels into the tool. Next, the map layers.
+<br>_[click #roll-keep-btn; wait for it; click #kept-tray-list li:last-child .kept-tray-addr; click #kept-tray-list .kept-tray-subject-btn; page script; click #clear; wait for it; click dialog[open] button:has-text("Cancel")]_
 
 ## mb-03-map-layers (Manitoba, recorded)
 
@@ -197,7 +197,7 @@ _Before recording: wait for it; pick "SPRINGFIELD (RM)" in #municipality; click 
 **1.** Search a quarter section the way it reads on the title. Open Additional Searches, type the quarter, section, township and range, and press Enter. Every roll on that quarter is returned.
 <br>_[click details.advanced-filters summary; pick "NW" in #str-quarter; type "20" in #str-section; type "11" in #str-township; type "6E" in #str-range; press Enter; wait for it]_
 
-**2.** Switch the columns to the Agricultural preset. The table now shows the roll's stated size, land cover, the cultivated share, crop history, water influence, soil productivity class, soil type, slope, MASC risk area, tile drainage and irrigation, alongside zoning and the legal description.
+**2.** Switch the columns to the Agricultural preset. The table now leads with the MASC rating, land cover and the cultivated share, then the roll's stated size, crop history, water influence, soil class, soil type, slope, MASC risk area, tile drainage and irrigation, alongside zoning and the legal description.
 <br>_[pick "Agricultural" in #columns-preset; scroll the table sideways]_
 
 **3.** Now the map. Open the Agricultural group. MASC Risk Areas draws the crop insurance risk areas, and MASC Rating colours every parcel in the municipality by its soil productivity rating from the Manitoba Agricultural Services Corporation, the rating that drives crop insurance coverage.
@@ -491,8 +491,8 @@ _Before recording: load page_
 **7.** Review the matches, untick any that are wrong, and map the rest. Because they came from a list, Entry order numbering is available, so the map numbers follow your list.
 <br>_[click #parcel-list-confirm; wait for it; click [data-pill=numbering] [data-mode=entry]]_
 
-**8.** For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. And Keep, beside Search, holds parcels from one search so the next can be mapped with them.
-<br>_[click #clear; click .chip-input[data-target="roll"] .chip-input-text; type "07560170500"; press Enter; click #search; wait for it; click #pin-toggle; hover #roll-keep-btn]_
+**8.** For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. Keep, beside Search, puts the ticked parcels in the Kept parcels list, so the next search can be mapped with them. Click a kept parcel to move the map back to it. With two or more kept, the target button tags one as the subject and shows how far the others are from it.
+<br>_[click #clear; click .chip-input[data-target="roll"] .chip-input-text; type "07560170500"; press Enter; click #search; wait for it; click #pin-toggle; click #roll-keep-btn; wait for it; click #kept-tray-list li .kept-tray-addr]_
 
 **9.** River lots, Outer Two Mile and section township range parcels have their own conventions. The hint at the foot of the page explains the block and plan codes to use.
 <br>_[scroll to hint; click details.hint-page summary]_

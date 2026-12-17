@@ -6,6 +6,23 @@ can be edited before the next re-record. Line numbers are the `say` steps in eac
 order. Changed in the shot lists so far: mb-05 (2026-11-12), and mb-07, mb-07b, mb-08 and mb-09
 for the Sales tab regroup (2026-11-23, below). None of them has been re-recorded.
 
+## Follow-up re-record (2026-12-17)
+
+Checked the scripts against the commits of 2026-12-13 to 2026-12-17 on both sites.
+
+- **mb-01** step 3: a LINC (municipality number, R, nine-digit roll) works in Roll # with no municipality picked.
+- **mb-02** step 9: Keep now demonstrated: the Kept parcels list, click a kept parcel to move the map, the
+  target-button subject tag with distances (list and Dist (km) column), and Clear's "Clear what?" choice.
+- **mb-06** step 3: the Agricultural preset now leads with MASC rating, Land Cover and Cult %.
+- **wpg-02** step 9: Keep demonstrated the same way (one parcel, so the subject tag is only described).
+
+Re-recorded and copied to the shared folder the same day. Open for the next staff-video round:
+
+- **mb-08** step 7: Clear search now also resets Refine results (subject and Far-Flung km are left).
+- **wpg-05**: in Sales Charts a click on a dot excludes the sale and shift-click tags it as a comp.
+- **Manitoba Sales history dialog** (no video yet): Legal at sale with a "Changed since sale" flag, one
+  row per parcel in a multi-parcel deal. LINCs also work in Import list, sales paste and the subject roll.
+
 ## Public videos re-recorded (2026-12-13)
 
 All 10 Property Search videos were checked against the live sites and re-recorded on

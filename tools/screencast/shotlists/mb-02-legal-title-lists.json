@@ -216,22 +216,49 @@
    ]
   },
   {
-   "say": "One more way: Keep, beside the Search button, holds the ticked parcels from one search, so the next search can be mapped together with them. That is every way to get parcels into the tool. Next, the map layers.",
+   "say": "One more way: Keep, beside the Search button, puts the ticked parcels in the Kept parcels list, so the next search can be mapped together with them. Click a kept parcel to move the map to it. Tag one as the subject with the target button, and the others show their straight-line distance from it, in the list and in a distance column in the table. With parcels kept, Clear asks whether to clear the search only, or the kept parcels too. That is every way to get parcels into the tool. Next, the map layers.",
    "do": [
     {
-     "hover": "#roll-keep-btn"
+     "click": "#roll-keep-btn"
     },
     {
-     "wait": 4000
+     "waitfor": "#kept-tray-list li"
     },
     {
-     "move": [
-      1100,
-      450
-     ]
+     "wait": 3000
     },
     {
-     "wait": 1500
+     "click": "#kept-tray-list li:last-child .kept-tray-addr"
+    },
+    {
+     "wait": 3500
+    },
+    {
+     "click": "#kept-tray-list .kept-tray-subject-btn"
+    },
+    {
+     "wait": 4500
+    },
+    {
+     "eval": "document.querySelector('th[data-col=keptdist]')?.scrollIntoView({inline:'center',block:'nearest'})"
+    },
+    {
+     "wait": 3000
+    },
+    {
+     "click": "#clear"
+    },
+    {
+     "waitfor": "dialog[open]"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "click": "dialog[open] button:has-text(\"Cancel\")"
+    },
+    {
+     "wait": 1000
     }
    ]
   }

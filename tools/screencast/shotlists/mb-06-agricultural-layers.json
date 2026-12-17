@@ -132,7 +132,7 @@
    ]
   },
   {
-   "say": "Switch the columns to the Agricultural preset. The table now shows the roll's stated size, land cover, the cultivated share, crop history, water influence, soil productivity class, soil type, slope, MASC risk area, tile drainage and irrigation, alongside zoning and the legal description.",
+   "say": "Switch the columns to the Agricultural preset. The table now leads with the MASC rating, land cover and the cultivated share, then the roll's stated size, crop history, water influence, soil class, soil type, slope, MASC risk area, tile drainage and irrigation, alongside zoning and the legal description.",
    "do": [
     {
      "select": [

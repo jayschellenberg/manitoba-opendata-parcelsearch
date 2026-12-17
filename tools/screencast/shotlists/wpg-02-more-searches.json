@@ -219,7 +219,7 @@
    ]
   },
   {
-   "say": "For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. And Keep, beside Search, holds parcels from one search so the next can be mapped with them.",
+   "say": "For a single result, such as one roll number, tick Pins to mark the parcel with a pin as well as its shape, which reads better on a zoomed-out map. Keep, beside Search, puts the ticked parcels in the Kept parcels list, so the next search can be mapped with them. Click a kept parcel to move the map back to it. With two or more kept, the target button tags one as the subject and shows how far the others are from it.",
    "do": [
     {
      "click": "#clear"
@@ -252,10 +252,22 @@
      "wait": 2500
     },
     {
-     "hover": "#roll-keep-btn"
+     "wait": 2500
+    },
+    {
+     "click": "#roll-keep-btn"
+    },
+    {
+     "waitfor": "#kept-tray-list li"
     },
     {
      "wait": 2500
+    },
+    {
+     "click": "#kept-tray-list li .kept-tray-addr"
+    },
+    {
+     "wait": 3500
     }
    ]
   },

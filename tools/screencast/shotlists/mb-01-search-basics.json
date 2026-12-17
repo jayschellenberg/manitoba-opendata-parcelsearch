@@ -36,7 +36,7 @@
    ]
   },
   {
-   "say": "If you already know the roll number, type it here. Press Enter or a comma to add it as a chip. Several rolls can be stacked in one search, which is the everyday case for a farm with six quarters or a portfolio, and the next video shows that in detail.",
+   "say": "If you already know the roll number, type it here. Press Enter or a comma to add it as a chip. Several rolls can be stacked in one search, which is the everyday case for a farm with six quarters or a portfolio, and the next video shows that in detail. A LINC works here too: the municipality number, the letter R, then the nine-digit roll. A LINC finds its parcel with no municipality picked, so one list can span several municipalities.",
    "do": [
     {
      "click": ".chip-input[data-target=\"roll\"] .chip-input-text"
@@ -49,6 +49,12 @@
     },
     {
      "wait": 600
+    },
+    {
+     "hover": ".chip-input[data-target=\"roll\"] .chip-input-text"
+    },
+    {
+     "wait": 1500
     }
    ]
   },
