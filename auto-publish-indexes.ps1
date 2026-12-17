@@ -12,6 +12,7 @@
 #   1. Rscript r/build_legal_index.R + r/build_assessment_index.R   (from ../mao-scrape/results/*.parquet)
 #   2. node web/scripts/build-manifest.js --validate                (regen manifest.json; GATE: row-collapse / vanished / truncated -> abort, nothing published)
 #   3. release-indexes.ps1 -SkipBuild                               (size-check + GitHub Release + bump api/*.js RELEASE_URL)
+#      Skipped on a same-day rerun when today's Release already holds identical indexes (generated_at aside).
 #   4. update-cdn-pin.ps1                                           (publish mb-parcel-data shards + repin web/src/arcgis.js)
 #   5. git add api/*.js web/src/arcgis.js web/public/data/{manifest,muni-vintage}.json; commit; push (Vercel auto-deploys)
 #   6. prune-releases.ps1                                          (delete all but the newest 4 data-* Releases; non-fatal)
@@ -92,6 +93,81 @@ function Find-Rscript {
   throw 'Rscript.exe not found on PATH or under C:\Program Files\R'
 }
 
+function Find-Gh {
+  $cmd = Get-Command gh -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  foreach ($p in @("$env:USERPROFILE\bin\gh.exe", 'C:\Program Files\GitHub CLI\gh.exe')) {
+    if (Test-Path $p) { return $p }
+  }
+  throw 'gh CLI not found (PATH, %USERPROFILE%\bin, or Program Files)'
+}
+
+# SHA-256 of an index JSON with the metadata "generated_at" VALUE blanked, so two
+# builds of the same data hash equal. The metadata block sits ahead of "rows", so
+# only the first 64 KB is treated as text (Latin-1 = byte-for-byte round trip) and
+# only the first generated_at is blanked; the other ~140 MB is hashed as a stream.
+function Get-IndexContentHash([string]$Path) {
+  $latin1 = [Text.Encoding]::GetEncoding(28591)
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $fs  = [IO.File]::OpenRead($Path)
+  try {
+    $head = New-Object byte[] 65536
+    $n = 0
+    while ($n -lt $head.Length) {
+      $r = $fs.Read($head, $n, $head.Length - $n)
+      if ($r -le 0) { break }
+      $n += $r
+    }
+    $rx   = [regex]'("generated_at"\s*:\s*")[^"]*(")'
+    $norm = $latin1.GetBytes($rx.Replace($latin1.GetString($head, 0, $n), '$1$2', 1))
+    [void]$sha.TransformBlock($norm, 0, $norm.Length, $null, 0)
+    $buf = New-Object byte[] 1048576
+    while (($r = $fs.Read($buf, 0, $buf.Length)) -gt 0) { [void]$sha.TransformBlock($buf, 0, $r, $null, 0) }
+    [void]$sha.TransformFinalBlock($buf, 0, 0)
+    return [BitConverter]::ToString($sha.Hash) -replace '-', ''
+  } finally { $fs.Dispose(); $sha.Dispose() }
+}
+
+# Names of the index files in $DirA whose content differs from the same-named file
+# in $DirB, ignoring generated_at. Empty result = both indexes are unchanged.
+function Compare-IndexDirs([string]$DirA, [string]$DirB, [string[]]$Names) {
+  foreach ($name in $Names) {
+    $a = Join-Path $DirA $name
+    $b = Join-Path $DirB $name
+    if (-not (Test-Path $a)) { throw "missing $a" }
+    if (-not (Test-Path $b)) { throw "missing $b" }
+    if ((Get-IndexContentHash $a) -ne (Get-IndexContentHash $b)) { $name }
+  }
+}
+
+# State of today's index Release against the freshly rebuilt local indexes:
+#   absent  - no Release with this tag yet (the normal weekly case)
+#   same    - Release exists and both indexes match it apart from generated_at
+#   differs - Release exists and at least one index has different content
+# Read-only: `gh release view` + `gh release download` into a temp dir that is
+# always removed. A failed `view` (including offline) reads as absent, which
+# leaves release-indexes.ps1's own preflight to report the real problem.
+function Get-ReleaseState([string]$Tag) {
+  $gh = Find-Gh
+  & $gh release view $Tag *> $null
+  if ($LASTEXITCODE -ne 0) { return 'absent' }
+  $names = @('legal-index.json', 'assessment-index.json')
+  $tmp = Join-Path $env:TEMP ('mbps-relcmp-' + [guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    Log "release $Tag already exists; downloading its assets to compare with the rebuilt indexes"
+    $patterns = $names | ForEach-Object { '--pattern'; $_ }
+    & $gh release download $Tag --dir $tmp @patterns *>> $log
+    if ($LASTEXITCODE -ne 0) { throw "could not download the assets of release $Tag to compare (gh exit $LASTEXITCODE)" }
+    $changed = @(Compare-IndexDirs (Join-Path $root 'web\public\data') $tmp $names)
+    if ($changed.Count -eq 0) { return 'same' }
+    Log "differs from release ${Tag}: $($changed -join ', ')"
+    return 'differs'
+  } finally {
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+  }
+}
+
 try {
   Log "=== auto-publish-indexes started on $env:COMPUTERNAME (DryRun=$DryRun) ==="
   $rscript = Find-Rscript
@@ -110,19 +186,38 @@ try {
   & node web\scripts\build-manifest.js --validate *>> $log
   if ($LASTEXITCODE -ne 0) { throw 'build-manifest --validate failed -- NOT publishing (previous data stays live)' }
 
+  # Same-day rerun guard. release-indexes.ps1 tags by date and refuses an existing
+  # tag, so a second run in one day (e.g. started on demand to publish rebuilt
+  # shards) used to abort here and never reach the CDN pin -- 2026-12-16, 22:29.
+  # If today's Release already carries these exact indexes there is nothing to
+  # release: skip step 3 and carry on. If the indexes really changed, fail with
+  # the way out; a suffixed tag is a human decision, never automatic.
+  $tag = 'data-{0}' -f (Get-Date -Format 'yyyy-MM-dd')
+  $relState = Get-ReleaseState $tag
+  $skipMsg   = "release $tag already exists and indexes are unchanged; skipping index release"
+  $differMsg = "release $tag already exists and the rebuilt indexes have CHANGED since it was published. " +
+               "Rerun with a new tag (e.g. release-indexes.ps1 -SkipBuild -Tag $tag-2), then update-cdn-pin.ps1, commit and push"
+
   # release-indexes.ps1 is called IN-PROCESS (not a child powershell) so it inherits the
   # native-error opt-out above and runs cleanly under both Windows PowerShell 5.1 and 7.
   if ($DryRun) {
     Log '[dry-run] validated OK; would now release-indexes.ps1 -SkipBuild, publish the CDN shards, then commit + push.'
-    & (Join-Path $root 'release-indexes.ps1') -SkipBuild -DryRun *>> $log
+    if     ($relState -eq 'same')    { Log "[dry-run] $skipMsg" }
+    elseif ($relState -eq 'differs') { Log "[dry-run] a real run would FAIL here: $differMsg" }
+    else   { & (Join-Path $root 'release-indexes.ps1') -Tag $tag -SkipBuild -DryRun *>> $log }
     & (Join-Path $root 'update-cdn-pin.ps1') -DryRun *>> $log
     Log '=== dry-run complete (no changes made) ==='; exit 0
   }
 
   # 3. Publish the rebuilt JSONs to a new GitHub Release and bump the edge-fn RELEASE_URLs.
-  Log 'release-indexes.ps1 -SkipBuild'
-  & (Join-Path $root 'release-indexes.ps1') -SkipBuild *>> $log
-  if ($LASTEXITCODE -ne 0) { throw "release-indexes.ps1 failed (exit $LASTEXITCODE)" }
+  if ($relState -eq 'differs') { throw $differMsg }
+  if ($relState -eq 'same') {
+    Log $skipMsg
+  } else {
+    Log 'release-indexes.ps1 -SkipBuild'
+    & (Join-Path $root 'release-indexes.ps1') -Tag $tag -SkipBuild *>> $log
+    if ($LASTEXITCODE -ne 0) { throw "release-indexes.ps1 failed (exit $LASTEXITCODE)" }
+  }
 
   # 4. Publish the generated shards sitting in the mb-parcel-data clone and repin the
   #    app to the new immutable SHA. No-ops cleanly when that repo has no changes
