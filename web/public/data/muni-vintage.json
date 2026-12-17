@@ -1,9 +1,9 @@
 {
  "version": 1,
  "metadata": {
-  "generated_at": "2026-12-16T15:36:58.488Z",
+  "generated_at": "2026-12-17T05:12:57.200Z",
   "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-  "source_modified": "2026-12-16T11:59:42.029Z",
+  "source_modified": "2026-12-17T03:56:52.168Z",
   "precision": "month",
   "row_count": 186
  },
@@ -1485,7 +1485,7 @@
    "name": "WOODLANDS (RM)",
    "region": "Interlake",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-16",
    "cadence_months": 6
   },
   {

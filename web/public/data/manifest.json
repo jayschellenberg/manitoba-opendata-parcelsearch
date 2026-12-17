@@ -1,13 +1,13 @@
 {
   "manifest_version": 1,
-  "generated_at": "2026-12-16T15:36:58.492Z",
+  "generated_at": "2026-12-17T05:12:57.203Z",
   "datasets": {
     "legal_index": {
       "file": "legal-index.json",
       "schema_version": 1,
       "size_bytes": 138502651,
-      "modified_at": "2026-12-16T15:32:32.890Z",
-      "generated_at": "2026-12-16T15:30:51Z",
+      "modified_at": "2026-12-17T05:07:46.054Z",
+      "generated_at": "2026-12-17T05:05:53Z",
       "source": "parcels.parquet",
       "source_modified": "2026-12-16T14:17:00Z",
       "row_count": 438484
@@ -16,8 +16,8 @@
       "file": "assessment-index.json",
       "schema_version": 1,
       "size_bytes": 29881924,
-      "modified_at": "2026-12-16T15:34:57.759Z",
-      "generated_at": "2026-12-16T15:33:11Z",
+      "modified_at": "2026-12-17T05:10:36.716Z",
+      "generated_at": "2026-12-17T05:08:31Z",
       "source": "tax_history.parquet",
       "source_modified": "2026-12-16T14:17:05Z",
       "row_count": 438652,
@@ -31,10 +31,10 @@
       "file": "muni-vintage.json",
       "schema_version": 1,
       "size_bytes": 35961,
-      "modified_at": "2026-12-16T15:36:58.491Z",
-      "generated_at": "2026-12-16T15:36:58.488Z",
+      "modified_at": "2026-12-17T05:12:57.202Z",
+      "generated_at": "2026-12-17T05:12:57.200Z",
       "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-      "source_modified": "2026-12-16T11:59:42.029Z",
+      "source_modified": "2026-12-17T03:56:52.168Z",
       "precision": "month",
       "row_count": 186
     },
