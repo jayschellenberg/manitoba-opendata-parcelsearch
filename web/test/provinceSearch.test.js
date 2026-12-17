@@ -217,7 +217,7 @@ const html = fs.readFileSync(path.join(here, '..', 'index.html'), 'utf8');
 
 test('main.js initialises the province panel with the shared load path', () => {
   assert.match(main, /initSalesProvincePanel\(\{[\s\S]*?onLoad:\s*loadSalesDbPayload/);
-  assert.match(main, /scope === 'province' \? null/);
+  assert.match(main, /scope === 'province'( \|\| scope === 'area')? \? null/);
 });
 
 test('index.html carries every element the province side and the form read', () => {

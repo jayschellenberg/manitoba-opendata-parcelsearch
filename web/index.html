@@ -727,11 +727,6 @@
                 <button type="button" id="sales-db-forget" class="parcel-list-modal-btn danger" title="Disconnect the imported sales database from this browser">🔌 Disconnect</button>
                 <button type="button" id="sales-db-coverage" class="parcel-list-modal-btn"
                         title="When each municipality was last scraped for sales">📅 Coverage</button>
-                <!-- One-property lookup: opens the Sales history dialog
-                     (salesHistoryDialog.js). It reads the archive directly
-                     and leaves the grid and the current comp search alone. -->
-                <button type="button" id="sales-history-open" class="parcel-list-modal-btn"
-                        title="Every sale of one property in the sales database, unfiltered. Leaves your current search alone.">🕘 Sales history…</button>
               </div>
               <!-- "N municipalities have newer data — click Reload." -->
               <p class="sales-db-update" id="sales-db-newer" hidden></p>
@@ -785,6 +780,27 @@
             </div>
           </section>
 
+          <!-- SALES HISTORY of one property (Jason, 2026-12-17: "enter a roll
+               number, hit search, and get its sales history"). It was a
+               button among the database housekeeping and went unnoticed, so
+               it is now its own row. Submitting opens the Sales history
+               dialog (salesHistoryDialog.js) and runs the lookup there; it
+               reads the archive directly and leaves the grid and the current
+               comp search alone. Shown while a sales database is connected
+               (salesDbPanel.js render). -->
+          <section class="sales-group sales-history-quick" id="sales-history-quick" aria-labelledby="sales-history-quick-title" hidden>
+            <h3 class="sales-group-title" id="sales-history-quick-title">Sales history <span class="sales-group-note">every sale of one property, unfiltered</span></h3>
+            <form id="sales-history-quick-form" class="sales-history-quick-form">
+              <input id="sales-history-quick-muni" type="text" list="sales-history-munis" autocomplete="off"
+                     placeholder="Municipality" aria-label="Municipality for the sales history lookup"
+                     title="A roll number repeats across municipalities. Leave it empty for a LINC such as 168R707400000." />
+              <input id="sales-history-quick-query" type="text" autocomplete="off"
+                     placeholder="Roll #, LINC or address"
+                     aria-label="Roll number, LINC or part of a street address" />
+              <button type="submit" class="parcel-list-modal-btn primary" title="Every sale of this property in the sales database, unfiltered. Leaves your current search alone.">🔍 Search</button>
+            </form>
+          </section>
+
           <!-- SEARCH: everything that decides what is loaded, in one form with
                one Search button at its foot. "Where" switches between ticked
                municipalities and the whole province by class; date range, sale
@@ -809,14 +825,17 @@
                       title="Delete the selected saved search from this browser">Delete</button>
             </div>
 
-            <!-- Where. Hidden box is the source of truth (lib/pillBinding.js);
-                 unticked = municipalities, ticked = whole province. -->
+            <!-- Where. Hidden boxes are the source of truth (lib/pillBinding.js):
+                 neither ticked = municipalities, province = whole province,
+                 area = drawn area (2026-12-17). -->
             <input type="checkbox" id="sales-db-province" class="pill-backing" hidden />
-            <div class="mode-pill-row sales-search-mode needs-db" title="Municipalities: load the sales of the municipalities you tick. Whole province: every sale in the archive by its assessment class at the sale.">
+            <input type="checkbox" id="sales-db-area" class="pill-backing" hidden />
+            <div class="mode-pill-row sales-search-mode needs-db" title="Municipalities: load the sales of the municipalities you tick. Whole province: every sale in the archive by its assessment class at the sale. Drawn area: every sale inside a radius, rectangle or polygon you draw on the map.">
               <span class="mode-pill-prefix">Where:</span>
               <div class="mode-pill compact" role="radiogroup" aria-label="Search where" data-pill="searchmode">
                 <button type="button" class="mode-btn active" data-mode="muni" aria-pressed="true">Municipalities</button>
                 <button type="button" class="mode-btn" data-mode="province" aria-pressed="false">Whole province</button>
+                <button type="button" class="mode-btn" data-mode="area" aria-pressed="false">Drawn area</button>
               </div>
             </div>
 
@@ -863,6 +882,24 @@
               <div id="sales-prov-subs" class="sales-prov-list" role="group" aria-label="Primary property types">
                 <p class="sales-db-hint">Choose a class to list its property types.</p>
               </div>
+            </div>
+
+            <!-- Where: an area drawn on the map (Jason, 2026-12-17). The buttons
+                 arm the map toolbar's own draw tools (drawShapes.js); Search
+                 reads every municipality an Include shape touches and the
+                 drawn-shape filter keeps the sales inside. lib/salesAreaPanel.js. -->
+            <div class="sales-where needs-db mode-area">
+              <div class="sales-area-tools" role="group" aria-label="Draw the search area on the map">
+                <button type="button" class="secondary" data-area-tool="circle"
+                        title="Click the centre on the map, then click again to set the radius">◯ Radius</button>
+                <button type="button" class="secondary" data-area-tool="rectangle"
+                        title="Click one corner on the map, then the opposite corner">▭ Rectangle</button>
+                <button type="button" class="secondary" data-area-tool="polygon"
+                        title="Click each corner on the map; double-click or click the first corner to close">⬠ Polygon</button>
+                <button type="button" class="secondary" data-area-tool="clear"
+                        title="Remove every drawn shape">⌫ Clear</button>
+              </div>
+              <p class="sales-db-hint">Click a finished shape on the map to switch it between Include (green) and Exclude (red). Exclude cuts an area out. A sale counts when its parcel's centre is inside.</p>
             </div>
 
           <!-- Sale Date range. The quick picks and the two date inputs
@@ -959,10 +996,12 @@
                  municipality side's. -->
             <div class="sales-db-selcount needs-db mode-muni" id="sales-db-selcount" aria-live="polite"></div>
             <div class="sales-db-selcount needs-db mode-prov" id="sales-prov-count" aria-live="polite"></div>
+            <div class="sales-db-selcount needs-db mode-area" id="sales-area-count" aria-live="polite"></div>
             <p class="sales-db-update needs-db mode-muni" id="sales-db-update" hidden></p>
             <div class="sales-db-actions needs-db">
               <button type="button" id="sales-db-load" data-icon="🔍" class="parcel-list-modal-btn primary mode-muni">Search</button>
               <button type="button" id="sales-prov-search" class="parcel-list-modal-btn primary mode-prov" disabled title="Search the whole province by assessment class">🔍 Search</button>
+              <button type="button" id="sales-area-search" class="parcel-list-modal-btn primary mode-area" disabled title="Draw an area on the map first">🔍 Search</button>
               <button type="button" id="sales-prov-save" class="parcel-list-modal-btn"
                       title="Save this search — where, dates, sale type and price — under a name, in this browser">💾 Save search</button>
               <button type="button" id="sales-search-clear" class="parcel-list-modal-btn danger"

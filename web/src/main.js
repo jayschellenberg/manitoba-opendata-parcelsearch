@@ -20,15 +20,16 @@ import { expandHistory, historySvg, historySummary, valueInYear, rollYear } from
 import { initParcelListImport } from './lib/parcelListImport.js';
 import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { initSalesDbPanel } from './lib/salesDbPanel.js';
-import { initSalesHistory, openSalesHistory } from './salesHistoryDialog.js';
+import { initSalesHistory, initSalesHistoryQuick } from './salesHistoryDialog.js';
 import { saleCategoryOf, colorForCategory, categoryLegendRows } from './lib/saleCategoryColors.js';
 import { createStreetSuggest, exactStreetPick } from './lib/streetSuggest.js';
 import { addressOnStreet } from './lib/streetIndex.js';
 import { initSalesProvincePanel } from './lib/salesProvincePanel.js';
 import { initSalesSearchForm } from './lib/salesSearchForm.js';
 import { listShardKeys } from './lib/salesStore.js';
-import { showMuniLayer, hideMuniLayer, paintMuniSelection, wireMuniInteractions, fitToSelection }
-  from './lib/muniLayer.js';
+import {
+  showMuniLayer, hideMuniLayer, paintMuniSelection, wireMuniInteractions, fitToSelection, loadMuniBoundaries,
+} from './lib/muniLayer.js';
 import { buildN1Cell } from './lib/n1Cell.js';
 // Route planner — TSP solver + Mapbox client.
 import { solveRoute, haversineMatrix, mostOutlyingIndex } from './lib/routeSolver.js';
@@ -310,7 +311,10 @@ import {
 } from './wallas.js';
 import { generateParcelSnapshotsZip } from './snapshotExport.js';
 // Area-selection shape filter (draw radius/rectangle/polygon on the map).
-import { getShapes as getMapShapes, clearShapes as clearMapShapes, onShapesChanged } from './drawShapes.js';
+import {
+  getShapes as getMapShapes, clearShapes as clearMapShapes, setShapes as setMapShapes, onShapesChanged,
+} from './drawShapes.js';
+import { initSalesAreaPanel } from './lib/salesAreaPanel.js';
 import { passesShapeFilter } from './lib/shapeFilter.js';
 import { countSnapshotFrames, groupParcelsForSnapshots } from './lib/snapshotGroups.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
@@ -2856,6 +2860,7 @@ const salesImportModal = initSalesPasteImport({
  * there - the missing data is, and only a Search can fix that.
  */
 let salesMuniSelection = null;   // Set<string> of muni_no, or null before any pick
+let salesMuniPicked = new Set(); // the explicit ticks within it, for repainting after Drawn area
 let salesMuniLoaded = null;      // Set<string> the last Search actually loaded
 
 /** The muni_no on a parcel row, as the string the picker keys on. */
@@ -2900,6 +2905,7 @@ const salesDbPanel = initSalesDbPanel({
     // Unticking a loaded municipality narrows the grid immediately; see
     // salesMuniNarrowSet() for why ticking a new one deliberately does not.
     salesMuniSelection = new Set([...effective].map(String));
+    salesMuniPicked = new Set([...picked].map(String));
     refilterCsvIfActive();
     mapReady.then(async () => {
       try {
@@ -2959,7 +2965,8 @@ async function loadSalesDbPayload({ name, text, scope }) {
     // anything else cannot. A province-wide load was not chosen through the
     // municipality ticks at all, so those ticks must not narrow it — null
     // means "never narrow" (salesMuniNarrowSet).
-    salesMuniLoaded = scope === 'province' ? null : new Set(salesMuniSelection || []);
+    // A drawn-area load was not chosen through the ticks either (2026-12-17).
+    salesMuniLoaded = scope === 'province' || scope === 'area' ? null : new Set(salesMuniSelection || []);
     setActiveTab('sales', { skipFocus: true });
     return { warning: lastSalesLookupWarning };
   } catch (err) {
@@ -2982,11 +2989,46 @@ const salesProvincePanel = initSalesProvincePanel({
   getTypes: () => salesTypeFilter.getSelected(),
 });
 
-// The form itself: the Municipalities / Whole province switch and the saved
-// searches, which store the whole form in either mode.
+// Drawn area (Jason, 2026-12-17): the third "where". Search loads every
+// municipality an include shape touches; the drawn-shape filter in the sales
+// filter pass keeps the sales inside. The map outlines what it would read.
+const salesAreaPanel = initSalesAreaPanel({
+  setStatus: setSalesPanelStatus,
+  onSearchStart: clearSalesResults,
+  onLoad: loadSalesDbPayload,
+  getDateWindow: salesDateWindow,
+  getPriceWindow: salesPriceWindow,
+  getTypes: () => salesTypeFilter.getSelected(),
+  getShapes: getMapShapes,
+  onShapesChanged,
+  setShapes: setMapShapes,
+  loadBoundaries: loadMuniBoundaries,
+  isActive: () => document.getElementById('sales-search')?.dataset.mode === 'area',
+  onAreaMunis: (munis) => {
+    mapReady.then(async () => {
+      try {
+        await showMuniLayer(map, await listShardKeys());
+        // The adjacent tint: read by the search, not picked by hand.
+        paintMuniSelection(map, new Set(munis), new Set());
+      } catch (err) { console.warn('municipality layer', err); }
+    });
+  },
+});
+
+// Leaving Drawn area puts the ticked municipalities' outlines back.
+document.getElementById('sales-db-area')?.addEventListener('change', (e) => {
+  if (e.target.checked) return;
+  mapReady.then(() => {
+    try { paintMuniSelection(map, salesMuniSelection || new Set(), salesMuniPicked); } catch { /* layer not up yet */ }
+  });
+});
+
+// The form itself: the Municipalities / Whole province / Drawn area switch
+// and the saved searches, which store the whole form in any mode.
 initSalesSearchForm({
   dbPanel: salesDbPanel,
   provPanel: salesProvincePanel,
+  areaPanel: salesAreaPanel,
   typeFilter: salesTypeFilter,
   setStatus: setSalesPanelStatus,
   hasLoadedSales: () => csvFullRows != null,
@@ -5895,6 +5937,8 @@ function readSalesFilterState() {
     subjectRoll: $subjectRoll?.value,
     hasSubject: !!subjectCentroid,
     distanceMax: $distanceMax?.value,
+    areaInclude: getMapShapes().filter((x) => x.mode !== 'exclude').length,
+    areaExclude: getMapShapes().filter((x) => x.mode === 'exclude').length,
   };
 }
 
@@ -5939,6 +5983,7 @@ renderSalesFiltersBadge();
 // Committing a shape, flipping include/exclude, or erasing all
 // re-runs it.
 onShapesChanged(() => {
+  renderSalesFiltersBadge();
   if (csvFullRows != null) refilterCsvIfActive();
   else refilterBasicByShapes();
 });
@@ -7976,7 +8021,7 @@ const $resultsTable = document.getElementById('results');
 // Sales history dialog (salesHistoryDialog.js) to fall back on.
 let loadedSalesRecords = null;
 initSalesHistory({ getLoadedSales: () => loadedSalesRecords });
-document.getElementById('sales-history-open')?.addEventListener('click', () => openSalesHistory());
+initSalesHistoryQuick();
 
 async function handleSalesUpload(file) {
   lastSalesLookupWarning = '';

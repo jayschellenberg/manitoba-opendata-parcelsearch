@@ -93,6 +93,12 @@ export function initSalesDbPanel({
   const $rangeHint = document.getElementById('sales-db-daterange-hint');
 
   const say = (m) => { if (typeof setStatus === 'function') setStatus(m); };
+  // The one-property Sales history row (index.html #sales-history-quick)
+  // reads this archive, so it shows exactly while one is connected.
+  const setHistoryRow = (on) => {
+    const row = document.getElementById('sales-history-quick');
+    if (row) row.hidden = !on;
+  };
 
   // ---- source tabs --------------------------------------------------------
   // Upload / Paste and MAO Sales Database are two tabs of one block: a user
@@ -184,6 +190,7 @@ export function initSalesDbPanel({
       $empty.hidden = false;
       $ready.hidden = true;
       dbPresent = false;
+      setHistoryRow(false);
       showSource(chosenSource || 'manual');   // no database: upload is the way in
       return info;
     }
@@ -207,6 +214,7 @@ export function initSalesDbPanel({
     $empty.hidden = true;
     $ready.hidden = false;
     dbPresent = true;
+    setHistoryRow(true);
     showSource(chosenSource || 'db');       // an archive exists: it is the source
     await populateMunis();
     return info;

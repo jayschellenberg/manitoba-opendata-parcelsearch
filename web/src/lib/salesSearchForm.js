@@ -1,18 +1,20 @@
 // salesSearchForm.js — the Sales tab's one Search form (2026-11-23).
 //
-// The form has two "where" modes that share everything else:
+// The form has three "where" modes that share everything else:
 //
 //   Municipalities   the ticked municipalities        (salesDbPanel.js)
 //   Whole province   by assessment class at the sale  (salesProvincePanel.js)
+//   Drawn area       the shapes drawn on the map      (salesAreaPanel.js, 2026-12-17)
 //
 // Date range, sale price and sale type are the same controls in both, and
 // each panel reads them through getters main.js injects. This file owns only
 // what sits across the two: the mode switch, the saved searches, which
 // store the whole form in either mode, and Clear search, which empties it.
 //
-// The mode is a hidden checkbox (#sales-db-province) behind a segmented pill
-// (lib/pillBinding.js), like the sidebar's other pills; the form mirrors it
-// into data-mode, and style.css shows .mode-muni or .mode-prov to match.
+// The mode is two hidden checkboxes (#sales-db-province, #sales-db-area)
+// behind a segmented pill (lib/pillBinding.js), like the sidebar's other
+// pills; the form mirrors them into data-mode, and style.css shows
+// .mode-muni, .mode-prov or .mode-area to match.
 
 import { getManifest } from './salesStore.js';
 import {
@@ -27,6 +29,7 @@ function safeStorage() {
  * @param {Object} opts
  * @param {{getSelection: Function, setSelection: Function}} opts.dbPanel
  * @param {{recount: Function, getCriteria: Function, setCriteria: Function}} opts.provPanel
+ * @param {{recount: Function, getCriteria: Function, setCriteria: Function}} [opts.areaPanel]
  * @param {{getSelected: Function, setSelected: Function}} opts.typeFilter the
  *   sale-type multi-select (lib/multiSelect.js)
  * @param {() => {from:string,to:string,min:string,max:string}} opts.getWindow
@@ -39,10 +42,11 @@ function safeStorage() {
  * @returns {{getMode: Function, setMode: Function}}
  */
 export function initSalesSearchForm({
-  dbPanel, provPanel, typeFilter, getWindow, applyWindow, hasLoadedSales, setStatus, onClear,
+  dbPanel, provPanel, areaPanel, typeFilter, getWindow, applyWindow, hasLoadedSales, setStatus, onClear,
 } = {}) {
   const $form = document.getElementById('sales-search');
   const $province = document.getElementById('sales-db-province');
+  const $area = document.getElementById('sales-db-area');
   if (!$form || !$province) return {};
   const $type = document.getElementById('sales-db-type');
   const $saved = document.getElementById('sales-prov-saved');
@@ -51,7 +55,7 @@ export function initSalesSearchForm({
   const $clear = document.getElementById('sales-search-clear');
 
   const say = (m) => { if (typeof setStatus === 'function') setStatus(m); };
-  const getMode = () => ($province.checked ? 'province' : 'muni');
+  const getMode = () => ($area?.checked ? 'area' : $province.checked ? 'province' : 'muni');
 
   // ---- mode -------------------------------------------------------------------
   /**
@@ -66,7 +70,7 @@ export function initSalesSearchForm({
     if (w.from || w.to || hasLoadedSales?.()) return;
     let manifest = null;
     try { manifest = await getManifest(); } catch { return; }   // no archive yet
-    if (getMode() !== 'province') return;                        // switched back meanwhile
+    if (getMode() === 'muni') return;                            // switched back meanwhile
     const now = getWindow?.() || {};
     if (now.from || now.to) return;
     const d = defaultDateWindow(new Date(), manifest?.newest_sale);
@@ -80,17 +84,26 @@ export function initSalesSearchForm({
       offerDefaultDates();
       provPanel?.recount?.();
     }
+    // A drawn area also spans municipalities, so it gets the same five-year
+    // default as the province side.
+    if (mode === 'area') {
+      offerDefaultDates();
+      areaPanel?.recount?.();
+    }
   }
 
   function setMode(mode) {
-    const want = mode === 'province';
-    if ($province.checked === want) return;
-    $province.checked = want;
-    // The pill repaints from the box's change event; syncMode rides it too.
-    $province.dispatchEvent(new Event('change', { bubbles: true }));
+    const want = { province: mode === 'province', area: mode === 'area' };
+    // The pill repaints from each box's change event; syncMode rides it too.
+    for (const [box, on] of [[$province, want.province], [$area, want.area]]) {
+      if (!box || box.checked === on) continue;
+      box.checked = on;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   }
 
   $province.addEventListener('change', syncMode);
+  $area?.addEventListener('change', syncMode);
   syncMode();
 
   // ---- saved searches -----------------------------------------------------------
@@ -106,6 +119,7 @@ export function initSalesSearchForm({
       max: w.max || '',
       types: typeFilter?.getSelected?.() || [],
     };
+    if (mode === 'area') return { ...shared, ...(areaPanel?.getCriteria?.() || {}) };
     return mode === 'province'
       ? { ...shared, ...(provPanel?.getCriteria?.() || {}) }
       : { ...shared, ...(dbPanel?.getSelection?.() || {}) };
@@ -119,6 +133,7 @@ export function initSalesSearchForm({
     // setSelected is silent; both panels listen for the picker's change.
     $type?.dispatchEvent(new Event('change', { bubbles: true }));
     if (mode === 'province') provPanel?.setCriteria?.(c);
+    else if (mode === 'area') areaPanel?.setCriteria?.(c);
     else dbPanel?.setSelection?.(c);
   }
 
@@ -146,9 +161,13 @@ export function initSalesSearchForm({
   $save?.addEventListener('click', () => {
     const c = criteria();
     // Nothing to come back to: a search with no "where" cannot be run.
-    if (c.mode === 'province' ? !(c.classes || []).length : !(c.munis || []).length) {
+    const empty = c.mode === 'province' ? !(c.classes || []).length
+      : c.mode === 'area' ? !(c.shapes || []).some((x) => x.mode !== 'exclude')
+        : !(c.munis || []).length;
+    if (empty) {
       say(c.mode === 'province' ? 'Choose a class before saving the search.'
-        : 'Tick at least one municipality before saving the search.');
+        : c.mode === 'area' ? 'Draw an area on the map before saving the search.'
+          : 'Tick at least one municipality before saving the search.');
       return;
     }
     const name = window.prompt('Name this search (saved in this browser only):',

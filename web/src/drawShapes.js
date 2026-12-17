@@ -59,6 +59,23 @@ function emit() {
   }
 }
 
+/**
+ * Replace the committed shapes with `list` (a saved Drawn area search being
+ * restored). Each entry keeps kind, mode and geometry; ids are reissued.
+ * Entries that are not a usable circle or ring are dropped.
+ */
+export function setShapes(list) {
+  const ok = (s) => s && (s.kind === 'circle'
+    ? s.center && Number.isFinite(s.center.lng) && Number.isFinite(s.center.lat) && Number.isFinite(s.radiusKm)
+    : (s.kind === 'rectangle' || s.kind === 'polygon') && Array.isArray(s.ring) && s.ring.length >= 3);
+  shapes = (Array.isArray(list) ? list : []).filter(ok).map((s) => ({
+    ...s, id: nextId++, mode: s.mode === 'exclude' ? 'exclude' : 'include',
+  }));
+  cancelPending();
+  render();
+  emit();
+}
+
 export function clearShapes() {
   if (shapes.length === 0 && !pending) return;
   shapes = [];

@@ -27,6 +27,7 @@
  *   vacantThreshold, vacantMode ('pct'|'dollar'), saleAsmtMax
  *   farFlungKm, farFlungExclude (boolean)
  *   subjectRoll, hasSubject (boolean), distanceMax
+ *   areaInclude, areaExclude              counts of drawn map shapes
  */
 
 /** The Bldg Threshold input's default: 5 (%), matching index.html. */
@@ -195,6 +196,17 @@ export function salesFilterChips(s = {}) {
         `Max km is ${dist} but no subject is set — press Set on a subject roll # for it to apply`,
         false);
     }
+  }
+
+  // Shapes drawn on the map (drawShapes.js). They narrow the sales like any
+  // Refine control, and since the Drawn area search (2026-12-17) they are
+  // how such a search's table is cut to the area, so they get a chip too.
+  const inc = Number(s.areaInclude) || 0;
+  const exc = Number(s.areaExclude) || 0;
+  if (inc || exc) {
+    const parts = [inc ? `inside ${inc} drawn shape${inc > 1 ? 's' : ''}` : '',
+      exc ? `outside ${exc} excluded shape${exc > 1 ? 's' : ''}` : ''].filter(Boolean);
+    push('area', 'Drawn area', `Only sales whose parcel centre is ${parts.join(' and ')}`);
   }
 
   return chips;

@@ -312,6 +312,10 @@ export function describeCriteria(c = {}) {
   const subs = (c.subcats || []).length
     ? `${c.subcats.length} property type${c.subcats.length > 1 ? 's' : ''}` : '';
   if (c.mode === 'muni') return [where, price, dates, types].filter(Boolean).join(' · ');
+  if (c.mode === 'area') {
+    const k = (c.shapes || []).length;
+    return [`Drawn area (${k} shape${k === 1 ? '' : 's'})`, price, dates, types].filter(Boolean).join(' · ');
+  }
   return [cls.join(' + '), price, dates, types, subs].filter(Boolean).join(' · ');
 }
 
@@ -330,7 +334,8 @@ export const SAVED_KEY = 'mb-parcel-sales.provinceSearches';
 
 /** The mode a saved search restores into. */
 export function savedMode(criteria) {
-  return criteria?.mode === 'muni' ? 'muni' : 'province';
+  const m = criteria?.mode;
+  return m === 'muni' || m === 'area' ? m : 'province';
 }
 
 /**
@@ -338,10 +343,12 @@ export function savedMode(criteria) {
  * applies. It keeps the mode, so the form stays on the side the user is on.
  */
 export function emptyCriteria(mode) {
-  const shared = { mode: mode === 'province' ? 'province' : 'muni', from: '', to: '', min: '', max: '', types: [] };
-  return shared.mode === 'province'
-    ? { ...shared, classes: [], subcats: [] }
-    : { ...shared, munis: [], adjacent: false, excluded: [] };
+  const m = mode === 'province' || mode === 'area' ? mode : 'muni';
+  const shared = { mode: m, from: '', to: '', min: '', max: '', types: [] };
+  if (m === 'province') return { ...shared, classes: [], subcats: [] };
+  // A drawn area's "where" is the shapes on the map (lib/areaMunis.js).
+  if (m === 'area') return { ...shared, shapes: [] };
+  return { ...shared, munis: [], adjacent: false, excluded: [] };
 }
 
 export function listSaved(storage) {

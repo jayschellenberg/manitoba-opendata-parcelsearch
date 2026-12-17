@@ -112,7 +112,7 @@ export function jobFileName(subjectRoll, dateText) {
  */
 export function isJobControl({ id = '', type = '', className = '' } = {}) {
   if (!id || type === 'file') return false;
-  if (/^sales-(prov|db)-/.test(id) || id === 'recent-uploads-select') return false;
+  if (/^sales-(prov|db|area|history)-/.test(id) || id === 'recent-uploads-select') return false;
   if (/(^|\s)pill-backing(\s|$)/.test(className)) return false;
   if (['numbering-toggle', 'numbering-order-toggle', 'pin-toggle'].includes(id)) return false;
   return true;

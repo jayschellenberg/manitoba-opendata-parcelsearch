@@ -793,7 +793,18 @@ body:not(.sales-mode) .sidebar .sales-subject-group { display: none; }
 /* Where: municipalities or whole province. Each mode's own controls, count
    line and Search button carry .mode-muni / .mode-prov. */
 #sales-search[data-mode="muni"] .mode-prov,
-#sales-search[data-mode="province"] .mode-muni { display: none; }
+#sales-search[data-mode="muni"] .mode-area,
+#sales-search[data-mode="province"] .mode-muni,
+#sales-search[data-mode="province"] .mode-area,
+#sales-search[data-mode="area"] .mode-muni,
+#sales-search[data-mode="area"] .mode-prov { display: none; }
+/* Drawn area: the draw buttons share one row. */
+.sales-area-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.sales-area-tools button { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
+/* Sales history of one property: municipality, roll, Search on one row. */
+.sales-history-quick-form { display: flex; gap: 4px; align-items: center; }
+.sales-history-quick-form input { min-width: 0; flex: 1 1 0; }
+.sales-history-quick-form button { flex: 0 0 auto; }
 .sidebar .mode-pill-row.sales-search-mode { margin: 6px 0; }
 .sales-prov-saved-row { margin-top: 0; }
 .sales-prov-saved-row select { font-size: 12.5px; }

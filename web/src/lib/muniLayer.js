@@ -66,17 +66,26 @@ function whenStyleReady(map) {
   });
 }
 
-/** Fetch + add the source/layers once. Safe to call repeatedly. */
-async function ensureLayer(map) {
-  if (map.getSource(SRC)) return true;
-  await whenStyleReady(map);
-  if (map.getSource(SRC)) return true;
+/**
+ * The boundary FeatureCollection itself, fetched once and shared with the
+ * map layer. The Drawn area search reads it to find the municipalities a
+ * shape touches (lib/areaMunis.js).
+ */
+export function loadMuniBoundaries() {
   if (!loading) {
     loading = fetch(URL)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .catch((err) => { loading = null; throw err; });
   }
-  const fc = await loading;
+  return loading;
+}
+
+/** Fetch + add the source/layers once. Safe to call repeatedly. */
+async function ensureLayer(map) {
+  if (map.getSource(SRC)) return true;
+  await whenStyleReady(map);
+  if (map.getSource(SRC)) return true;
+  const fc = await loadMuniBoundaries();
   if (map.getSource(SRC)) return true;   // another caller won the race
 
   // Stable ids so feature-state survives re-renders; MUNI_NO is the natural

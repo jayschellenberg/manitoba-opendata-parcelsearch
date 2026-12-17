@@ -391,6 +391,34 @@ export function initSalesHistory(h = {}) {
 }
 
 /**
+ * The Sales tab's Sales history row (index.html #sales-history-quick,
+ * 2026-12-17): its municipality and roll / LINC / address boxes, and Search,
+ * which opens this dialog and runs the same lookup its own form does. The
+ * row shares the dialog's municipality list (#sales-history-munis).
+ */
+export function initSalesHistoryQuick() {
+  const $form = $('sales-history-quick-form');
+  if (!$form) return;
+  const $muni = $('sales-history-quick-muni');
+  const $q = $('sales-history-quick-query');
+  $muni?.addEventListener('focus', () => { fillMunicipalities(); }, { once: true });
+  $form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const muni = ($muni?.value || '').trim();
+    const text = ($q?.value || '').trim();
+    const $modal = $('sales-history-modal');
+    if (!$modal) return;
+    wire();
+    fillMunicipalities();
+    if (!$modal.open) $modal.showModal();
+    $('sales-history-title').textContent = 'Sales history';
+    $('sales-history-muni').value = muni;
+    $('sales-history-query').value = text;
+    runQuery(muni, text);
+  });
+}
+
+/**
  * Open the dialog. Pass `municipality` + `roll` (from a parcel) to run at
  * once; neither = empty form.
  */

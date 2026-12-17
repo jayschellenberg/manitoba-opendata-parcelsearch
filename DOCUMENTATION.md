@@ -1555,7 +1555,9 @@ and a multi-parcel deal says so (its consideration is the whole deal's).
   as the scrape has.
 - **Lookup form.** Municipality (a roll number repeats across municipalities)
   plus a roll number or part of a street address; an address matching several
-  sold parcels offers a pick list.
+  sold parcels offers a pick list. Since 2026-12-17 the same two boxes and a
+  Search button sit on the Sales panel itself (`#sales-history-quick`,
+  `initSalesHistoryQuick`), above the Search form.
 - Rows: [`lib/salesHistory.js`](web/src/lib/salesHistory.js) (tested); dialog:
   [`salesHistoryDialog.js`](web/src/salesHistoryDialog.js).
 
@@ -1701,7 +1703,8 @@ and province search was a second form with its own copies of them.
 |---|---|---|
 | **Job** | Save job, Open job, Recent jobs, Clear | Clear resets the whole page, so it stays outside every collapsible. |
 | **Source** (`#sales-db`) | two tabs: **Upload / Paste** (dropzone, Paste data, recent uploads) and **MAO Sales Database** (status line; Choose export folder, or Reload, Disconnect, Coverage) | One source at a time (2026-11-24), always visible, no fold. The database tab shows when an archive is connected, Upload / Paste when not; a tab picked by hand is remembered in the browser (`localStorage` `mbps.salesSource`) and wins from then on. The Search form's database-only parts (`.needs-db`) show on the database tab alone. The "newer data — click Reload" notice (`#sales-db-newer`) sits on the database tab. |
-| **Search** | saved searches; Where pill; municipality picker *or* class at sale + property types; date range; sale type; sale price; nominal sales; match count; Search; Save search; Clear search | One form, two modes. See below. The three buttons share one row; Clear search is the red one. |
+| **Sales history** (`#sales-history-quick`) | municipality, roll # / LINC / address, Search | Since 2026-12-17. Shown while a sales database is connected. Opens the Sales history dialog (§10.0.2a) and runs the lookup; it replaced the 🕘 Sales history… button among the database housekeeping, where it went unnoticed. A LINC needs no municipality. |
+| **Search** | saved searches; Where pill; municipality picker *or* class at sale + property types *or* drawn-area tools; date range; sale type; sale price; nominal sales; match count; Search; Save search; Clear search | One form, three modes. See below. The three buttons share one row; Clear search is the red one. |
 | **Subject Property** | subject municipality, roll #, max km, Set / × | Hidden until sales are loaded: it needs an import's municipalities. |
 | **Refine results** | assessment class, structure type; Vacant / Improved with its Bldg Threshold and Max Sale/Asmt; plan, size, street, $/Ac; zoning and zoning type; parcels per sale, N1, outline, condo units; Far-Flung threshold, Flagged pill and tally | A `<details>`, open by default. Its summary badge names every filter that is set, and the count line above the table repeats it as "⚠ Filters set: …". |
 | **Charts** | the Charts button | Sales mode only. |
@@ -1723,6 +1726,29 @@ legal-index record is not known to be a unit; bare-land condominium plans
 carry the same marker. The **Condo** grid column (gear, off by default) shows
 plan and unit and sorts a building's units together; the CSV export gains
 `Condo Plan` and `Condo Unit` after `Plan`. Both are in the Key fields export too.
+
+**Drawn area** (2026-12-17, Jason: "draw a radius/circle or polygon on a
+map and get all sales within that area for criteria specified"). The Where
+pill's third mode (`data-mode="area"`, backing box `#sales-db-area`). Its
+Radius / Rectangle / Polygon / Clear buttons arm the map toolbar's own draw
+tools (`drawShapes.js`), so there is one drawing state machine. The archive
+is sharded by municipality and carries no coordinates, so Search runs in two
+steps: [`lib/areaMunis.js`](web/src/lib/areaMunis.js) finds every
+municipality an **Include** shape touches in `public/mb-municipalities.geojson`
+(exclude shapes never add one), those load through `buildCsvFor` with the
+form's date range, sale type and price like a municipality search, and the
+drawn-shape filter already in the sales filter pass keeps the sales whose
+parcel centre is inside. The count line names the shapes, the municipalities
+it will read and their sales before filtering; it warns when a redrawn shape
+reaches a municipality the last Search did not load. The map outlines those
+municipalities in the adjacent tint. Like Whole province, switching in with
+no dates fills the last five years. Saved searches store the shapes
+(`criteria.shapes`, restored through `setShapes`); Clear search clears them.
+Every load still geometry-fetches every sale of the municipalities read, so a
+small circle in Brandon over five years reads about 7,300 sales to keep 60:
+about 90 seconds. Driver: [`lib/salesAreaPanel.js`](web/src/lib/salesAreaPanel.js).
+Drawn shapes now also show as a **Drawn area** chip in the Refine badge and
+the count line's filter note (`salesFilterChips`), in every mode.
 
 **The Search form** (`#sales-search`). The **Where** pill switches
 `data-mode` between `muni` and `province`; elements carrying `.mode-muni`
@@ -1755,6 +1781,7 @@ through `loadSalesDbPayload` in main.js:
 | `lib/salesProvincePanel.js` | whole-province mode: class at sale, property-type list, live count from the in-memory index, Search |
 | `lib/salesSearchForm.js` | the mode switch, saved searches and Clear search |
 | `lib/condoUnit.js` | the Condo units filter and Condo column: which rolls are condominium units |
+| `lib/salesAreaPanel.js` | Drawn area mode: draw buttons, the count line and Search (pure part: `lib/areaMunis.js`) |
 
 The shared controls belong to main.js, which passes `getDateWindow`,
 `getPriceWindow` and `getTypes` to both panels.
