@@ -37,7 +37,7 @@ import { safeExternalUrl } from './lib/safeUrl.js';
 import { appendN1Links } from './lib/n1Link.js';
 import { parseLinc } from './lib/linc.js';
 import { municipalityFeatures } from './lib/muniAt.js';
-import { canonicalRoll } from './arcgis.js';
+import { canonicalRoll, searchParcels } from './arcgis.js';
 
 const $ = (id) => document.getElementById(id);
 const helpers = { canonicalRoll, saleDateValue: parseSaleDate };
@@ -143,7 +143,7 @@ async function loadSource(municipality) {
         shardCache.byMuni.set(id, recs.length ? parseSalesCsv(recs[0].csv) : []);
       }
       const records = shardCache.byMuni.get(id);
-      if (records.length) return { records, label: 'the MAO sales database', municipality: hit.municipality };
+      if (records.length) return { records, label: 'the MAO sales database', municipality: hit.municipality, muniNo: Number(hit.muni_no) };
     }
   }
   const loaded = (loadedRecords() || [])
@@ -230,7 +230,7 @@ function dealDetailRow(e) {
     const isSubject = subjectRolls.has(m.roll);
     if (isSubject) row.className = 'is-subject';
     const cells = [
-      rollText(m.roll) + (isSubject ? ' (this property)' : ''),
+      'roll',
       m.address || '—',
       null,
       sizeText(m),
@@ -240,7 +240,10 @@ function dealDetailRow(e) {
     for (const c of cells) {
       const cell = row.insertCell();
       if (c === null) fillLegalCell(cell, [m]);
-      else cell.textContent = c;
+      else if (c === 'roll') {
+        fillRollCell(cell, [m.roll]);
+        if (isSubject) cell.append(' (this property)');
+      } else cell.textContent = c;
     }
   }
   td.appendChild(table);
@@ -262,6 +265,68 @@ function dealToggle(e, detail) {
     b.textContent = label(!detail.hidden);
   });
   return b;
+}
+
+/**
+ * Roll numbers as spans that become links to each roll's Manitoba
+ * Assessment Online report once linkRolls() has found the report URLs
+ * (Jason, 2026-12-18).
+ */
+function fillRollCell(td, rolls) {
+  rolls.forEach((r, i) => {
+    if (i) td.append(', ');
+    const span = document.createElement('span');
+    span.className = 'sales-history-roll';
+    span.dataset.roll = canonicalRoll(r);
+    span.textContent = rollText(r);
+    td.appendChild(span);
+  });
+}
+
+/** The MAO municipality number for a name: the archive's, else the boundary file's. */
+async function muniNumberFor(municipality) {
+  const info = await archiveInfo();
+  const hit = (info.munis || []).find((m) => muniIdentitiesMatch(m.municipality, municipality, { allowTypeFallback: true }));
+  if (hit) return Number(hit.muni_no);
+  const feats = await municipalityFeatures().catch(() => []);
+  const f = feats.find((x) => muniIdentitiesMatch(String(x?.properties?.MUNI_LIST_NAME_WITH_TYPE || ''), municipality, { allowTypeFallback: true }));
+  const n = Number(f?.properties?.MUNI_NO);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Turn every roll shown in the table into a link to its MAO report. The
+ * report URL (Asmt_Rpt_Url) carries MAO's own property id, so it is read
+ * from Roll Entry by municipality number + roll; `known` seeds URLs the
+ * caller already has. A roll Roll Entry no longer lists stays plain text.
+ */
+async function linkRolls(my, muniNo, known) {
+  const $body = $('sales-history-rows');
+  const spans = [...$body.querySelectorAll('.sales-history-roll[data-roll]')];
+  if (!spans.length) return;
+  const urls = new Map(known);
+  const want = [...new Set(spans.map((s) => s.dataset.roll))].filter((r) => !urls.has(r));
+  if (want.length && Number.isFinite(muniNo)) {
+    try {
+      const fc = await searchParcels({ parcelKeys: want.map((r) => ({ muni_no: muniNo, roll_no_txt: r })) });
+      for (const f of fc?.features || []) {
+        const p = f.properties || {};
+        if (p.Roll_No_Txt && p.Asmt_Rpt_Url) urls.set(canonicalRoll(String(p.Roll_No_Txt)), p.Asmt_Rpt_Url);
+      }
+    } catch { /* links are a convenience; the table stands without them */ }
+  }
+  if (my !== runId) return;
+  for (const span of spans) {
+    const safe = safeExternalUrl(urls.get(span.dataset.roll));
+    if (!safe) continue;
+    const a = document.createElement('a');
+    a.href = safe;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.title = `Open roll ${span.textContent} on Manitoba Assessment Online`;
+    a.textContent = span.textContent;
+    span.replaceWith(a);
+  }
 }
 
 function renderRows(entries) {
@@ -287,6 +352,7 @@ function renderRows(entries) {
     cells.forEach((c, i) => {
       const td = document.createElement('td');
       if (i === 4) fillLegalCell(td, s);
+      else if (i === 5) fillRollCell(td, s.map((m) => m.roll));
       else if (i === 6 && multi) td.appendChild(dealToggle(e, detail));
       else td.textContent = c;
       tr.appendChild(td);
@@ -341,6 +407,11 @@ async function showFor({ municipality, rolls, label = '', maoUrl = null }) {
   setStatus(entries.length
     ? `${entries.length} sale${entries.length === 1 ? '' : 's'} in ${src.label}${spanText}.`
     : `No sales for this property in ${src.label}${spanText}.`);
+  if (!entries.length) return;
+  const known = rolls.length === 1 && maoUrl ? [[canonicalRoll(rolls[0]), maoUrl]] : [];
+  const muniNo = Number.isFinite(src.muniNo) ? src.muniNo : await muniNumberFor(src.municipality || municipality);
+  if (my !== runId) return;
+  linkRolls(my, muniNo, known);
 }
 
 /**
