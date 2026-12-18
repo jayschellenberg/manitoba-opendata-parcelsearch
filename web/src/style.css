@@ -819,8 +819,9 @@ body:not(.sales-mode) .sidebar .sales-subject-group { display: none; }
 .sales-group.is-collapsed > .sales-group-title { margin-bottom: 0; }
 /* Sales history of one property: municipality, roll, Search on one row. */
 .sales-history-quick-form { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-/* A narrow sidebar puts Search and Clear on a second line. */
-.sales-history-quick-form input { min-width: 72px; flex: 1 1 0; }
+/* Municipality and roll share the first line, half each (Jason,
+   2026-12-17); Search and Clear take the line below. */
+.controls .sales-history-quick-form input[type="text"] { min-width: 0; flex: 0 0 calc(50% - 2px); }
 .sales-history-quick-form button { flex: 0 0 auto; }
 .controls .sales-history-quick-form button.danger { padding-left: 10px; padding-right: 10px; }
 .sidebar .mode-pill-row.sales-search-mode { margin: 6px 0; }
@@ -2724,7 +2725,7 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
    for any button without a class — visually equivalent to .primary
    so existing untagged buttons (subject Set, etc.) keep working. */
 .controls button {
-  padding: 8px 18px;
+  padding: 5px 14px;
   background: var(--color-accent-500, #2563eb);
   color: #fff;
   border: 1px solid transparent;
@@ -2791,7 +2792,7 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
      than as plain text. Muted so it doesn't compete with the primary
      Search button. */
   border: 1px solid var(--color-neutral-300, #d4d4d8);
-  padding: 7px 12px;
+  padding: 5px 12px;
   font-weight: 500;
 }
 .controls button.tertiary:hover:not(:disabled) {
@@ -5297,7 +5298,7 @@ body.phone .results-status.is-empty { display: none; }
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  padding: 8px 16px;
+  padding: 5px 14px;
   border-radius: 4px;
   cursor: pointer;
   border: 1px solid #cbd5e1;
@@ -6218,7 +6219,7 @@ body {
 .controls button,
 .parcel-list-modal-btn.primary,
 .route-panel-btn.primary {
-  min-height: 36px;
+  min-height: 30px; /* was 36px; all buttons shorter (Jason, 2026-12-17) */
   background: var(--ui-brand);
   color: #fff;
   border: 1px solid var(--ui-brand);
@@ -6450,7 +6451,7 @@ body.sales-mode .sidebar .export-row > select.export-scope {
   background: #fff;
   color: #8b0000;
   border: 1px solid #8b0000;
-  padding: 7px 12px;
+  padding: 5px 12px;
   font-weight: 600;
 }
 .controls button.danger:hover:not(:disabled) {
@@ -6474,7 +6475,7 @@ body.sales-mode .sidebar .export-row > select.export-scope {
   background: #8b0000;
   color: #fff;
   border-color: #8b0000;
-  padding: 8px 18px;
+  padding: 5px 14px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .sales-db-actions .parcel-list-modal-btn.danger:hover:not(:disabled) {
@@ -8926,3 +8927,13 @@ body:not(.phone) .map-layers-section { margin-top: 0; }
 }
 .clear-choice-modal .clear-choice-actions button:hover { filter: brightness(0.94); }
 .clear-choice-modal .clear-choice-actions button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+/* Job file save / open are hidden for now (Jason, 2026-12-17: "it may come
+   back but for now the space is worth more"). The code stays (jobFile.js,
+   saveJob in main.js); delete these two rules to bring it back. Clear keeps
+   the row. */
+.job-row .job-row-label,
+.job-row #job-save,
+.job-row #job-open,
+.job-recent-row { display: none !important; }
+.job-row #sales-clear { margin-left: 0; }
