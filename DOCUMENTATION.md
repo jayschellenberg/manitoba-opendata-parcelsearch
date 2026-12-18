@@ -1744,9 +1744,26 @@ reaches a municipality the last Search did not load. The map outlines those
 municipalities in the adjacent tint. Like Whole province, switching in with
 no dates fills the last five years. Saved searches store the shapes
 (`criteria.shapes`, restored through `setShapes`); Clear search clears them.
-Every load still geometry-fetches every sale of the municipalities read, so a
-small circle in Brandon over five years reads about 7,300 sales to keep 60:
-about 90 seconds. Driver: [`lib/salesAreaPanel.js`](web/src/lib/salesAreaPanel.js).
+Driver: [`lib/salesAreaPanel.js`](web/src/lib/salesAreaPanel.js).
+
+*Speed (2026-12-17, "make the drawn area search faster").* The load used to
+look up every sale of the municipalities read on Roll_Entry, 50 rolls a query,
+four at a time: a 3 km circle in Brandon over five years looked up 5,800
+sales in about 37 s and finished at about 64 s. Now `handleSalesUpload`'s
+`areaShapes` pre-check runs first: one spatial query per include shape
+returns the parcels touching it, with geometry (`parcelsTouchingPolygons`),
+and a rolls-only list of each reached municipality
+(`currentRollsInMunicipality`) tells a roll outside the area from one the map
+cannot place. `recordsForArea` (lib/areaMunis.js) keeps a record whose roll
+touches the area or is not a current roll (retired, unmapped: the history and
+approximate-pin lookups still run), plus every record of a sale with one kept
+(deal totals intact), and drops the rest. Rolls whose every polygon came back
+are taken from the area query without a second lookup. Same circle: 2,099
+looked up, done in about 11 s, the same 1,618 rows as the full path. Both
+queries page in parallel (`fetchAllPagesParallel`, a count then the pages).
+Snapshot mode skips the pre-check (its shard lookup is already one fetch);
+any failure falls back to the full lookup. The count line adds "N rows
+outside the drawn area skipped".
 Drawn shapes now also show as a **Drawn area** chip in the Refine badge and
 the count line's filter note (`salesFilterChips`), in every mode.
 

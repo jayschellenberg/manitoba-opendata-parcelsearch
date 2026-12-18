@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  shapePolygon, includeShapes, muniNosTouchingShapes, describeShapes,
+  shapePolygon, includeShapes, muniNosTouchingShapes, describeShapes, recordsForArea,
 } from '../src/lib/areaMunis.js';
 import { PILL_SPECS, modeFromChecked, checkedFromMode } from '../src/lib/pillBinding.js';
 import { savedMode, emptyCriteria, describeCriteria } from '../src/lib/provinceSearch.js';
@@ -150,6 +150,44 @@ test('main.js wires the area panel into the shared load path', () => {
   assert.match(main, /scope === 'area'/);
   assert.match(main, /initSalesHistoryQuick\(\)/);
 });
+
+// The faster Drawn area load (2026-12-17): which records still get looked up.
+{
+  const canon = (r) => String(r || '').trim();
+  const inArea = new Map([['BRANDON (CITY)', new Set(['100', '101'])]]);
+  const current = new Map([['BRANDON (CITY)', new Set(['100', '101', '200', '300'])]]);
+  const rec = (rollNumber, groupId) => ({ rollNumber, groupId });
+  const B = ['BRANDON  (CITY)'];          // a doubled space still matches
+  const inside = rec('100', 1);
+  const outside = rec('200', 2);
+  const retired = rec('999', 3);         // not a current roll: place it later
+  const dealIn = rec('101', 4);
+  const dealOut = rec('300', 4);         // same sale, outside: kept for the deal
+  const farMuni = rec('100', 5);         // a muni the area never reaches
+  const blank = rec('', 6);
+  const keep = recordsForArea([
+    { rec: inside, munis: B }, { rec: outside, munis: B }, { rec: retired, munis: B },
+    { rec: dealIn, munis: B }, { rec: dealOut, munis: B },
+    { rec: farMuni, munis: ['ELTON (RM)'] }, { rec: blank, munis: B },
+  ], { inArea, current, canon });
+  test('area pre-check keeps rolls touching the area', () => assert.ok(keep.has(inside)));
+  test('area pre-check drops a current roll outside the area', () => assert.ok(!keep.has(outside)));
+  test('area pre-check keeps a roll the map cannot place', () => assert.ok(keep.has(retired)));
+  test('area pre-check keeps every parcel of a sale with one inside', () => {
+    assert.ok(keep.has(dealIn)); assert.ok(keep.has(dealOut));
+  });
+  test('area pre-check drops sales in municipalities the area misses', () => assert.ok(!keep.has(farMuni)));
+  test('area pre-check keeps a record it cannot judge', () => assert.ok(keep.has(blank)));
+  test('area pre-check keeps a municipality whose roll list is unknown', () => {
+    const k = recordsForArea([{ rec: outside, munis: B }],
+      { inArea, current: new Map([['BRANDON (CITY)', null]]), canon });
+    assert.ok(k.has(outside));
+  });
+  test('main.js runs the pre-check for a drawn-area load', () => {
+    assert.match(main, /areaShapes: scope === 'area' \? getMapShapes\(\) : null/);
+    assert.match(main, /recordsForArea\(entries/);
+  });
+}
 
 let failed = 0;
 for (const [ok, name, err] of results) {

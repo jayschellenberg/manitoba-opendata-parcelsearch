@@ -155,6 +155,8 @@ import {
   isRollEntryLiveLocked,
   setRollEntrySnapshot,
   getRollEntrySnapshot,
+  parcelsTouchingPolygons,
+  currentRollsInMunicipality,
   MB_PARCEL_DATA_CDN,
   fetchZoneCategoryList,
   fetchContaminatedSites,
@@ -317,6 +319,7 @@ import {
   getShapes as getMapShapes, clearShapes as clearMapShapes, setShapes as setMapShapes, onShapesChanged,
 } from './drawShapes.js';
 import { initSalesAreaPanel } from './lib/salesAreaPanel.js';
+import { includeShapes, shapePolygon, recordsForArea } from './lib/areaMunis.js';
 import { passesShapeFilter } from './lib/shapeFilter.js';
 import { countSnapshotFrames, groupParcelsForSnapshots } from './lib/snapshotGroups.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
@@ -2961,7 +2964,9 @@ function setSalesPanelStatus(msg) {
 
 async function loadSalesDbPayload({ name, text, scope }) {
   try {
-    await handleSalesUpload({ name, text });
+    // A drawn-area load looks up only the sales that can land inside the
+    // shapes (handleSalesUpload's areaShapes, 2026-12-17).
+    await handleSalesUpload({ name, text }, { areaShapes: scope === 'area' ? getMapShapes() : null });
     // The baseline the narrowing is measured against: what is in the table
     // now IS the loaded set, so unticking any of it can narrow and ticking
     // anything else cannot. A province-wide load was not chosen through the
@@ -8027,7 +8032,7 @@ initSalesHistory({ getLoadedSales: () => loadedSalesRecords });
 initSalesHistoryQuick();
 initSalesGroupCollapse();
 
-async function handleSalesUpload(file) {
+async function handleSalesUpload(file, { areaShapes = null } = {}) {
   lastSalesLookupWarning = '';
   // Same rule as runSearch: parcels on the map disarm the muni picker.
   disarmSearchPicker();
@@ -8143,13 +8148,66 @@ async function handleSalesUpload(file) {
       ...parserSkipped.map((s) => ({ ...s, reason: 'Roll # or Municipality blank in CSV row' })),
     ];
 
+    // Drawn area search (Jason, 2026-12-17: "make the drawn area search
+    // faster"): before the per-roll lookup, ask Roll_Entry which rolls touch
+    // the drawn shapes and look up only the sales that can land inside —
+    // plus every sale on a roll the map cannot place yet, and every parcel of
+    // a sale that has one inside (lib/areaMunis.js recordsForArea). The
+    // drawn-area filter still decides what shows, so the table is the same;
+    // the lookup just stops reading thousands of sales it would throw away.
+    // Any failure here reads every sale, the slow way it always did.
+    let areaSkipped = 0;
+    // Parcels the area query already returned, by squashed muni name and
+    // canonical roll: the lookup below takes these as they are rather than
+    // asking Roll_Entry for them again. Only rolls whose every polygon came
+    // back (one partly inside still gets the full lookup).
+    const areaReady = new Map();
+    if (Array.isArray(areaShapes) && includeShapes(areaShapes).length) {
+      setCount('Finding the parcels inside the drawn area…');
+      try {
+        const inArea = await parcelsTouchingPolygons(includeShapes(areaShapes).map(shapePolygon));
+        if (inArea) {
+          const current = new Map(await Promise.all([...inArea.keys()]
+            .map(async (m) => [m, await currentRollsInMunicipality(m)])));
+          for (const [m, byRoll] of inArea) {
+            const counts = current.get(m);
+            const ready = new Map();
+            for (const [roll, feats] of byRoll) {
+              if (counts?.get(roll) === feats.length) ready.set(roll, feats);
+            }
+            areaReady.set(squashMuniName(m), ready);
+          }
+          const entries = [];
+          for (const [muni, recs] of byMuni) {
+            const names = muniCandidates.get(muni) || [muni];
+            for (const r of recs) entries.push({ rec: r, munis: names });
+          }
+          const keep = recordsForArea(entries, { inArea, current, canon: canonicalRoll });
+          for (const [muni, recs] of [...byMuni]) {
+            const kept = recs.filter((r) => keep.has(r));
+            areaSkipped += recs.length - kept.length;
+            if (kept.length) byMuni.set(muni, kept);
+            else byMuni.delete(muni);
+          }
+        }
+      } catch (err) {
+        console.warn('Drawn area pre-check failed; looking up every sale instead', err);
+      }
+      if (searchSuperseded(uploadGeneration)) return;
+      if (byMuni.size === 0 && areaSkipped > 0) {
+        setCount('No sales inside the drawn area for this search. Widen the area or the dates and search again.');
+        renderUnmatchedPanel(panelRows(), uploadReport);
+        return;
+      }
+    }
+
     if (byMuni.size === 0) {
       setCount(`Couldn't normalize any of the ${records.length} CSV rows to a known municipality.`);
       renderUnmatchedPanel(panelRows(), uploadReport);
       return;
     }
 
-    setCount(`Looking up ${records.length - dropped} sales across ${byMuni.size} municipalities…`);
+    setCount(`Looking up ${records.length - dropped - areaSkipped} sales across ${byMuni.size} municipalities…`);
 
     // Per-muni Roll # lookups in parallel. searchParcels treats the
     // comma-separated roll list and the muni dropdown together.
@@ -8167,7 +8225,25 @@ async function handleSalesUpload(file) {
       const cands = muniCandidates.get(muni) || [muni];
       let lookupError = null;
       try {
-        if (cands.length === 1) {
+        const ready = cands.length === 1 ? areaReady.get(squashMuniName(muni)) : null;
+        if (ready) {
+          // Drawn area: parcels the area query returned need no second
+          // lookup; only the rest (retired, unmapped, partly inside, or
+          // outside but sold with a parcel inside) go to Roll_Entry.
+          const have = new Set();
+          const rest = [];
+          for (const r of recs) {
+            if (!r.rollNumber) continue;
+            const k = canonicalRoll(r.rollNumber);
+            if (ready.has(k)) have.add(k); else rest.push(r.rollNumber);
+          }
+          const more = rest.length
+            ? await searchParcels({ municipality: muni, roll: rest.join(',') })
+            : { features: [] };
+          fc = { type: 'FeatureCollection',
+                 features: [...[...have].flatMap((k) => ready.get(k)), ...(more.features || [])],
+                 _truncated: more._truncated === true };
+        } else if (cands.length === 1) {
           fc = await searchParcels({ municipality: muni, roll: rolls });
         } else {
           const parts = await Promise.all(cands.map((c) => searchParcels({ municipality: c, roll: rolls })));
@@ -8565,7 +8641,8 @@ async function handleSalesUpload(file) {
       ? ` · ${totalUnmappedSales} not yet on the parcel map, shown at an approximate location`
       : '';
     const baseMsg = `${totalMatched} of ${totalSales} sales plotted${parcelNote}`
-                  + `${historyNote}${unmappedSaleNote}${dupeNote}${unmatchedNote}${failNote}${truncNote}${withheldNoteText}`;
+                  + `${historyNote}${unmappedSaleNote}${dupeNote}${unmatchedNote}${failNote}${truncNote}${withheldNoteText}`
+                  + (areaSkipped > 0 ? ` · ${areaSkipped} row${areaSkipped === 1 ? '' : 's'} outside the drawn area skipped` : '');
     renderUnmatchedPanel(panelRows(), uploadReport);
 
     // Auto-set the muni dropdown to a "dominant" muni — the one with

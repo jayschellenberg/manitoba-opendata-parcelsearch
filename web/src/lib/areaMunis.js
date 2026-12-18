@@ -100,3 +100,50 @@ export function describeShapes(shapes) {
   const cut = exc ? `${exc} excluded area${exc > 1 ? 's' : ''}` : '';
   return [lead, cut].filter(Boolean).join(', ');
 }
+
+const squashMuni = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, ' ');
+
+/**
+ * The sale records a Drawn area search still has to look up (Jason,
+ * 2026-12-17: "make the drawn area search faster"). A record is a candidate
+ * when its roll touches an include shape, or when the map cannot place it
+ * yet (a roll Roll_Entry no longer or not yet has, in a municipality the area
+ * reaches): those go on to the history and approximate-pin lookups exactly as
+ * before. Every record of a sale with any candidate is kept, so a
+ * multi-parcel sale keeps all its parcels and its deal totals. What is
+ * dropped would have failed the drawn-area filter anyway: a current parcel
+ * that does not even touch the area cannot have its centre inside it.
+ *
+ * @param {Array<{rec: object, munis: string[]}>} entries each record with the
+ *   Roll Entry names its municipality stands for
+ * @param {object} o
+ * @param {Map<string, Set<string>>} o.inArea municipality → rolls touching the area
+ * @param {Map<string, Set<string>|null>} o.current municipality → every current
+ *   roll, for each municipality in inArea (null = unknown: keep its records)
+ * @param {(roll: string) => string} o.canon roll → canonical roll
+ * @returns {Set<object>} the records to keep
+ */
+export function recordsForArea(entries, { inArea, current, canon }) {
+  const area = new Map([...(inArea || new Map())].map(([m, s]) => [squashMuni(m), s]));
+  const cur = new Map([...(current || new Map())].map(([m, s]) => [squashMuni(m), s]));
+  const isCandidate = ({ rec, munis }) => {
+    const roll = canon(rec?.rollNumber);
+    if (!roll) return true;
+    const touched = (munis || []).map(squashMuni).filter((m) => area.has(m));
+    if (!touched.length) return false;
+    if (touched.some((m) => area.get(m).has(roll))) return true;
+    // Not in the area: keep it only when the map does not know the roll.
+    return touched.some((m) => !cur.get(m) || !cur.get(m).has(roll));
+  };
+  const keep = new Set();
+  const groups = new Set();
+  for (const e of entries || []) {
+    if (!isCandidate(e)) continue;
+    keep.add(e.rec);
+    if (e.rec?.groupId != null) groups.add(e.rec.groupId);
+  }
+  for (const e of entries || []) {
+    if (e.rec?.groupId != null && groups.has(e.rec.groupId)) keep.add(e.rec);
+  }
+  return keep;
+}

@@ -3280,6 +3280,116 @@ export async function fetchManitobaHighways() {
  * upper bound — the largest single MB muni outside Winnipeg has ~30k
  * parcels.
  */
+/**
+ * Every row of a query, pages fetched several at a time: a count first, then
+ * the pages by offset. fetchAllPages walks them one after another, which is
+ * what made a big municipality's roll list slow. Same stable OBJECTID order.
+ * Throws when the count exceeds `cap`.
+ */
+async function fetchAllPagesParallel(baseUrl, params, cap, concurrency = 4) {
+  const ordered = { ...params, orderByFields: params.orderByFields || 'OBJECTID ASC' };
+  const counted = await fetchPage(baseUrl, { ...params, returnCountOnly: 'true', f: 'json' });
+  const total = Number(counted?.count);
+  if (!Number.isFinite(total)) throw new Error('ArcGIS count query returned no count');
+  if (total > cap) throw new Error(`query matched ${total} rows, over the ${cap} cap`);
+  const offsets = [];
+  for (let o = 0; o < total; o += PAGE_SIZE) offsets.push(o);
+  const pages = new Array(offsets.length);
+  let next = 0;
+  async function worker() {
+    while (next < offsets.length) {
+      const i = next++;
+      const fc = await fetchPage(baseUrl, {
+        ...ordered,
+        resultOffset: String(offsets[i]),
+        resultRecordCount: String(PAGE_SIZE),
+      });
+      pages[i] = fc.features || [];
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, offsets.length) }, worker));
+  const features = pages.flat();
+  if (features.length < total) throw new Error(`query returned ${features.length} of ${total} rows`);
+  return features;
+}
+
+/**
+ * Drawn area search, step one (Jason, 2026-12-17: "make the drawn area search
+ * faster"): the parcels that touch the drawn shapes, by municipality and
+ * roll, with the same fields and geometry a roll lookup returns. The sales
+ * load then looks up only the sales that can land inside, and takes these
+ * parcels as they are instead of asking for them again — where a small
+ * circle in Brandon used to look up 5,000+ rolls in 100 chunked queries.
+ *
+ * Returns null in snapshot mode: the per-muni shard lookup is already one
+ * fetch, so there is nothing to save. Throws on a failed or over-large
+ * query; the caller then loads the slow way.
+ *
+ * @param {object[]} polygons GeoJSON Polygon geometries, lng/lat
+ * @returns {Promise<Map<string, Map<string, object[]>>|null>}
+ *   Muni_Name_With_Typ → canonical roll → its features inside the area
+ */
+export async function parcelsTouchingPolygons(polygons) {
+  if (rollEntrySnapshot) return null;
+  const out = new Map();
+  const seen = new Set();
+  for (const poly of polygons || []) {
+    const esri = polygonToEsriGeometry({ geometry: poly });
+    if (!esri) continue;
+    const features = await fetchAllPagesParallel(ROLL_URL, {
+      where: '1=1',
+      geometry: JSON.stringify(esri),
+      geometryType: 'esriGeometryPolygon',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outFields: PARCEL_OUTFIELDS,
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+    }, 100000);
+    for (const f of features) {
+      const p = f.properties || {};
+      const muni = p.Muni_Name_With_Typ;
+      const roll = canonicalRoll(p.Roll_No_Txt);
+      if (!muni || !roll) continue;
+      const key = p.OBJECTID != null ? `oid:${p.OBJECTID}` : `${muni}|${roll}`;
+      if (seen.has(key)) continue;   // two shapes can share a parcel
+      seen.add(key);
+      if (!out.has(muni)) out.set(muni, new Map());
+      const byRoll = out.get(muni);
+      if (!byRoll.has(roll)) byRoll.set(roll, []);
+      byRoll.get(roll).push(f);
+    }
+  }
+  return out;
+}
+
+/**
+ * Every roll Roll_Entry has in one municipality and how many polygons it is
+ * mapped as, rolls only (no geometry). The drawn area search uses it to tell
+ * a roll outside the area from one the map has not got (retired, or not yet
+ * mapped), which must still go through the history and approximate-pin
+ * lookups — and to spot a roll only partly inside, whose other polygons the
+ * area query did not return.
+ *
+ * @param {string} municipality Muni_Name_With_Typ
+ * @returns {Promise<Map<string, number>>} canonical roll → polygon count
+ */
+export async function currentRollsInMunicipality(municipality) {
+  const features = await fetchAllPagesParallel(ROLL_URL, {
+    where: `Muni_Name_With_Typ = '${escapeSql(municipality)}'`,
+    outFields: 'OBJECTID,Roll_No_Txt',
+    returnGeometry: 'false',
+    f: 'json',
+  }, 200000);
+  const out = new Map();
+  for (const f of features) {
+    const roll = canonicalRoll((f.attributes || f.properties || {}).Roll_No_Txt);
+    if (roll) out.set(roll, (out.get(roll) || 0) + 1);
+  }
+  return out;
+}
+
 export async function fetchAllParcelsInMunicipality(municipality) {
   if (rollEntrySnapshot) return fetchAllParcelsInMunicipalityFromSnapshot(municipality);
   if (!municipality) return makeEmptyFc();
