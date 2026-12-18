@@ -8930,10 +8930,11 @@ body:not(.phone) .map-layers-section { margin-top: 0; }
 
 /* Job file save / open are hidden for now (Jason, 2026-12-17: "it may come
    back but for now the space is worth more"). The code stays (jobFile.js,
-   saveJob in main.js); delete these two rules to bring it back. Clear keeps
-   the row. */
-.job-row .job-row-label,
-.job-row #job-save,
-.job-row #job-open,
+   saveJob in main.js); delete this rule to bring it back. Clear moved to
+   the Export row beside Plan Route. */
+.job-row,
 .job-recent-row { display: none !important; }
-.job-row #sales-clear { margin-left: 0; }
+/* The Sales Clear now sits beside Plan Route; only while sales are loaded. */
+.sidebar .export-row .route-clear-pair { display: inline-flex; gap: 4px; }
+.sidebar .export-row #sales-clear { display: none; }
+body.sales-mode .sidebar .export-row #sales-clear { display: inline-flex; }

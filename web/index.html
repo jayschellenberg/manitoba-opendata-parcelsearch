@@ -662,7 +662,6 @@
             <button type="button" id="job-save" class="secondary" title="Save the loaded sales, filters, subject, unticked rows, stars, comp numbers, exclusion reasons and Sales Charts settings to one .json file. It holds the sales themselves (MAO subscriber data when they came from the database) — keep it as privately as a CSV export.">Save job</button>
             <button type="button" id="job-open" class="secondary" title="Open a saved job file: reloads its sales and puts every filter, tag and setting back.">Open job…</button>
             <input type="file" id="job-open-input" accept=".json,application/json" hidden />
-            <button id="sales-clear" data-icon="🗑️" type="button" class="danger" title="Reset the page — clears any uploaded sales CSV, search results, subject, and filters.">Clear</button>
           </div>
           <!-- The last few jobs saved or opened in this browser (2026-10-07). -->
           <div class="job-recent-row" hidden>
@@ -1789,12 +1788,20 @@
               disabled
               title="Star at least two parcels (★ column in sales mode) to route them."
             >Route Starred</button>
+            <!-- Plan Route and the Sales Clear wrap as one pair. -->
+            <span class="route-clear-pair">
             <button
               type="button"
               id="route-plan-trigger"
               class="secondary"
               title="Plan a driving route through every loaded parcel. Opens the route planner panel above the table."
             >Plan Route</button>
+            <!-- Sales Analysis's whole-page Clear (moved here from the top of
+                 the Sales panel, Jason 2026-12-17). Shown while sales are
+                 loaded (body.sales-mode, style.css); Property Search keeps
+                 its own Clear. Wired in main.js (clearAll). -->
+            <button id="sales-clear" data-icon="🗑️" type="button" class="danger" title="Reset the page — clears any uploaded sales CSV, search results, subject, and filters.">Clear</button>
+            </span>
           </div>
           <!-- Map options. Toggles hidden until they can do anything:
                  - Number parcels: needs more than one parcel to number

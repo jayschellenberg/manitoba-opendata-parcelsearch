@@ -1758,7 +1758,9 @@ button is green: the province, area and Sales history ones share
 buttons share one short row, and Charts is half width at the short row height.
 Later the same day: Job **Save job / Open job** and the recent-jobs list are
 hidden to save room (CSS at the end of style.css; the code stays, so deleting
-that rule brings them back). Clear keeps the row. Every sidebar and dialog
+that rule brings them back). The Sales Clear (whole-page reset, `#sales-clear`)
+moved to the foot of the sidebar beside Plan Route, shown while sales are
+loaded (`body.sales-mode`); the two wrap as one pair. Every sidebar and dialog
 button is shorter: 30px minimum (was 36px) with 5px vertical padding. Sales
 history's municipality and roll boxes share the first line, half width each.
 
