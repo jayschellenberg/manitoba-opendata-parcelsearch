@@ -791,7 +791,7 @@
                comp search alone. Shown while a sales database is connected
                (salesDbPanel.js render). -->
           <section class="sales-group sales-history-quick" id="sales-history-quick" aria-labelledby="sales-history-quick-title" hidden>
-            <h3 class="sales-group-title" id="sales-history-quick-title">Sales history <span class="sales-group-note">every sale of one property, unfiltered</span></h3>
+            <h3 class="sales-group-title sales-group-toggle" id="sales-history-quick-title" tabindex="0" role="button" aria-expanded="true" title="Show or hide Sales history"><span class="sales-group-caret" aria-hidden="true">▾</span>Sales history <span class="sales-group-note">every sale of one property, unfiltered</span></h3>
             <form id="sales-history-quick-form" class="sales-history-quick-form">
               <input id="sales-history-quick-muni" type="text" list="sales-history-munis" autocomplete="off"
                      placeholder="Municipality" aria-label="Municipality for the sales history lookup"
@@ -799,7 +799,8 @@
               <input id="sales-history-quick-query" type="text" autocomplete="off"
                      placeholder="Roll #, LINC or address"
                      aria-label="Roll number, LINC or part of a street address" />
-              <button type="submit" class="parcel-list-modal-btn primary" title="Every sale of this property in the sales database, unfiltered. Leaves your current search alone.">🔍 Search</button>
+              <button type="submit" id="sales-history-quick-go" class="parcel-list-modal-btn primary" title="Every sale of this property in the sales database, unfiltered. Leaves your current search alone.">🔍 Search</button>
+              <button type="button" id="sales-history-quick-clear" class="parcel-list-modal-btn danger" title="Empty the municipality and roll boxes">Clear</button>
             </form>
           </section>
 
@@ -815,7 +816,7 @@
                lib/salesProvincePanel.js the province side, and
                lib/salesSearchForm.js the mode switch and saved searches. -->
           <section class="sales-group sales-search no-db" id="sales-search" data-mode="muni" aria-labelledby="sales-search-title">
-            <h3 class="sales-group-title" id="sales-search-title">Search <span class="sales-group-note">loads sales — press Search to apply</span></h3>
+            <h3 class="sales-group-title sales-group-toggle" id="sales-search-title" tabindex="0" role="button" aria-expanded="true" title="Show or hide the Search form"><span class="sales-group-caret" aria-hidden="true">▾</span>Search <span class="sales-group-note">loads sales — press Search to apply</span></h3>
 
             <!-- Saved searches: the whole form, either mode, under a name.
                  This browser only; settings, never sales. -->

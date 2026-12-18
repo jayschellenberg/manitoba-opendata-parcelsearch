@@ -21,6 +21,7 @@ import { initParcelListImport } from './lib/parcelListImport.js';
 import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { initSalesDbPanel } from './lib/salesDbPanel.js';
 import { initSalesHistory, initSalesHistoryQuick } from './salesHistoryDialog.js';
+import { initSalesGroupCollapse } from './lib/salesGroupCollapse.js';
 import { saleCategoryOf, colorForCategory, categoryLegendRows } from './lib/saleCategoryColors.js';
 import { createStreetSuggest, exactStreetPick } from './lib/streetSuggest.js';
 import { addressOnStreet } from './lib/streetIndex.js';
@@ -65,7 +66,8 @@ import { encodeState, decodeState } from './lib/urlState.js';
 import { nextOverlayToggleState, setOverlayPressed } from './lib/overlayToggle.js';
 import { stalenessBannerState } from './lib/staleness.js';
 import { resolveDropdownSources, firstNonEmptyList, MUNI_PLACEHOLDER } from './lib/dropdownSources.js';
-import { muniNumberIndex, muniOptionLabel } from './lib/muniLabel.js';
+import { muniNumberIndex, muniOptionLabel, properMuniName } from './lib/muniLabel.js';
+import { attachMuniNumberTypeAhead } from './lib/muniNumberTypeAhead.js';
 import { muniTypeLabel } from './lib/placeSearch.js';
 import {
   readMapLegends, layoutMapLegends, paintMapLegends,
@@ -5353,6 +5355,7 @@ function clearRollsOnMuniChange() {
   $roll.dispatchEvent(new CustomEvent('chip-input:reseed', { bubbles: true }));
 }
 
+attachMuniNumberTypeAhead($municipality);
 $municipality.addEventListener('change', () => {
   clearRollsOnMuniChange();
   refilterCategoryDropdowns();
@@ -8022,6 +8025,7 @@ const $resultsTable = document.getElementById('results');
 let loadedSalesRecords = null;
 initSalesHistory({ getLoadedSales: () => loadedSalesRecords });
 initSalesHistoryQuick();
+initSalesGroupCollapse();
 
 async function handleSalesUpload(file) {
   lastSalesLookupWarning = '';
@@ -8631,7 +8635,7 @@ async function handleSalesUpload(file) {
       for (const m of munis) {
         const opt = document.createElement('option');
         opt.value = m;
-        opt.textContent = m;
+        opt.textContent = properMuniName(m);
         $subjectMuni.appendChild(opt);
       }
       // dominantMuni is the highest-matched-count muni captured earlier

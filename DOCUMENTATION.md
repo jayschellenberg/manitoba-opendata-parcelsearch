@@ -1750,6 +1750,24 @@ about 90 seconds. Driver: [`lib/salesAreaPanel.js`](web/src/lib/salesAreaPanel.j
 Drawn shapes now also show as a **Drawn area** chip in the Refine badge and
 the count line's filter note (`salesFilterChips`), in every mode.
 
+**Tidy-up (2026-12-17).** Sales history and Search fold to their title: click
+the title or press Enter on it (`lib/salesGroupCollapse.js`, remembered per
+group in `localStorage` `mbps_sales_group_collapsed_v1`). Every sales Search
+button is green: the province, area and Sales history ones share
+`#sales-db-load`'s rule. Sales history has a Clear button. The four draw
+buttons share one short row, and Charts is half width at the short row height.
+
+**Municipality names (2026-12-17).** Every municipality list reads in proper
+case with the MAO number last: "Niverville (Town) - 340", "Rhineland (Mun) -
+164" (`properMuniName` in `lib/muniLabel.js`, through `formatMuniWithNumber`):
+the Property Search picker, the Sales checkboxes, the Sales history list, the
+subject picker, Sales coverage, the Drawn area count line and Data Status.
+Display only: values and lookups keep the upper-case name or the number.
+Typing a number finds the municipality: the Sales and Data Status filter
+boxes match it, the Sales history box takes "340" or the full label, and
+digits typed on the Property Search picker select it
+(`lib/muniNumberTypeAhead.js`).
+
 **The Search form** (`#sales-search`). The **Where** pill switches
 `data-mode` between `muni` and `province`; elements carrying `.mode-muni`
 or `.mode-prov` show for one mode only (style.css). Everything else is shared

@@ -11,6 +11,7 @@
 // Sales coverage deliberately never reaches the public Data Status tab — see
 // SPEC-DATA-STATUS-TAB.md. This module renders subscriber-derived state only
 // inside the panel that already holds the local folder handle.
+import { properMuniName } from './muniLabel.js';
 
 /**
  * Normalise one coverage/munis entry. `status` falls back to 'done' for a
@@ -21,7 +22,7 @@ function normaliseRow(m, { fromMunis = false } = {}) {
   const no = String(m.muni_no ?? '');
   return {
     no,
-    label: m.list_name || m.municipality || `Muni ${no}`,
+    label: properMuniName(m.list_name || m.municipality) || `Muni ${no}`,
     region: m.region || null,
     status: m.status || (fromMunis ? (m.scrape_status || 'done') : 'never'),
     lastScraped: m.last_scraped || m.scraped_at || null,

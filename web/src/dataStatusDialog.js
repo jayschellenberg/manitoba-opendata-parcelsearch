@@ -19,6 +19,7 @@ import {
 } from './arcgis.js';
 import { WALLAS_SOURCES } from './wallas.js';
 import { getManifest } from './manifest.js';
+import { formatMuniWithNumber } from './lib/muniLabel.js';
 import {
   vintageRows, publishedRows, serviceEditDate, statMaxDate, dateLabel, monthLabel,
 } from './lib/dataStatus.js';
@@ -90,10 +91,10 @@ export function initDataStatusDialog() {
     }
     const q = ($muniSearch?.value || '').trim().toLowerCase();
     for (const r of muniRows) {
-      if (q && !r.name.toLowerCase().includes(q)
+      if (q && !r.name.toLowerCase().includes(q) && !String(r.no || '').includes(q)
             && !(r.region || '').toLowerCase().includes(q)) continue;
       const tr = document.createElement('tr');
-      tr.append(td(r.name), td(r.region || ''), td(r.label || '—'), td(r.next || '—'));
+      tr.append(td(formatMuniWithNumber(r.name, r.no)), td(r.region || ''), td(r.label || '—'), td(r.next || '—'));
       $munis.appendChild(tr);
     }
   }

@@ -31,6 +31,7 @@ import { salesHistoryFor, saleDateSpan, matchQuery } from './lib/salesHistory.js
 import { parseSalesCsv } from './lib/salesCsvParse.js';
 import { parseSaleDate } from './lib/saleDate.js';
 import { muniIdentitiesMatch } from './lib/muniIdentity.js';
+import { formatMuniWithNumber } from './lib/muniLabel.js';
 import { salesDbAvailable, describeImport, getSalesFor } from './lib/salesStore.js';
 import { safeExternalUrl } from './lib/safeUrl.js';
 import { appendN1Links } from './lib/n1Link.js';
@@ -69,13 +70,59 @@ export async function salesHistoryAvailable() {
   return !!(await archiveInfo()).present;
 }
 
-/** Municipality names the dialog can look in, for the form's datalist. */
+/**
+ * Municipalities the dialog can look in, for the form's datalist: a Map of
+ * the label shown → the archive's municipality name the lookup matches on.
+ * Labels read like the Search form's municipality checkboxes,
+ * "NIVERVILLE (TOWN) - 307" (Jason, 2026-12-17), not the archive's
+ * "TOWN OF NIVERVILLE". Loaded sales with no archive keep their own name.
+ */
 async function knownMunicipalities() {
-  const names = new Set();
+  const out = new Map();
   const info = await archiveInfo();
-  for (const m of info.munis || []) if (m?.municipality) names.add(m.municipality);
-  for (const r of loadedRecords() || []) if (r.municipality) names.add(String(r.municipality).trim());
-  return [...names].sort((a, b) => a.localeCompare(b));
+  const names = [];
+  for (const m of info.munis || []) {
+    if (!m?.municipality) continue;
+    out.set(formatMuniWithNumber(m.list_name || m.municipality, m.muni_no), m.municipality);
+    names.push(m.municipality);
+  }
+  for (const r of loadedRecords() || []) {
+    const n = String(r.municipality || '').trim();
+    if (!n || names.some((k) => muniIdentitiesMatch(k, n))) continue;
+    out.set(n, n);
+    names.push(n);
+  }
+  return new Map([...out].sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+let muniByLabel = new Map();
+
+/** What the municipality box holds → the name the lookup matches on. */
+async function resolveMuni(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  if (!muniByLabel.size) muniByLabel = await knownMunicipalities().catch(() => new Map());
+  const upper = t.toUpperCase();
+  for (const [label, name] of muniByLabel) if (label.toUpperCase() === upper) return name;
+  if (/^\d+$/.test(t)) {
+    const info = await archiveInfo();
+    const hit = (info.munis || []).find((m) => Number(m?.muni_no) === Number(t));
+    if (hit?.municipality) return hit.municipality;
+  }
+  const numbered = /^(.*\S)\s+-\s+(\d+)$/.exec(t);
+  if (numbered) {
+    const info = await archiveInfo();
+    const hit = (info.munis || []).find((m) => Number(m?.muni_no) === Number(numbered[2]));
+    if (hit?.municipality) return hit.municipality;
+    return numbered[1];
+  }
+  return t;
+}
+
+/** The label the box should show for an archive municipality name. */
+function labelForName(name) {
+  for (const [label, n] of muniByLabel) if (n === name) return label;
+  return name;
 }
 
 /**
@@ -311,9 +358,10 @@ async function municipalityNameForNumber(muniNo) {
 }
 
 async function runQuery(municipality, text) {
-  let muni = String(municipality || '').trim();
-  let q = String(text || '').trim();
   const my = ++runId;
+  let muni = await resolveMuni(municipality);
+  if (my !== runId) return;
+  let q = String(text || '').trim();
   // A LINC carries its municipality, so the municipality box may be left
   // empty; it is filled in from the LINC. A different municipality already
   // typed there is a contradiction, said rather than silently resolved.
@@ -328,7 +376,7 @@ async function runQuery(municipality, text) {
     }
     if (!muni) {
       muni = name;
-      $('sales-history-muni').value = name;
+      $('sales-history-muni').value = labelForName(name);
     }
     q = linc.roll;
   }
@@ -362,11 +410,11 @@ async function runQuery(municipality, text) {
 async function fillMunicipalities() {
   const $list = $('sales-history-munis');
   if (!$list) return;
-  const names = await knownMunicipalities().catch(() => []);
+  muniByLabel = await knownMunicipalities().catch(() => new Map());
   $list.textContent = '';
-  for (const n of names) {
+  for (const label of muniByLabel.keys()) {
     const o = document.createElement('option');
-    o.value = n;
+    o.value = label;
     $list.appendChild(o);
   }
 }
@@ -402,6 +450,11 @@ export function initSalesHistoryQuick() {
   const $muni = $('sales-history-quick-muni');
   const $q = $('sales-history-quick-query');
   $muni?.addEventListener('focus', () => { fillMunicipalities(); }, { once: true });
+  $('sales-history-quick-clear')?.addEventListener('click', () => {
+    if ($muni) $muni.value = '';
+    if ($q) $q.value = '';
+    $muni?.focus();
+  });
   $form.addEventListener('submit', (e) => {
     e.preventDefault();
     const muni = ($muni?.value || '').trim();

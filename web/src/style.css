@@ -798,13 +798,31 @@ body:not(.sales-mode) .sidebar .sales-subject-group { display: none; }
 #sales-search[data-mode="province"] .mode-area,
 #sales-search[data-mode="area"] .mode-muni,
 #sales-search[data-mode="area"] .mode-prov { display: none; }
-/* Drawn area: the draw buttons share one row. */
-.sales-area-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
-.sales-area-tools button { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
+/* Drawn area: the four draw buttons share one short row (Jason,
+   2026-12-17), sized like the Search / Save / Clear row. */
+.sales-area-tools { display: flex; flex-wrap: nowrap; gap: 4px; margin: 4px 0; }
+.controls .sales-area-tools button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 4px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+/* Collapsible groups (lib/salesGroupCollapse.js): a folded group shows only
+   its title. !important because the rows' own display rules vary. */
+.sales-group-toggle { cursor: pointer; user-select: none; }
+.sales-group-toggle:focus-visible { outline: 2px solid var(--ui-focus, #3867d6); outline-offset: 2px; }
+.sales-group-caret { display: inline-block; width: 1em; margin-right: -4px; color: var(--color-neutral-600, #52525b); }
+.sales-group.is-collapsed > :not(.sales-group-title) { display: none !important; }
+.sales-group.is-collapsed > .sales-group-title { margin-bottom: 0; }
 /* Sales history of one property: municipality, roll, Search on one row. */
-.sales-history-quick-form { display: flex; gap: 4px; align-items: center; }
-.sales-history-quick-form input { min-width: 0; flex: 1 1 0; }
+.sales-history-quick-form { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* A narrow sidebar puts Search and Clear on a second line. */
+.sales-history-quick-form input { min-width: 72px; flex: 1 1 0; }
 .sales-history-quick-form button { flex: 0 0 auto; }
+.controls .sales-history-quick-form button.danger { padding-left: 10px; padding-right: 10px; }
 .sidebar .mode-pill-row.sales-search-mode { margin: 6px 0; }
 .sales-prov-saved-row { margin-top: 0; }
 .sales-prov-saved-row select { font-size: 12.5px; }
@@ -3140,8 +3158,12 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
    entirely. The 3px is half the row's 6px gap. */
 .sidebar .charts-row { margin: 8px 0 4px; }
 .sidebar .charts-row #charts-open {
-  width: 100%;
+  /* Half width and the short row height (Jason, 2026-12-17). */
+  width: 50%;
   min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12.5px;
   /* Blue, by request (Jason, 2026-09-05). Every other control on this
      panel is a filter in white or a commit in the brand black; Charts
      is neither — it opens a second tab — and in white it read as one
@@ -6471,16 +6493,24 @@ body.sales-mode .sidebar .export-row > select.export-scope {
    municipality is selected, and the ID selector above outranks the
    shared `.parcel-list-modal-btn:disabled` fill — without it a dead
    button would keep sitting there looking green and clickable. */
-.controls button#sales-db-load {
+.controls button#sales-db-load,
+.controls button#sales-prov-search,
+.controls button#sales-area-search,
+.controls button#sales-history-quick-go {
   background: #166534;
   border-color: #166534;
   color: #fff;
 }
-.controls button#sales-db-load:hover:not(:disabled) {
+.controls button#sales-db-load:hover:not(:disabled),
+.controls button#sales-prov-search:hover:not(:disabled),
+.controls button#sales-area-search:hover:not(:disabled),
+.controls button#sales-history-quick-go:hover:not(:disabled) {
   background: #14532d;
   border-color: #14532d;
 }
-.controls button#sales-db-load:disabled {
+.controls button#sales-db-load:disabled,
+.controls button#sales-prov-search:disabled,
+.controls button#sales-area-search:disabled {
   background: #e7ebe7;
   color: #8b958f;
   border-color: var(--ui-line);

@@ -62,28 +62,28 @@ test('an entry without a usable muni_no is skipped, not stored as NaN', () => {
 
 test('muni_no 0 survives — it is a number, not an absence', () => {
   assert.equal(muniNumberIndex({ munis: { 'ZERO (RM)': { muni_no: 0 } } }).get('ZERO (RM)'), 0);
-  assert.equal(muniOptionLabel('ZERO (RM)', muniNumberIndex({ munis: { 'ZERO (RM)': { muni_no: 0 } } })), 'ZERO (RM) - 0');
+  assert.equal(muniOptionLabel('ZERO (RM)', muniNumberIndex({ munis: { 'ZERO (RM)': { muni_no: 0 } } })), 'Zero (RM) - 0');
 });
 
 test('the label appends the number: "ARBORG (TOWN) - 300"', () => {
-  assert.equal(muniOptionLabel('ARBORG (TOWN)', muniNumberIndex(MANIFEST)), 'ARBORG (TOWN) - 300');
+  assert.equal(muniOptionLabel('ARBORG (TOWN)', muniNumberIndex(MANIFEST)), 'Arborg (Town) - 300');
 });
 
 test('the name leads, so the select type-ahead still matches on it', () => {
   // Typing "ARB" in a focused <select> jumps to the first option whose text
   // STARTS with it; a leading number would break that and the sort order.
-  assert.ok(muniOptionLabel('ARBORG (TOWN)', muniNumberIndex(MANIFEST)).startsWith('ARBORG (TOWN)'));
+  assert.ok(muniOptionLabel('ARBORG (TOWN)', muniNumberIndex(MANIFEST)).startsWith('Arborg (Town)'));
 });
 
 test('an unknown municipality reads as its bare name', () => {
   const numbers = muniNumberIndex(MANIFEST);
-  assert.equal(muniOptionLabel('SOMEWHERE (RM)', numbers), 'SOMEWHERE (RM)');
+  assert.equal(muniOptionLabel('SOMEWHERE (RM)', numbers), 'Somewhere (RM)');
 });
 
 test('no numbers at all (manifest never landed) reads as bare names', () => {
-  assert.equal(muniOptionLabel('ARBORG (TOWN)', new Map()), 'ARBORG (TOWN)');
-  assert.equal(muniOptionLabel('ARBORG (TOWN)', null), 'ARBORG (TOWN)');
-  assert.equal(muniOptionLabel('ARBORG (TOWN)'), 'ARBORG (TOWN)');
+  assert.equal(muniOptionLabel('ARBORG (TOWN)', new Map()), 'Arborg (Town)');
+  assert.equal(muniOptionLabel('ARBORG (TOWN)', null), 'Arborg (Town)');
+  assert.equal(muniOptionLabel('ARBORG (TOWN)'), 'Arborg (Town)');
 });
 
 console.log('the shared name-and-number formatter');
@@ -91,7 +91,7 @@ console.log('the shared name-and-number formatter');
 test('the Sales tab formats straight from its own muni_no', () => {
   // The sales manifest is keyed BY number, so there is no lookup — but the
   // result has to be character-for-character what the picker shows.
-  assert.equal(formatMuniWithNumber('ARBORG (TOWN)', '300'), 'ARBORG (TOWN) - 300');
+  assert.equal(formatMuniWithNumber('ARBORG (TOWN)', '300'), 'Arborg (Town) - 300');
   assert.equal(
     formatMuniWithNumber('ARBORG (TOWN)', '300'),
     muniOptionLabel('ARBORG (TOWN)', muniNumberIndex(MANIFEST)),

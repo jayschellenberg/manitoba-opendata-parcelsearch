@@ -17,6 +17,7 @@
 
 import { getManifest, listShardKeys, buildCsvFor } from './salesStore.js';
 import { muniNosTouchingShapes, includeShapes, describeShapes } from './areaMunis.js';
+import { properMuniName } from './muniLabel.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -101,7 +102,7 @@ export function initSalesAreaPanel({
     const sales = munis.reduce((s, no) => s + (info.byNo.get(no)?.sales || 0), 0);
     const names = munis.map((no) => {
       const m = info.byNo.get(no) || {};
-      return m.list_name || m.municipality || `Muni ${no}`;
+      return properMuniName(m.list_name || m.municipality) || `Muni ${no}`;
     });
     const named = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3} more`;
     $search.disabled = munis.length === 0;

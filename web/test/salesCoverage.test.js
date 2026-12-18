@@ -50,7 +50,7 @@ import {
   assert.equal(cov.rows.length, 4);
   // Sorted by place-first label, so BRANDON < DAUPHIN < HEADINGLEY < PINAWA.
   assert.deepEqual(cov.rows.map((r) => r.no), ['500', '411', '208', '702']);
-  assert.equal(cov.rows[0].label, 'BRANDON (CITY)');
+  assert.equal(cov.rows[0].label, 'Brandon (City)');
   assert.equal(cov.rows[3].status, 'never');
   assert.equal(cov.rows[3].sales, null);
 
@@ -80,10 +80,10 @@ import {
   // No list_name falls back to the municipality name, which sorts by its
   // prefix — so "CITY OF SELKIRK" lands before "GIMLI (RM)". Same accepted
   // behaviour as the muni picker's fallback labels.
-  assert.equal(cov.rows[0].label, 'CITY OF SELKIRK');
+  assert.equal(cov.rows[0].label, 'City of Selkirk');
   assert.equal(cov.rows[0].lastScraped, null);
   assert.equal(statusLabel(cov.rows[0]), 'scraped');
-  assert.equal(cov.rows[1].label, 'GIMLI (RM)');
+  assert.equal(cov.rows[1].label, 'Gimli (RM)');
   assert.equal(cov.rows[1].status, 'done');
   assert.equal(cov.rows[1].lastScraped, '2026-08-10');
 

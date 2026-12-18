@@ -19,8 +19,49 @@
  * Pure (no DOM) so node can exercise it.
  */
 
+// The type in brackets, as it reads in a list (Jason, 2026-12-17:
+// "Niverville (Town) and Tache (RM) and Rhineland (Mun)").
+const MUNI_TYPES = {
+  RM: 'RM', LGD: 'LGD', MUNICIPALITY: 'Mun', TOWN: 'Town', CITY: 'City',
+  VILLAGE: 'Village',
+};
+const SMALL_WORDS = new Set(['and', 'of', 'the', 'la', 'de', 'du', 'des', 'le']);
+
+function capitalWord(w, first) {
+  const lower = w.toLowerCase();
+  if (!first && SMALL_WORDS.has(lower)) return lower;
+  // McCreary; letters after an apostrophe, hyphen, slash or full stop start
+  // anew (Dallas/Red Rose, Ellice-Archie).
+  return lower
+    .replace(/(^|[-'./’])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase())
+    .replace(/^Mc(\p{L})/u, (_, ch) => `Mc${ch.toUpperCase()}`);
+}
+
 /**
- * Name and number as one string, number last: "ARBORG (TOWN) - 300".
+ * A municipality name in proper case for display: "NIVERVILLE (TOWN)" →
+ * "Niverville (Town)", "RHINELAND (MUNICIPALITY)" → "Rhineland (Mun)",
+ * "PORTAGE LA PRAIRIE (CITY)" → "Portage la Prairie (City)". A name that
+ * already has lower-case letters is left as given. Display only: every
+ * lookup still keys on the upper-case name or the number.
+ *
+ * @param {string} name
+ */
+export function properMuniName(name) {
+  const raw = String(name ?? '').trim();
+  if (!raw || /\p{Ll}/u.test(raw)) return raw;
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(raw);
+  const base = m ? m[1] : raw;
+  const words = base.split(/\s+/).filter(Boolean);
+  const nice = words.map((w, i) => capitalWord(w, i === 0)).join(' ');
+  if (!m) return nice;
+  const type = m[2].trim();
+  const t = MUNI_TYPES[type.toUpperCase()]
+    ?? type.split(/\s+/).map((w) => capitalWord(w, true)).join(' ');
+  return `${nice} (${t})`;
+}
+
+/**
+ * Name and number as one string, number last: "Arborg (Town) - 300".
  *
  * Appended, not prefixed. The name is what both lists are sorted by, what
  * the user is scanning for, and — in the <select> — what the browser's own
@@ -34,7 +75,7 @@
  * @param {number|string|null|undefined} number
  */
 export function formatMuniWithNumber(name, number) {
-  const label = String(name ?? '');
+  const label = properMuniName(name);
   if (number == null || number === '') return label;
   const no = Number(number);
   if (!Number.isFinite(no)) return label;
