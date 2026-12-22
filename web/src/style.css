@@ -2823,6 +2823,14 @@ body.sales-mode .sidebar .sales-filters-preload-hint { display: none; }
   white-space: nowrap;
 }
 .sidebar .sale-price-row > .field { flex: 1 1 0; min-width: 0; }
+.sidebar .sale-price-around { gap: 4px; }
+.sidebar .sale-price-around input { width: 100%; padding: 6px 6px; font-size: 12px; }
+.sidebar .sale-price-around .date-preset-btn { flex: 0 0 auto; }
+.sidebar .sale-price-around .date-preset-btn.active {
+  color: #fff;
+  background: var(--ui-brand, #121613);
+  border-color: var(--ui-brand, #121613);
+}
 /* Two labelled controls sharing one row — Parcels + N1. Equal flex basis
    rather than content width, so the halves stay 50/50 whatever the labels
    say and the two dropdowns line up with the Min/Max inputs above them. */

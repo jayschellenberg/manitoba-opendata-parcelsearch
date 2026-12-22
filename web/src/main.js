@@ -20,6 +20,7 @@ import { expandHistory, historySvg, historySummary, valueInYear, rollYear } from
 import { initParcelListImport } from './lib/parcelListImport.js';
 import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { initSalesDbPanel } from './lib/salesDbPanel.js';
+import { initPricePick } from './lib/pricePick.js';
 import { initSalesHistory, initSalesHistoryQuick } from './salesHistoryDialog.js';
 import { initSalesGroupCollapse } from './lib/salesGroupCollapse.js';
 import { saleCategoryOf, colorForCategory, categoryLegendRows } from './lib/saleCategoryColors.js';
@@ -6069,7 +6070,7 @@ function flashDateInputs() {
     el.classList.add('just-set');
   }
 }
-for (const btn of document.querySelectorAll('.date-preset-btn')) {
+for (const btn of document.querySelectorAll('.date-presets .date-preset-btn')) {
   btn.addEventListener('click', () => {
     const monthsBack = parseInt(btn.dataset.months || '0', 10);
     const clear = btn.dataset.clear === '1';
@@ -6084,6 +6085,14 @@ for (const el of [$saleDateFrom, $saleDateTo]) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+// One sale price -> Min / Max. lib/pricePick.js.
+const syncPricePick = initPricePick({
+  price: document.getElementById('sales-price-around'),
+  low: $salesPriceLow,
+  high: $salesPriceHigh,
+  buttons: document.querySelectorAll('[data-price-pct]'),
+});
 
 // Size filter is permanently in acres — the Acres/Sq Ft pill was
 // removed at the user's request. The Lo Ac / Hi Ac inputs are
@@ -7313,6 +7322,7 @@ async function runSearch() {
   if ($salesPpaHigh)  $salesPpaHigh.value = '';
   if ($salesPriceLow)  $salesPriceLow.value = '';
   if ($salesPriceHigh) $salesPriceHigh.value = '';
+  syncPricePick();
   // Multi-selects: untick everything so the filters go back to "any"
   // rather than carrying over the last upload's picks. Zoning also
   // drops its options — they described the previous result set.

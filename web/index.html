@@ -941,7 +941,7 @@
                  range is the load WINDOW, so without it Search reads the full
                  history. The Search button backs this with a confirm. -->
             <p class="sales-db-daterange-hint needs-db mode-muni" id="sales-db-daterange-hint" hidden>
-              No date range set — Search will load the full sales history.
+              No date range or sale price set — Search will load the full sales history.
             </p>
 
             <!-- Sale type narrows the load the same way the date range does:
@@ -974,8 +974,20 @@
               </span>
               <span class="field sale-price-high-field">
                 <input id="sales-price-high" type="number" min="0" step="1000" placeholder="Max $" />
-                <span class="tip">Total sale price bounds (the Consideration from the uploaded CSV). For a multi-parcel sale this is the whole transaction, so the entire sale passes or fails together. Sales with no readable price drop out while either bound is set; empty = no limit on that side. Set before a database Search, it also limits which sales are loaded, like the date range — widen it afterwards and search again to bring the rest in.</span>
+                <span class="tip">Searches the sales database by total sale price: only sales inside the range are loaded, in the municipalities, province or drawn area picked above. Leave either box empty for no limit on that side. A multi-parcel sale is tested on its whole price. Sales with no recorded price are left out while either box is filled. Narrowing the range afterwards updates the table right away; widening it needs another Search. It also filters an uploaded CSV.</span>
               </span>
+            </div>
+            <!-- One price instead of a range: fills Min and Max above, which
+                 stay the source of truth (lib/pricePick.js, 2026-12-22). -->
+            <div class="sale-price-row sale-price-around" role="group" aria-label="Search around one sale price">
+              <span class="sale-price-prefix">or Around:</span>
+              <span class="field">
+                <input id="sales-price-around" type="text" inputmode="decimal" autocomplete="off" placeholder="$ price" aria-label="One sale price"
+                       title="Type one sale price, then pick how close a match you want. It fills Min and Max above." />
+              </span>
+              <button type="button" class="date-preset-btn" data-price-pct="0" aria-pressed="false" title="Only sales at exactly this price">Exact</button>
+              <button type="button" class="date-preset-btn" data-price-pct="5" aria-pressed="false" title="Sales from 5% below to 5% above this price">±5%</button>
+              <button type="button" class="date-preset-btn" data-price-pct="10" aria-pressed="false" title="Sales from 10% below to 10% above this price">±10%</button>
             </div>
 
                 <!-- Checked by default (Jason, 2026-09-22): nominal transfers

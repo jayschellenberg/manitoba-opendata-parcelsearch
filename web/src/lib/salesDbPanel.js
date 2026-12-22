@@ -313,22 +313,27 @@ export function initSalesDbPanel({
   // not seconds. Not a block — an appraiser may genuinely want it.
   const BIG_LOAD_SALES = 25000;
 
-  function updateSelCount() {
+  function renderSelCount(eff = effectiveSelection()) {
     if (!$selcount) return;
-    const eff = effectiveSelection();
     const extra = eff.size - picked.size;
     const sales = muniIndex.reduce((s, m) => s + (eff.has(m.no) ? (m.sales || 0) : 0), 0);
     $selcount.textContent = eff.size
       ? `${picked.size} selected${extra ? ` + ${extra} adjacent` : ''} · ${fmt(sales)} sales before filtering`
       : 'None selected';
-    // The warning names the two filters that actually shrink the load, since
+    // The warning names the filters that actually shrink the load, since
     // "this is big" without a remedy is just nagging.
     const { from, to } = dateWindow();
-    const wide = sales >= BIG_LOAD_SALES && !types().length && !(from || to);
+    const wide = sales >= BIG_LOAD_SALES && !types().length && !(from || to) && !hasPrice();
     $selcount.classList.toggle('is-warning', wide);
     if (wide) {
-      $selcount.textContent += ' — large load; set a date range or sale type to speed it up';
+      $selcount.textContent += ' — large load; set a date range, sale price or sale type to speed it up';
     }
+  }
+
+  function updateSelCount() {
+    if (!$selcount) return;
+    const eff = effectiveSelection();
+    renderSelCount(eff);
     onSelectionChange?.(eff, picked);
     updateLoadEnabled();
     updateStaleness();
@@ -418,25 +423,38 @@ export function initSalesDbPanel({
     };
     return { min: num(w.min), max: num(w.max) };
   }
+  // A price range limits the load just as dates do, so it also silences the
+  // full-history hint and confirm (Jason, 2026-12-22).
+  function hasPrice() {
+    const { min, max } = priceWindow();
+    return min !== null || max !== null;
+  }
   function updateLoadEnabled() {
     const { from, to } = dateWindow();
-    const hasWindow = Boolean(from || to);
+    const hasWindow = Boolean(from || to) || hasPrice();
     if ($rangeHint) $rangeHint.hidden = hasWindow;
     if (!$load) return;
     const hasMunis = effectiveSelection().size > 0;
     $load.disabled = !hasMunis;
     $load.title = !hasMunis ? 'Pick at least one municipality'
-      : !hasWindow ? 'No date range set — searching loads the full history and can take a long time'
-      : 'Search the selected municipalities for the chosen date range';
+      : !hasWindow ? 'No date range or sale price set — searching loads the full history and can take a long time'
+      : 'Search the selected municipalities for the chosen dates and sale price';
   }
   // The date inputs are main.js's, so watch them rather than
   // polling; both the presets and hand-typed dates fire 'input'.
   for (const id of ['sale-date-from', 'sale-date-to']) {
-    document.getElementById(id)?.addEventListener('input', updateLoadEnabled);
+    document.getElementById(id)?.addEventListener('input', () => {
+      renderSelCount();
+      updateLoadEnabled();
+    });
   }
   // The Sale Price pair narrows the load too, so widening it is stale.
   for (const id of ['sales-price-low', 'sales-price-high']) {
-    document.getElementById(id)?.addEventListener('input', updateStaleness);
+    document.getElementById(id)?.addEventListener('input', () => {
+      renderSelCount();
+      updateLoadEnabled();
+      updateStaleness();
+    });
   }
 
   /** Rebuild the region groups. Cheap enough to redraw wholesale — 186 rows. */
@@ -649,10 +667,10 @@ export function initSalesDbPanel({
     // the slow part (parcel-geometry fetches per sale) only shows itself
     // after the click, so the warning has to come before it.
     const win = dateWindow();
-    if (!win.from && !win.to) {
-      const ok = window.confirm('Are you sure? No date range is set, so this will '
+    if (!win.from && !win.to && !hasPrice()) {
+      const ok = window.confirm('Are you sure? No date range or sale price is set, so this will '
         + 'load the full sales history for the selection and can take a long time. '
-        + 'Cancel and set a date range to speed it up.');
+        + 'Cancel and set a date range or sale price to speed it up.');
       if (!ok) return;
     }
     // The search is now committed, so the previous result set stops being the
