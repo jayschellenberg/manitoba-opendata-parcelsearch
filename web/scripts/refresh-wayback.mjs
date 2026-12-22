@@ -2,15 +2,16 @@
 /*
  * refresh-wayback.mjs — keep the curated Esri Wayback date list current.
  *
- * Esri only publishes a Wayback release when World Imagery changes
- * SOMEWHERE globally, so the app can't show all ~195 releases (most look
- * identical here). Instead lib/wayback.js carries a hand-curated list of
- * just the dates where imagery changed over Manitoba. This script
- * regenerates that list automatically:
+ * lib/wayback.js lists one Wayback release per calendar year: the last
+ * release of each year in which imagery changed over Manitoba. Releases are
+ * cumulative, so that one entry carries the year's earlier updates too.
+ * This script regenerates the list:
  *
- *   1. Fetch Esri's waybackconfig.json (release number -> date + tile URL).
+ *   1. Fetch Esri's waybackconfig.json (release number -> date + URLs).
  *   2. Sample a spread of tiles across the appraisal region (southern +
- *      central MB — the extent Jason curated from).
+ *      central MB), at a close-up zoom AND a zoomed-out one. They are
+ *      separate imagery: the zoomed-out mosaic last changed in Nov 2022,
+ *      and sampling only that hid every later update until Dec 2026.
  *   3. For each tile, walk the releases newest->oldest and resolve each to
  *      its "canonical" release (a Wayback tile request 301-redirects to the
  *      release that actually introduced that tile's imagery; the redirect
@@ -18,9 +19,8 @@
  *      unprocessed release, then jumping to the release just older than it,
  *      finds every distinct imagery version at that tile in a handful of
  *      requests.
- *   4. Union the canonical releases across all tiles -> the set of MB
- *      change-dates. Rewrite WAYBACK_VERSIONS in lib/wayback.js (newest
- *      first).
+ *   4. Union the change dates into years, add the years already listed, and
+ *      point each year at its last release. Rewrite WAYBACK_VERSIONS.
  *
  * Modes:
  *   node refresh-wayback.mjs           # rewrite lib/wayback.js in place
@@ -40,9 +40,9 @@ const CONFIG_URL =
 const TILE_BASE =
   'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile';
 
-// Zoom to sample at. High enough to catch town/city-scale captures, low
-// enough that a handful of points cover the region.
-const SAMPLE_ZOOM = 11;
+// Zooms to sample at. 16 is the close-up photography used to look at a
+// property; 11 is the zoomed-out satellite mosaic. Do not drop the 16.
+export const SAMPLE_ZOOMS = [16, 11];
 
 // Sample points across the southern + central Manitoba appraisal region.
 // A grid (for coverage) plus a few city anchors (populated areas change
@@ -71,24 +71,28 @@ export const MB_SAMPLE_POINTS = (() => {
   return pts;
 })();
 
-/** Parse the {date, release} pairs out of a WAYBACK_VERSIONS array literal. */
+/** Parse the {date, release, meta} rows out of a WAYBACK_VERSIONS literal. */
 export function parseVersionsLiteral(literal) {
   const out = [];
-  const re = /date:\s*'(\d{4}-\d{2}-\d{2})',\s*release:\s*(\d+)/g;
+  const re = /date:\s*'(\d{4}-\d{2}-\d{2})',\s*release:\s*(\d+)(?:,\s*meta:\s*'(\w+)')?/g;
   let m;
-  while ((m = re.exec(literal))) out.push({ date: m[1], release: Number(m[2]) });
+  while ((m = re.exec(literal))) {
+    out.push({ date: m[1], release: Number(m[2]), ...(m[3] ? { meta: m[3] } : {}) });
+  }
   return out;
 }
 
-/** Merge detected + existing versions: union by date (existing release
- *  wins for a shared date), sorted newest first. Never drops a date. */
-export function mergeVersions(existing, detected) {
-  const byDate = new Map();
-  for (const v of detected) byDate.set(v.date, v.release);
-  for (const v of existing) byDate.set(v.date, v.release); // existing wins
-  return [...byDate.entries()]
-    .map(([date, release]) => ({ date, release }))
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+/** One entry per year, newest first: the last release of every year that is
+ *  already listed or has a detected Manitoba change. Never drops a year; a
+ *  listed year missing from Esri's releases keeps its existing entry. */
+export function yearlyVersions(existing, detected, releasesDesc) {
+  const byYear = new Map();
+  for (const v of [...existing, ...detected]) {
+    const year = v.date.slice(0, 4);
+    if (byYear.has(year)) continue;
+    byYear.set(year, releasesDesc.find((r) => r.date.startsWith(year)) || v);
+  }
+  return [...byYear.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 /** Web-Mercator slippy tile for a lng/lat at a zoom. */
@@ -107,7 +111,9 @@ export function parseReleases(config) {
   const out = [];
   for (const [release, v] of Object.entries(config)) {
     const m = /Wayback (\d{4}-\d{2}-\d{2})/.exec(v?.itemTitle || '');
-    if (m) out.push({ release: Number(release), date: m[1] });
+    if (!m) continue;
+    const meta = /World_Imagery_Metadata_(\w+)\//.exec(v.metadataLayerUrl || '');
+    out.push({ release: Number(release), date: m[1], ...(meta ? { meta: meta[1] } : {}) });
   }
   out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   return out;
@@ -116,7 +122,7 @@ export function parseReleases(config) {
 /** Render the WAYBACK_VERSIONS array literal (2-space indent, newest first). */
 export function formatVersionsLiteral(versions) {
   const rows = versions
-    .map((v) => `  { date: '${v.date}', release: ${v.release} },`)
+    .map((v) => `  { date: '${v.date}', release: ${v.release}${v.meta ? `, meta: '${v.meta}'` : ''} },`)
     .join('\n');
   return `export const WAYBACK_VERSIONS = [\n${rows}\n];`;
 }
@@ -188,13 +194,15 @@ export async function detectMbVersions(deps = {}) {
 
   // Unique sample tiles.
   const tileKeys = new Map();
-  for (const [lng, lat] of MB_SAMPLE_POINTS) {
-    const t = lngLatToTile(lng, lat, SAMPLE_ZOOM);
-    tileKeys.set(`${t.z}/${t.x}/${t.y}`, t);
+  for (const zoom of SAMPLE_ZOOMS) {
+    for (const [lng, lat] of MB_SAMPLE_POINTS) {
+      const t = lngLatToTile(lng, lat, zoom);
+      tileKeys.set(`${t.z}/${t.x}/${t.y}`, t);
+    }
   }
   const tiles = [...tileKeys.values()];
 
-  const perTile = await pool(tiles, 6, (t) => versionsAtTile(t, releasesDesc, fetchImpl));
+  const perTile = await pool(tiles, 10, (t) => versionsAtTile(t, releasesDesc, fetchImpl));
 
   // Union canonical releases, then dedupe by date (keep the first release
   // seen for a date) and sort newest first.
@@ -217,7 +225,8 @@ async function main() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const libPath = path.resolve(here, '../src/lib/wayback.js');
 
-  const source = await readFile(libPath, 'utf8');
+  // Dropbox / git may leave CRLF; work in LF so comparisons are stable.
+  const source = (await readFile(libPath, 'utf8')).replace(/\r\n/g, '\n');
   const currentMatch = /export const WAYBACK_VERSIONS = \[[\s\S]*?\];/.exec(source);
   if (!currentMatch) {
     console.error('Could not find WAYBACK_VERSIONS in', libPath);
@@ -225,31 +234,30 @@ async function main() {
   }
 
   const existing = parseVersionsLiteral(currentMatch[0]);
-  console.log(`Sampling ${MB_SAMPLE_POINTS.length} MB points at z${SAMPLE_ZOOM}…`);
-  const detected = await detectMbVersions();
-  console.log(`Detected ${detected.length} MB imagery dates:`);
-  for (const v of detected) console.log(`  ${v.date}  (release ${v.release})`);
+  const config = await (await fetch(CONFIG_URL)).json();
+  const releasesDesc = parseReleases(config);
+  if (releasesDesc.length === 0) throw new Error('No releases in waybackconfig.json');
 
-  // Union — only ever ADD dates, never remove a curated one.
-  const merged = mergeVersions(existing, detected);
-  const added = merged.filter((m) => !existing.some((e) => e.date === m.date));
+  console.log(`Sampling ${MB_SAMPLE_POINTS.length} MB points at z${SAMPLE_ZOOMS.join(' and z')}…`);
+  const detected = await detectMbVersions({ config });
+  console.log(`Detected ${detected.length} MB imagery change dates: ${detected.map((v) => v.date).join(', ')}`);
 
-  if (added.length === 0) {
-    console.log('lib/wayback.js already covers every detected MB date — no change.');
-    process.exit(0);
+  const next = yearlyVersions(existing, detected, releasesDesc);
+  const literal = formatVersionsLiteral(next);
+  if (literal === formatVersionsLiteral(existing)) {
+    console.log('lib/wayback.js is current: no change.');
+    return;
   }
 
-  console.log(`New date(s) to add: ${added.map((a) => a.date).join(', ')}`);
-
+  console.log(`Years: ${next.map((v) => `${v.date.slice(0, 4)} (${v.date})`).join(', ')}`);
   if (check) {
-    console.log('STALE: lib/wayback.js is missing detected MB date(s).');
-    process.exit(3);
+    console.log('STALE: lib/wayback.js is behind.');
+    process.exitCode = 3;
+    return;
   }
 
-  const updated = source.replace(currentMatch[0], formatVersionsLiteral(merged));
-  await writeFile(libPath, updated);
-  console.log(`Updated lib/wayback.js (+${added.length} date(s)).`);
-  process.exit(0);
+  await writeFile(libPath, source.replace(currentMatch[0], literal));
+  console.log('Updated lib/wayback.js.');
 }
 
 // Only run when invoked directly (not when imported by tests).

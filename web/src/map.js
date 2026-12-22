@@ -71,7 +71,9 @@ import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
 import { asOfLabelPoints } from './lib/historicalHighlight.js';
 import { dimensionLabelFeatures, dimsSideFilter, DIMS_MIN_ZOOM } from './lib/parcelDimensions.js';
 import { zoningBylawText, devPlanBylawText } from './lib/amendment.js';
-import { WAYBACK_VERSIONS, waybackTileUrl } from './lib/wayback.js';
+import {
+  WAYBACK_VERSIONS, waybackTileUrl, waybackPhotoDateUrl, parseWaybackPhotoDate,
+} from './lib/wayback.js';
 import {
   currentAadt, currentAadtYear, withAnnualizedChange,
 } from './arcgis.js';
@@ -395,8 +397,8 @@ const BASEMAP_STYLE = {
     },
     // Esri Wayback historical imagery. Same imagery archive as
     // esri-imagery, but a specific dated snapshot. Tiles are swapped in
-    // place (RasterTileSource.setTiles) when the user picks a date, so
-    // the source stays put. Starts on the newest curated MB release.
+    // place (RasterTileSource.setTiles) when the user picks a year, so
+    // the source stays put. Starts on the newest listed release.
     'wayback': {
       type: 'raster',
       tiles: [waybackTileUrl(WAYBACK_VERSIONS[0].release)],
@@ -8956,8 +8958,8 @@ class BasemapMenuControl {
       { key: 'transportation', label: 'NRCan Transportation' },
       { key: 'elevation', label: 'NRCan Elevation' },
     ];
-    // Default Wayback release = newest curated MB date. Swapped by the
-    // date dropdown built below.
+    // Default Wayback release = newest listed year. Swapped by the year
+    // dropdown built below.
     this._waybackRelease = WAYBACK_VERSIONS[0].release;
 
     this._btn = document.createElement('button');
@@ -8990,22 +8992,23 @@ class BasemapMenuControl {
     }
     this._container.appendChild(this._list);
 
-    // Wayback date picker — shown only while the Historical (Wayback)
-    // basemap is active. A plain dropdown of the curated MB change-dates;
-    // picking one swaps the imagery tiles in place.
+    // Wayback year picker — shown only while the Historical (Wayback)
+    // basemap is active. Picking a year swaps the imagery tiles in place;
+    // the line under it says when the photo at the map centre was taken,
+    // which is often a year or more before the release.
     this._waybackWrap = document.createElement('div');
     this._waybackWrap.className = 'basemap-wayback';
     this._waybackWrap.hidden = true;
     const wbLabel = document.createElement('span');
     wbLabel.className = 'basemap-wayback-label';
-    wbLabel.textContent = 'Imagery date';
+    wbLabel.textContent = 'Imagery year';
     this._waybackSelect = document.createElement('select');
     this._waybackSelect.className = 'basemap-wayback-select';
-    this._waybackSelect.setAttribute('aria-label', 'Wayback imagery date');
+    this._waybackSelect.setAttribute('aria-label', 'Wayback imagery year');
     for (const v of WAYBACK_VERSIONS) {
       const opt = document.createElement('option');
       opt.value = String(v.release);
-      opt.textContent = v.date;
+      opt.textContent = v.date.slice(0, 4);
       this._waybackSelect.appendChild(opt);
     }
     this._waybackSelect.value = String(this._waybackRelease);
@@ -9018,8 +9021,12 @@ class BasemapMenuControl {
     });
     this._waybackWrap.appendChild(wbLabel);
     this._waybackWrap.appendChild(this._waybackSelect);
+    this._waybackPhoto = document.createElement('span');
+    this._waybackPhoto.className = 'basemap-wayback-photo';
+    this._waybackPhoto.setAttribute('aria-live', 'polite');
+    this._waybackWrap.appendChild(this._waybackPhoto);
     // Lives inside the menu popup (which opens on hover) so it can't be
-    // covered by the menu. The active date is always visible on the
+    // covered by the menu. The active year is always visible on the
     // trigger label; changing it happens here.
     this._list.appendChild(this._waybackWrap);
 
@@ -9087,9 +9094,43 @@ class BasemapMenuControl {
     const feature = this._yearFeatures.find((candidate) => booleanPointInPolygon(point, candidate));
     return feature?.properties?.year || null;
   }
-  _waybackDate() {
-    const v = WAYBACK_VERSIONS.find((x) => x.release === this._waybackRelease);
-    return v ? v.date : '';
+  _waybackVersion() {
+    return WAYBACK_VERSIONS.find((x) => x.release === this._waybackRelease) || WAYBACK_VERSIONS[0];
+  }
+  /** Look up when the photo at the map centre was taken, then re-render.
+   *  Keyed by the query URL: a render for the same view does not ask again,
+   *  and an answer for a view the user has left is dropped. */
+  _loadWaybackPhotoDate() {
+    const { lng, lat } = this._map.getCenter();
+    const url = waybackPhotoDateUrl(this._waybackVersion().meta, lng, lat, this._map.getZoom());
+    if (url === this._waybackPhotoUrl) return;
+    this._waybackPhotoUrl = url;
+    this._waybackPhotoAbort?.abort();
+    this._waybackPhotoDate = null;
+    if (!url) { this._waybackPhotoState = 'zoom'; return; }
+    this._waybackPhotoState = 'loading';
+    const abort = new AbortController();
+    this._waybackPhotoAbort = abort;
+    fetch(url, { signal: abort.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((json) => {
+        // ArcGIS reports failures as HTTP 200 with an error body.
+        if (json.error) throw new Error(json.error.message);
+        if (abort.signal.aborted) return;
+        this._waybackPhotoDate = parseWaybackPhotoDate(json);
+        this._waybackPhotoState = this._waybackPhotoDate ? 'ok' : 'none';
+        this._render();
+      })
+      .catch(() => {
+        if (abort.signal.aborted) return;
+        this._waybackPhotoState = 'error';
+        this._render();
+        // Forget the view so the next map move or menu change retries.
+        this._waybackPhotoUrl = undefined;
+      });
   }
   _render() {
     if (!this._map || !this._labelEl) return;
@@ -9097,13 +9138,28 @@ class BasemapMenuControl {
     const view = this._views.find((candidate) => candidate.key === key) || this._views[0];
     const localYear = key === 'mli' ? this._yearAtCenter() : null;
     let label = localYear ? `MLI Aerial - ${localYear}` : view.label;
-    if (key === 'wayback') label = `Wayback ${this._waybackDate()}`;
+    let waybackTitle = '';
+    if (key === 'wayback') {
+      this._loadWaybackPhotoDate();
+      const { date } = this._waybackVersion();
+      const photo = this._waybackPhotoDate;
+      label = `Wayback ${date.slice(0, 4)}${photo ? ` · photo ${photo}` : ''}`;
+      const photoText = {
+        ok: `Photo at map centre taken ${photo}`,
+        loading: 'Checking the photo date…',
+        zoom: 'Zoom in to see the photo date',
+        none: 'No photo date here at this zoom',
+        error: 'Photo date unavailable right now',
+      }[this._waybackPhotoState];
+      this._waybackPhoto.textContent = photoText;
+      waybackTitle = `Basemap: Esri Wayback historical imagery, released ${date}. ${photoText}.`;
+    }
     this._labelEl.textContent = label;
     this._btn.classList.toggle('active', key !== 'streets');
     this._btn.title = localYear
       ? `Basemap: MLI Aerial. Imagery at map centre was acquired in ${localYear}.`
       : key === 'wayback'
-        ? `Basemap: Esri Wayback historical imagery (${this._waybackDate()}).`
+        ? waybackTitle
         : `Basemap: ${view.label}`;
     this._btn.setAttribute('aria-label', `${this._btn.title} Open to choose another basemap.`);
     // Reveal the Wayback date picker only while that basemap is active.
@@ -9116,6 +9172,7 @@ class BasemapMenuControl {
   }
   onRemove() {
     clearTimeout(this._closeTimer);
+    this._waybackPhotoAbort?.abort();
     if (this._onDocClick) document.removeEventListener('click', this._onDocClick);
     if (this._onMoveEnd) this._map?.off('moveend', this._onMoveEnd);
     this._container.parentNode?.removeChild(this._container);

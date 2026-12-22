@@ -3614,7 +3614,7 @@ body.workspace-resizing iframe { pointer-events: none; }
   background: var(--ui-brand, #121613);
 }
 
-/* Wayback date picker — a small labelled dropdown at the bottom of the
+/* Wayback year picker — a small labelled dropdown at the bottom of the
    basemap popup, shown only while the Historical (Esri Wayback) basemap
    is active. Separated from the basemap list by a hairline. */
 .maplibregl-ctrl.basemap-menu .basemap-wayback {
@@ -3640,6 +3640,10 @@ body.workspace-resizing iframe { pointer-events: none; }
   background: #fff;
   color: var(--ui-ink, #151916);
   cursor: pointer;
+}
+.maplibregl-ctrl.basemap-menu .basemap-wayback-photo {
+  font-size: 11px;
+  color: var(--ui-ink-soft, #4d5752);
 }
 
 /* Distance / area measurement control. Shares the .basemap-toggle visual

@@ -17,7 +17,7 @@
 #      lineage from the weekly change shards)
 #   5. Commit + push the mb-parcel-history data repo -> capture new commit SHA
 #   6. App-repo updates -> commit + push -> Vercel redeploys production:
-#      (a) refresh the curated Esri Wayback historical-imagery date list for
+#      (a) refresh the Esri Wayback historical-imagery list (one per year) for
 #          Manitoba (web/scripts/refresh-wayback.mjs, best-effort -- a
 #          Wayback service outage warns but does not abort the publish),
 #      (b) repoint HISTORICAL_CDN (web/src/arcgis.js) to the new data SHA,
@@ -160,7 +160,7 @@ Log "mb-parcel-history HEAD = $sha"
 #    (a) refresh the Esri Wayback historical-imagery date list, (b) repoint
 #    the historical CDN pin, then (c) push whichever of the two changed.
 
-# 6a. Refresh the curated Manitoba Wayback dates (web/src/lib/wayback.js).
+# 6a. Refresh the Manitoba Wayback list, one release per year (web/src/lib/wayback.js).
 #     Best-effort: it hits Esri's live service, so a Wayback/service outage
 #     must NOT abort the parcel-history publish (the critical path). A
 #     failure warns via the alert channel and the pipeline continues.
