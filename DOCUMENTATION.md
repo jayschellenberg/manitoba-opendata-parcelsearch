@@ -1803,6 +1803,11 @@ and appears once:
   what the table shows cannot disagree. Narrowing either re-filters what is in
   memory; widening needs Search again, and the municipality side says so
   (`#sales-db-update`).
+- **or Around** (`#sales-price-around`, with Exact / ±5% / ±10%; since
+  2026-12-22) turns one price into a range by filling Min and Max, which stay
+  the only inputs a search reads. It empties when both are cleared. A price
+  counts as a limit like a date range does, so a municipality Search with a
+  price and no dates loads without the full-history warning.
 - **Sale type** (`#sales-db-type`) is a multi-select of the export's
   effective Sale Type Groups; none ticked = any. `buildCsvFor()` accepts one
   type or an array.
@@ -1823,6 +1828,7 @@ through `loadSalesDbPayload` in main.js:
 | `lib/salesProvincePanel.js` | whole-province mode: class at sale, property-type list, live count from the in-memory index, Search |
 | `lib/salesSearchForm.js` | the mode switch, saved searches and Clear search |
 | `lib/condoUnit.js` | the Condo units filter and Condo column: which rolls are condominium units |
+| `lib/pricePick.js` | the "or Around" price row; the Winnipeg app holds an identical copy, so change both |
 | `lib/salesAreaPanel.js` | Drawn area mode: draw buttons, the count line and Search (pure part: `lib/areaMunis.js`) |
 
 The shared controls belong to main.js, which passes `getDateWindow`,
@@ -1862,6 +1868,16 @@ Refine.
 - **Satellite** — **Esri World Imagery** (`server.arcgisonline.com/.../World_Imagery`,
   keyless, ~30–60 cm, current, province-wide) + transparent Esri
   transportation/reference label overlays. This is the standing aerial layer.
+- **Historical (Esri Wayback)** — past versions of World Imagery, one entry per
+  year from 2014 (`web/src/lib/wayback.js`), each the last release of that year
+  that changed imagery at the sampled Manitoba points. A release date is not a
+  photo date: a newer release can still show an older photo, so two years can
+  look identical at one property. The menu therefore shows the photo date at
+  the map centre, read from the release's Esri metadata service (slow for some
+  releases, 2016 above all). `web/scripts/refresh-wayback.mjs` rebuilds the
+  list, sampling close-up (z16) and zoomed-out (z11) tiles because Esri updates
+  them separately; sampling z11 alone is why the list once stopped at 2022.
+  `semiannual-publish-wrapper.ps1` runs it, best-effort.
 - **NRCan elevation** — the federal Canada Basemap Elevation light hillshade.
   MapLibre requests Web Mercator tile bounding boxes through the same-origin
   `/proxy/nrcan-elevation` rewrite; the ArcGIS service reprojects its native
