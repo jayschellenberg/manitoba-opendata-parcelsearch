@@ -5,6 +5,8 @@
  * Min and Max stay the source of truth, as the date boxes do for the date
  * presets: the search, the table filter, saved searches and shared links
  * read only those two. This is a quicker way to fill them.
+ *
+ * The Manitoba and Winnipeg apps each hold a copy; keep the two identical.
  */
 
 /** "$350,000" / "350000" -> 350000; anything else, or not above 0 -> null. */
