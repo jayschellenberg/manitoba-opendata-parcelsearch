@@ -75,7 +75,7 @@ export const ROLL_FRONTAGE_TOL_FT = 1;
 export const ROLL_FRONTAGE_MAX_SCALE = 0.02;
 
 /** WGS84 metres per degree of latitude / longitude at latitude `latDeg`. */
-function metresPerDegree(latDeg) {
+export function metresPerDegree(latDeg) {
   const p = (latDeg * Math.PI) / 180;
   return {
     lat: 111132.92 - 559.82 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p),

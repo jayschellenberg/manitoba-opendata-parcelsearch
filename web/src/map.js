@@ -29,7 +29,6 @@ import { addLocateControl } from './lib/locateControl.js';
 import bbox from '@turf/bbox';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import turfArea from '@turf/area';
-import turfLength from '@turf/length';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { landCoverBreakdown, headlineCover, LAND_COVER_SOURCES } from './lib/landcover.js';
@@ -56,6 +55,8 @@ import {
   isShapeDrawing,
 } from './drawShapes.js';
 import { isMeasuring, setMeasuring } from './lib/measuring.js';
+import { snapToFeatures, snappingModes, SNAP_VERTEX_PX } from './lib/parcelSnap.js';
+import { ellipsoidArea, pathMetres } from './lib/measuredShape.js';
 import {
   MUNI_PARCELS_LINE_STYLES,
   MUNI_PARCELS_FILL_STYLES,
@@ -1192,13 +1193,19 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
   // it disappears between clicks. A single set of unfiltered styles (one
   // per geometry kind) sidesteps the issue and keeps the visible shape
   // consistent across all draw modes.
+  const measureSnap = new MeasureSnap(map);
   const measureDraw = new MapboxDraw({
     displayControlsDefault: false,
     controls: {},
     styles: MEASURE_DRAW_STYLES,
+    modes: snappingModes(MapboxDraw.modes, {
+      snap: (e) => measureSnap.at(e.point),
+      project: (c) => map.project(c),
+      show: (hit) => measureSnap.show(hit),
+    }),
   });
   map.addControl(measureDraw);
-  map.addControl(new MeasureControl(measureDraw), 'top-right');
+  map.addControl(new MeasureControl(measureDraw, measureSnap), 'top-right');
   // Area-selection shape tools (radius / rectangle / polygon +
   // include/exclude). The buttons live in the TOPBAR next to
   // Hide/Expand Map; this binds them plus the map draw events.
@@ -9180,18 +9187,70 @@ class BasemapMenuControl {
   }
 }
 
+/** The outlines Measure snaps to: every layer that draws a parcel boundary.
+ *  Zoning, section and municipal lines are left out, or the pointer would
+ *  jump between a lot line and a district line running beside it. */
+const SNAP_LINE_LAYERS = [
+  'parcel-line', 'muni-parcels-line', 'kept-line', 'subject-line',
+  'historical-parcels-line', 'prior-outlines-line', 'sale-prior-outlines-line',
+];
+
+/** Finds the parcel corner or line under the pointer (lib/parcelSnap.js) and
+ *  marks it on the map before the click commits to it. Reads only what is
+ *  drawn, so it can never snap to a line the user cannot see. */
+class MeasureSnap {
+  constructor(map) {
+    this._map = map;
+    this.enabled = true;
+    this._shown = false;
+    const el = document.createElement('div');
+    el.className = 'measure-snap-marker';
+    this._el = el;
+    this._marker = new maplibregl.Marker({ element: el });
+  }
+  at(point) {
+    if (!this.enabled) return null;
+    const map = this._map;
+    const layers = SNAP_LINE_LAYERS.filter((id) => map.getLayer(id));
+    if (!layers.length) return null;
+    const r = SNAP_VERTEX_PX;
+    const hits = map.queryRenderedFeatures(
+      [[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers },
+    );
+    return snapToFeatures(point, hits.map((f) => {
+      const t = f._vectorTileFeature;
+      return { geometry: f.geometry, tile: t && { z: t._z, x: t._x, y: t._y } };
+    }), { project: (c) => map.project(c), unproject: (p) => map.unproject(p) });
+  }
+  show(hit) {
+    if (!hit) {
+      if (this._shown) this._marker.remove();
+      this._shown = false;
+      return;
+    }
+    this._el.classList.toggle('is-corner', hit.kind === 'corner');
+    this._marker.setLngLat([hit.lng, hit.lat]);
+    if (!this._shown) this._marker.addTo(this._map);
+    this._shown = true;
+  }
+}
+
 /**
  * Distance / area measurement control. Sits in the top-right gutter and
  * opens a small panel with two mode buttons and a live readout. Drawing
  * itself is delegated to mapbox-gl-draw (compatible with MapLibre after
  * the class-name patch at the top of this file); we just listen for its
- * events and recompute length (@turf/length) or area (@turf/area).
+ * events and recompute length or area (lib/measuredShape.js).
  *
  * UX:
  *   - Click "Measure" → panel opens.
  *   - Click "Distance" → cursor becomes crosshair, each map click adds a
  *     vertex, double-click finishes the line.
- *   - Click "Area" → same flow but draws a closed polygon.
+ *   - Click "Area" → same flow but draws a closed polygon; clicking the
+ *     first point also closes it.
+ *   - Points snap to the parcel corners and lines on screen (MeasureSnap),
+ *     with a marker on the spot before the click. "Snap to parcel lines"
+ *     turns it off.
  *   - Switching modes or clicking "Clear" wipes the current shape.
  *   - Hover tooltips stand down for as long as the panel is open (see
  *     isMeasuring) — they otherwise track the cursor straight over the
@@ -9203,8 +9262,9 @@ class BasemapMenuControl {
  * m² / hectares / sf / acres for area.
  */
 class MeasureControl {
-  constructor(draw) {
+  constructor(draw, snap) {
     this._draw = draw;
+    this._snap = snap;
     this._mode = null;
   }
   onAdd(map) {
@@ -9229,6 +9289,9 @@ class MeasureControl {
         <button type="button" data-mode="area">Area</button>
       </div>
       <div class="measure-readout" aria-live="polite">Pick a mode to start.</div>
+      <label class="measure-snap" title="Pulls each point onto the nearest parcel corner or line shown on the map. Turn on Assessment Parcels to snap to every lot in the municipality.">
+        <input type="checkbox" checked> Snap to parcel lines
+      </label>
       <div class="measure-actions">
         <button type="button" class="measure-clear">Clear</button>
         <button type="button" class="measure-done">Done</button>
@@ -9251,6 +9314,10 @@ class MeasureControl {
         this._draw.deleteAll();
         this._setReadout('Pick a mode to start.');
       }
+    });
+    this._panel.querySelector('.measure-snap input').addEventListener('change', (e) => {
+      this._snap.enabled = e.target.checked;
+      this._snap.show(null);
     });
     this._panel.querySelector('.measure-done').addEventListener('click', () => this._close());
 
@@ -9303,7 +9370,7 @@ class MeasureControl {
       this._setReadout('Click to add points. Double-click to finish.');
     } else if (mode === 'area') {
       this._draw.changeMode('draw_polygon');
-      this._setReadout('Click to add points. Double-click to close polygon.');
+      this._setReadout('Click to add points. Double-click, or click the first point, to close.');
     }
   }
   _setReadout(html) {
@@ -9319,8 +9386,8 @@ class MeasureControl {
       // Need at least 2 coordinates for a meaningful length.
       const coords = g.type === 'LineString' ? g.coordinates : (g.coordinates[0] || []);
       if (!coords || coords.length < 2) return;
-      const km = turfLength(f, { units: 'kilometers' });
-      const m  = km * 1000;
+      const m  = pathMetres(coords);
+      const km = m / 1000;
       const mi = km / 1.609344;
       const ft = m * 3.28084;
       this._setReadout(
@@ -9332,14 +9399,16 @@ class MeasureControl {
       // Polygon ring needs ≥3 vertices (4 with closure) to have non-zero area.
       const ring = g.type === 'Polygon' ? g.coordinates[0] : (g.coordinates[0]?.[0] || []);
       if (!ring || ring.length < 4) return;
-      const sqm   = turfArea(f);
+      const sqm   = ellipsoidArea(turfArea(f), ring);
       const ha    = sqm / 10000;
       const acres = sqm / 4046.8564224;
       const sqft  = sqm / 0.09290304;
+      const perimM = pathMetres(ring);
       this._setReadout(
         `<strong>Area</strong><br>` +
         `${fmtNum(sqm, 0)} m² &nbsp;(${fmtNum(ha, 4)} ha)<br>` +
-        `${fmtNum(sqft, 0)} sf &nbsp;(${fmtNum(acres, 3)} acres)`
+        `${fmtNum(sqft, 0)} sf &nbsp;(${fmtNum(acres, 3)} acres)<br>` +
+        `Perimeter: ${fmtNum(perimM * 3.28084, 0)} ft &nbsp;(${fmtNum(perimM, 1)} m)`
       );
     }
   }
