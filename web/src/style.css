@@ -3713,13 +3713,19 @@ body.measuring .mouse-pointer:not(.mode-draw_line_string, .mode-draw_polygon) .m
   pointer-events: none;
 }
 .measure-snap-marker.is-corner { border-radius: 0; }
+/* On the buttons' row, not its own: on a short map a taller panel ran past
+   the bottom edge and took Clear and Done with it. */
 .maplibregl-ctrl.measure-control .measure-snap {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 5px;
+  margin-right: 4px;
+  white-space: nowrap;
   cursor: pointer;
 }
+/* Clear and Done stay above the map credit where the two meet. */
+body.measuring .maplibregl-ctrl-top-right { z-index: 3; }
 .maplibregl-ctrl.measure-control .measure-snap input { margin: 0; }
 .maplibregl-ctrl.measure-control > button {
   width: auto;
@@ -3801,7 +3807,7 @@ body.shape-drawing .maplibregl-canvas {
   position: absolute;
   top: 33px;
   right: 0;
-  min-width: 220px;
+  min-width: 280px;
   padding: 8px 10px 10px;
   background: #fff;
   border-radius: 4px;

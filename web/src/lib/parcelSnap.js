@@ -1,6 +1,7 @@
 /*
  * Snapping for the Measure tool: pull the pointer onto a parcel corner or
- * lot line, the way the public Manitoba Assessment map does.
+ * lot line, the way the public Manitoba Assessment map does. The Winnipeg
+ * app holds the same file; fix both.
  *
  * Pure geometry plus thin wrappers around mapbox-gl-draw's modes. Nothing
  * here imports maplibre or draw, so it loads under node for the tests; map.js
@@ -152,6 +153,13 @@ export function snappingModes(modes, { snap, project, show }) {
     const closes = base === modes.draw_polygon;
     const click = function (state, e) {
       const hit = target(state, e, closes);
+      // The first point of a shape can only be a point. Right after Clear the
+      // old shape is still on the map for a frame or two, and the stock
+      // handler took a click on one of its corners for "finish".
+      if (!placedOf(state).length) {
+        return base.clickAnywhere.call(this, state,
+          hit ? eventAt(e, { lng: hit.lng, lat: hit.lat }) : e);
+      }
       if (!hit) return base.onClick.call(this, state, e);
       if (hit.closes) return base.clickOnVertex.call(this, state, e);
       // A double-click that slides a pixel along a line would otherwise add

@@ -9289,10 +9289,10 @@ class MeasureControl {
         <button type="button" data-mode="area">Area</button>
       </div>
       <div class="measure-readout" aria-live="polite">Pick a mode to start.</div>
+      <div class="measure-actions">
       <label class="measure-snap" title="Pulls each point onto the nearest parcel corner or line shown on the map. Turn on Assessment Parcels to snap to every lot in the municipality.">
         <input type="checkbox" checked> Snap to parcel lines
       </label>
-      <div class="measure-actions">
         <button type="button" class="measure-clear">Clear</button>
         <button type="button" class="measure-done">Done</button>
       </div>

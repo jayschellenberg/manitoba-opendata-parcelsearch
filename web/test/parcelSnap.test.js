@@ -56,6 +56,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
   const base = {
     onClick(s, e) { calls.push(['click', e.lngLat.lng, e.lngLat.lat]); },
     onMouseMove(s, e) { calls.push(['move', e.lngLat.lng, e.lngLat.lat]); },
+    clickAnywhere(s, e) { calls.push(['first', e.lngLat.lng, e.lngLat.lat]); },
     clickOnVertex() { calls.push(['finish']); },
     onStop() { calls.push(['stop']); },
   };
@@ -73,7 +74,8 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
   const e = ev(1.005, 0);
   m.draw_line_string.onMouseMove(state, e);
   m.draw_line_string.onClick(state, e);
-  assert.deepEqual(calls, [['move', 1, 0], ['click', 1, 0]]);
+  assert.deepEqual(calls, [['move', 1, 0], ['first', 1, 0]],
+    'the first click always places a point, whatever old shape is under it');
   assert.equal(e.lngLat.lng, 1.005, 'the shared event is not altered');
   assert.equal(shown.at(-1), hit);
 
