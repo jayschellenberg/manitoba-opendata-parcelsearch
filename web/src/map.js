@@ -56,7 +56,7 @@ import {
 } from './drawShapes.js';
 import { isMeasuring, setMeasuring } from './lib/measuring.js';
 import { snapToFeatures, snappingModes, SNAP_VERTEX_PX } from './lib/parcelSnap.js';
-import { ellipsoidArea, pathMetres } from './lib/measuredShape.js';
+import { ellipsoidArea, featureAcres, pathMetres } from './lib/measuredShape.js';
 import {
   MUNI_PARCELS_LINE_STYLES,
   MUNI_PARCELS_FILL_STYLES,
@@ -2684,7 +2684,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           // Two-dimensional interpolation: text-size scales by both
           // zoom AND parcel acreage (_acres is stamped on every
           // muni-parcels feature in arcgis.js's
-          // fetchAllParcelsInMunicipality, computed via @turf/area).
+          // fetchAllParcelsInMunicipality).
           // The outer interpolate is over zoom; at each zoom stop the
           // inner interpolate maps acreage to a px size. Net effect:
           //   - tiny urban lots (0.1 ac) get small labels at every
@@ -6560,7 +6560,7 @@ export function setHistoricalData(map, data = {}) {
   const set = (srcId, fc) => { const s = map.getSource(srcId); if (s) s.setData(fc || emptyFc()); };
   set('historical-parcels', data.parcels);
   set('historical-labels', data.parcels ? asOfLabelPoints(data.parcels, {
-    rollDisplay, civicAddress: civicAddressOrEmpty, acres: (f) => turfArea(f) / 4046.8564224,
+    rollDisplay, civicAddress: civicAddressOrEmpty, acres: featureAcres,
   }) : null);
   asOfLabelsLoaded = !!data.parcels;
   applyParcelLabelVisibility(map);

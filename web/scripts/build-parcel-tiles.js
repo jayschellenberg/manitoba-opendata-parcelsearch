@@ -34,7 +34,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import turfArea from '@turf/area';
+import { featureAcres } from '../src/lib/measuredShape.js';
 import { resolveParcelAcres } from '../src/lib/acres.js';
 import { rollDisplay, civicAddressOrEmpty } from '../src/lib/parcelLabelFields.js';
 import { polygonBboxMidpoint } from '../src/lib/polygonCentroid.js';
@@ -231,8 +231,8 @@ async function main() {
     const rollAcres = acresFromFrontageField(p.Frontage_or_Area);
     let geomAcres = null;
     try {
-      const sqm = turfArea(f);
-      if (Number.isFinite(sqm) && sqm > 0) geomAcres = sqm / 4046.8564224;
+      const ac = featureAcres(f);
+      if (Number.isFinite(ac) && ac > 0) geomAcres = ac;
     } catch { /* topology errors — leave geometry out of the decision */ }
     const resolved = resolveParcelAcres(rollAcres, geomAcres);
     if (resolved.acres != null) {

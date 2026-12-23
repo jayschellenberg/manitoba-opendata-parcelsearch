@@ -112,7 +112,7 @@ await test('Cache survives a roundtrip through the localStorage envelope', async
   let key = null;
   for (let i = 0; i < globalThis.localStorage.length; i++) {
     const k = globalThis.localStorage.key(i);
-    if (k && k.startsWith('mbpsCache.mb_muni_parcels_v5_STONEWALL')) { key = k; break; }
+    if (k && k.startsWith('mbpsCache.mb_muni_parcels_v6_STONEWALL')) { key = k; break; }
   }
   assert.ok(key, 'expected a cache entry for Stonewall parcels');
   const raw = globalThis.localStorage.getItem(key);

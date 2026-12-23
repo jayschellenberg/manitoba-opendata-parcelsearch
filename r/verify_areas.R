@@ -11,8 +11,9 @@
 #
 # Method: reads the archived source-of-record GeoPackages directly (no live
 #   network — deterministic). Computes GEODESIC area with s2 on EPSG:4326,
-#   mirroring the app's turf @turf/area (spherical) calc, so projection
-#   distortion is zero. CRITICAL per the source_crs lesson: the 2025 gpkg
+#   so projection distortion is zero. s2 is a SPHERE: about 0.34% small in
+#   Manitoba. The app has used the ellipsoid since 2026-12-23
+#   (web/src/lib/measuredShape.js), so expect that much between the two. CRITICAL per the source_crs lesson: the 2025 gpkg
 #   ships in EPSG:3857 (Web Mercator — native areas ~2.4x inflated); we
 #   reproject every file to 4326 first, so area is always correct.
 #
@@ -25,7 +26,7 @@
 #   Rscript r/verify_areas.R --tol 0.02      # set the "tight tolerance" (default 2%)
 
 suppressPackageStartupMessages({ library(sf); library(dplyr) })
-sf::sf_use_s2(TRUE)   # geodesic area — matches turf, no projection distortion
+sf::sf_use_s2(TRUE)   # spherical geodesic area, no projection distortion
 
 # Shared roots (env-overridable) — see r/config.R.
 .cfg <- grep("^--file=", commandArgs(FALSE), value = TRUE)

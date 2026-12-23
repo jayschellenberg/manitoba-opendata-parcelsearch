@@ -42,7 +42,7 @@
 //   - There's no province-wide civic-addresses dataset in Manitoba, so
 //     the multi-address xref pattern (Winnipeg's cam2-ii3u) is dropped.
 
-import area from '@turf/area';
+import { featureAcres } from './lib/measuredShape.js';
 import bbox from '@turf/bbox';
 // @turf/intersect moved to lib/overlayJoinCore.js with the area join.
 // Persistent cache lives in its own module so the storage backend
@@ -3398,6 +3398,8 @@ export async function fetchAllParcelsInMunicipality(municipality) {
   // an upstream cache (or transient ArcGIS pagination glitch) emitted
   // a duplicate row. Reported case: roll 187640 in DE SALABERRY (RM)
   // rendering its label 6× on a single polygon.
+  // v6: polygon acreage on the ellipsoid (lib/measuredShape.js); v5 holds
+  // figures about 0.34% small.
   // v4: per-feature _civicAddress stamping (civicAddressOrEmpty()
   // distills Property_Address down to actual addresses or '' for
   // the new muni-parcels-civic-label symbol layer). v3 entries
@@ -3407,7 +3409,7 @@ export async function fetchAllParcelsInMunicipality(municipality) {
   // assessor recorded an actual area (vs frontage feet); falls back
   // to turf-area on the polygon when the field is in feet or
   // missing.
-  const cacheKey = `mb_muni_parcels_v5_${municipality}`;
+  const cacheKey = `mb_muni_parcels_v6_${municipality}`;
   const cached = await readCache(cacheKey);
   if (cached) return cached;
   // Pull the same lightweight property set the table uses minus the
@@ -3443,8 +3445,8 @@ export async function fetchAllParcelsInMunicipality(municipality) {
     const rollAcres = acresFromFrontageField(f.properties?.Frontage_or_Area);
     let geomAcres = null;
     try {
-      const sqm = area(f);
-      if (Number.isFinite(sqm) && sqm > 0) geomAcres = sqm / 4046.8564224;
+      const ac = featureAcres(f);
+      if (Number.isFinite(ac) && ac > 0) geomAcres = ac;
     } catch { /* topology errors — leave geometry out of the decision */ }
     const resolved = resolveParcelAcres(rollAcres, geomAcres);
     if (resolved.acres != null) {

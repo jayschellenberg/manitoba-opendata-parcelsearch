@@ -439,7 +439,7 @@ import {
   getAssessmentIndexMetadata,
   prefetchAssessmentShards,
 } from './assessmentIndex.js';
-import turfArea from '@turf/area';
+import { featureAcres } from './lib/measuredShape.js';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import {
   formatCurrency as fmtCurrency,
@@ -4279,7 +4279,7 @@ function addendaSubjectAcres(feats) {
   for (const f of feats) {
     let ac = Number(f?.properties?._acres);
     if (!(Number.isFinite(ac) && ac > 0)) {
-      try { ac = turfArea(f) / 4046.8564224; } catch { ac = NaN; }
+      try { ac = featureAcres(f); } catch { ac = NaN; }
     }
     if (!(Number.isFinite(ac) && ac > 0)) return null;
     total += ac;
@@ -19518,7 +19518,7 @@ function formatPercent(ratio) {
  * Compute parcel area in acres from polygon geometry. Roll_Entry's
  * Frontage_or_Area column is sometimes acres, sometimes frontage-feet; the
  * Shape__Area we'd get from the service is in the layer's CRS units (web
- * mercator m²). Computing acreage from the geometry directly with turf is
+ * mercator m²). Computing acreage from the geometry directly is
  * the most consistent approach across rural and urban parcels alike.
  */
 function parcelAcres(feature) {
@@ -19528,15 +19528,14 @@ function parcelAcres(feature) {
   // Two candidate figures:
   //  - the assessor's recorded area (Frontage_or_Area = '5.000 Acres') — the
   //    official value, normally trusted over anything we derive; and
-  //  - the geometry area (turf, geodesic on WGS84 — sq m / 4046.8564224 ac;
-  //    authalic-radius spherical-excess, accurate to <0.0001% of ellipsoidal).
+  //  - the geometry area, on the WGS84 ellipsoid (lib/measuredShape.js).
   // resolveParcelAcres() prefers the assessor figure EXCEPT when it's an
   // implausible nominal placeholder (e.g. '0.01 Acres' on a 357-ac crown/
   // reserve polygon), where it falls back to geometry and flags the parcel.
   const rollAcres = acresFromFrontageField(feature?.properties?.Frontage_or_Area);
   let geomAcres = null;
   if (feature.geometry) {
-    try { geomAcres = turfArea(feature) / 4046.8564224; } catch { geomAcres = null; }
+    try { geomAcres = featureAcres(feature); } catch { geomAcres = null; }
   }
   const r = resolveParcelAcres(rollAcres, geomAcres);
   if (r.acres == null) return null;

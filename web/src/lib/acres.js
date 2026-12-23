@@ -20,9 +20,10 @@
  * That gets flagged too (areaMismatch) so the number can be confirmed before
  * it reaches a report.
  *
- * Geometry area itself is computed by the caller via @turf/area (geodesic,
- * authalic-radius spherical-excess) — already accurate to <0.0001% of the
- * true ellipsoidal area; this module only decides WHICH figure to trust.
+ * Geometry area itself is computed by the caller with featureAcres()
+ * (lib/measuredShape.js), on the WGS84 ellipsoid; this module only decides
+ * WHICH figure to trust. Until 2026-12-23 it was turf's sphere, about 0.34%
+ * small here (the "<0.0001%" once claimed for it compared sphere to sphere).
  *
  * Pure + dependency-free so it unit-tests without turf or the DOM.
  */
