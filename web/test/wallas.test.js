@@ -49,6 +49,7 @@ const {
   fetchTileDrainageAreas,
   fetchIrrigationLicences,
   fetchTileNetwork,
+  fetchWaterRightsAt,
   WALLAS_SOURCES,
 } = await import('../src/wallas.js');
 
@@ -202,5 +203,17 @@ assert.ok(WALLAS_SOURCES.length >= 3);
 for (const s of WALLAS_SOURCES) {
   assert.ok(s.label && s.url.startsWith('https://web43.gov.mb.ca/'));
 }
+
+// ---- One parcel (the report) ---------------------------------------------
+calls.length = 0;
+handler = ({ url }) => (/\/7\/query/.test(url) ? { __httpOk: false } : { type: 'FeatureCollection', features: [feature({ OBJECTID: 1, LICENCE_NO: 'L1   ' })] });
+const at = await fetchWaterRightsAt([-98.1, 49.5, -98, 49.6]);
+assert.equal(calls.length, 2, 'two small queries, not the province');
+assert.ok(calls.every((c) => c.params.get('geometry') === '-98.1,49.5,-98,49.6'));
+assert.equal(at.tile._failed, true, 'one layer failing is flagged on its own');
+assert.equal(at.irrigation._scoped, true);
+assert.equal(at.irrigation.features[0].properties._wallasKind, 'use');
+assert.equal(at.irrigation.features[0].properties.LICENCE_NO, 'L1');
+assert.equal((await fetchWaterRightsAt(null)).tile._failed, true);
 
 console.log('WALLAS client tests passed');

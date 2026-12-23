@@ -218,6 +218,33 @@ export async function fetchTileNetwork(bbox) {
   }
 }
 
+/**
+ * Licensed tile drainage and irrigation points of USE touching one bbox, for
+ * the parcel report: the province-wide fetches above take half a minute cold.
+ * `_scoped` marks an empty answer as a real one ("none here"); a failure is
+ * `_failed`, each layer on its own.
+ */
+export async function fetchWaterRightsAt(bbox) {
+  const get = async (layer, where, outFields, kind) => {
+    try {
+      if (!Array.isArray(bbox) || bbox.length !== 4 || !bbox.every(Number.isFinite)) throw new Error('no bbox');
+      const fc = await fetchAllPages(layer, {
+        where, outFields, geometry: bbox.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+      }, VIEWPORT_MAX_FEATURES);
+      if (kind) tagKind(fc.features, kind);
+      return { ...fc, _scoped: true };
+    } catch (err) {
+      console.warn('WALLAS parcel query failed', err);
+      return emptyFc({ failed: true });
+    }
+  };
+  const [tile, irrigation] = await Promise.all([
+    get(LAYER.WCW_POLYGONS, TILE_CLAUSE, TILE_OUTFIELDS),
+    get(LAYER.POINT_OF_USE, `USAGE_CATEGORY = 'Irrigation' AND ${LICENSED_CLAUSE}`, IRRIGATION_OUTFIELDS, 'use'),
+  ]);
+  return { tile, irrigation };
+}
+
 // ---------- Internals ----------
 
 function emptyFc({ failed = false } = {}) {

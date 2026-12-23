@@ -3886,6 +3886,9 @@ async function fetchMuniExtent(municipality) {
 async function fetchSpatialOverlap(baseUrl, parcelFc, { outFields }) {
   if (!parcelFc.features.length) return makeEmptyFc({ truncated: false });
 
+  // runParallelBatched turns a failed query into [], which reads as "no zoning
+  // here". `_failed` lets a caller tell the two apart.
+  let failed = 0;
   const batches = await runParallelBatched(
     parcelFc.features,
     SPATIAL_CONCURRENCY,
@@ -3902,7 +3905,7 @@ async function fetchSpatialOverlap(baseUrl, parcelFc, { outFields }) {
         returnGeometry: 'true',
         outSR: '4326',
         f: 'geojson',
-      }, 5000);
+      }, 5000).catch((err) => { failed += 1; throw err; });
       return fc.features;
     }
   );
@@ -3915,7 +3918,7 @@ async function fetchSpatialOverlap(baseUrl, parcelFc, { outFields }) {
     if (oid != null) seen.add(oid);
     features.push(f);
   }
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features, _failed: failed };
 }
 
 /**
