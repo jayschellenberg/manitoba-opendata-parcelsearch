@@ -127,11 +127,12 @@ export async function fetchRuralLayer(group, fetchFn) {
 /** How far around the parcel the report looks, in metres. */
 export const REPORT_REACH_M = { wells: 800, drains: 60, wildlife: 1000, treaty: 1000 };
 /**
- * All four around one parcel, at full detail, for the report. Each is a
+ * The named groups around one parcel, at full detail, for the report. The report
+ * asks for wells and drains; wildlife and treaty are deferred (Jason, 2026-12-24). Each is a
  * FeatureCollection marked `_scoped` (an empty answer is a real one), or
  * undefined when it did not load.
  */
-export async function fetchRuralLayersAt(bbox, fetchFn) {
+export async function fetchRuralLayersAt(bbox, fetchFn, groups = ['wells', 'drains']) {
   const near = (m) => {
     const y = (m + 50) / 110574; const x = y / Math.cos((bbox[1] * Math.PI) / 180);
     return [bbox[0] - x, bbox[1] - y, bbox[2] + x, bbox[3] + y];
@@ -146,10 +147,8 @@ export async function fetchRuralLayersAt(bbox, fetchFn) {
       return undefined;
     }
   };
-  const [wells, drains, wildlife, treaty] = await Promise.all([
-    get('wells', ['wells']), ...Object.keys(GROUPS).map((g) => get(g, GROUPS[g])),
-  ]);
-  return { wells, drains, wildlife, treaty };
+  const found = await Promise.all(groups.map((g) => get(g, GROUPS[g] || [g])));
+  return Object.fromEntries(groups.map((g, i) => [g, found[i]]));
 }
 
 // ---- Map --------------------------------------------------------------------

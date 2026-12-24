@@ -21,8 +21,10 @@ assert.equal(calls[0].get('orderByFields'), 'OBJECTID ASC');
 assert.equal((await R.fetchWellsInView([-97, 50, -96, 51], async () => reply(Array.from({ length: 2000 }, () => pt({}))))) ._more, true);
 await assert.rejects(R.fetchWellsInView([-97, 50, -96, 51], async () => ({ ok: true, json: async () => ({ error: { message: 'bad' } }) })), /bad/);
 
+const ALL = ['wells', 'drains', 'wildlife', 'treaty'];
+assert.deepEqual(Object.keys(await R.fetchRuralLayersAt([-97, 50, -96.99, 50.01], async () => reply([]))), ['wells', 'drains'], 'wildlife and treaty land are deferred');
 const warn = console.warn; console.warn = () => {};
-const at = await R.fetchRuralLayersAt([-97, 50, -96.99, 50.01], async (url) => (/FeatureServer\/1\/query/.test(url) ? { ok: false, status: 500 } : reply([])));
+const at = await R.fetchRuralLayersAt([-97, 50, -96.99, 50.01], async (url) => (/FeatureServer\/1\/query/.test(url) ? { ok: false, status: 500 } : reply([])), ALL);
 console.warn = warn;
 assert.equal(at.wells._scoped, true);
 assert.equal(at.treaty._scoped, true);
@@ -31,7 +33,7 @@ assert.equal(at.wildlife, undefined);
 
 // Neither staff names nor seller names are asked for
 const asked = [];
-await R.fetchRuralLayersAt([-97, 50, -96.99, 50.01], async (url, { body }) => { asked.push([url, body.get('outFields')]); return reply([]); });
+await R.fetchRuralLayersAt([-97, 50, -96.99, 50.01], async (url, { body }) => { asked.push([url, body.get('outFields')]); return reply([]); }, ALL);
 assert.equal(asked.length, 8);
 for (const [url, f] of asked) {
   assert.doesNotMatch(f, /Contact|Supervisor|\*/);

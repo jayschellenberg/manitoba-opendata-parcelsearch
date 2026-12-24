@@ -789,8 +789,6 @@ const $tileNetworkToggle = document.getElementById('tile-network-toggle');
 const $irrigationToggle  = document.getElementById('irrigation-toggle');
 const $wellsToggle       = document.getElementById('wells-toggle');
 const $drainsToggle      = document.getElementById('drains-toggle');
-const $wildlifeToggle    = document.getElementById('wildlife-toggle');
-const $treatyToggle      = document.getElementById('treaty-toggle');
 const $tileOnly          = document.getElementById('tile-only');
 const $irrigationOnly    = document.getElementById('irrigation-only');
 const $waterfrontOnly    = document.getElementById('waterfront-only');
@@ -3251,8 +3249,6 @@ $tileNetworkToggle?.addEventListener('click', async () => {
     : null;
 });
 $drainsToggle?.addEventListener('click', () => toggleAuxOverlay('drains'));
-$wildlifeToggle?.addEventListener('click', () => toggleAuxOverlay('wildlife'));
-$treatyToggle?.addEventListener('click', () => toggleAuxOverlay('treaty'));
 $wellsToggle?.addEventListener('click', async () => {
   await toggleAuxOverlay('wells');
   // Holds the current view only, like the tile network above.
@@ -12337,7 +12333,7 @@ async function refreshOverlayLayersForMuniChange() {
 const auxLoaded = { contam: false, stations: false, flow: false, highways: false, riskAreas: false, muniParcels: false, tileDrainage: false, tileNetwork: false, irrigation: false, priorOutlines: false };
 auxLoaded.newPlans = false;
 auxLoaded.dwellingUnits = false;
-for (const k of ['wells', 'drains', 'wildlife', 'treaty']) auxLoaded[k] = false;
+for (const k of ['wells', 'drains']) auxLoaded[k] = false;
 const auxData   = { contam: null, stations: null, flow: null, highways: null, riskAreas: null, muniParcels: null, tileDrainage: null, tileNetwork: null, irrigation: null, priorOutlines: null };
 auxData.newPlans = null;
 auxData.dwellingUnits = null;
@@ -12662,12 +12658,8 @@ const AUX_META = {
   drains:      { btn: () => $drainsToggle, on: 'Provincial Drains', off: 'Provincial Drains', busy: 'Loading…',
                  fetch: () => fetchRuralLayer('drains'),
                  setData: (m, fc) => setRuralData(m, 'drains', fc), setVis: (m, v) => setRuralVisible(m, 'drains', v) },
-  wildlife:    { btn: () => $wildlifeToggle, on: 'Wildlife Lands', off: 'Wildlife Lands', busy: 'Loading…',
-                 fetch: () => fetchRuralLayer('wildlife'),
-                 setData: (m, fc) => setRuralData(m, 'wildlife', fc), setVis: (m, v) => setRuralVisible(m, 'wildlife', v) },
-  treaty:      { btn: () => $treatyToggle, on: 'Treaty Land Claims', off: 'Treaty Land Claims', busy: 'Loading…',
-                 fetch: () => fetchRuralLayer('treaty'),
-                 setData: (m, fc) => setRuralData(m, 'treaty', fc), setVis: (m, v) => setRuralVisible(m, 'treaty', v) },
+  // Wildlife lands and treaty land claims are deferred (Jason, 2026-12-24):
+  // lib/ruralLayers.js still has them, but no button or report line does.
   // Parcel change history: superseded outlines in the result municipalities.
   // Scoped to the results, so turning it on re-scopes if the search changed
   // since it last loaded (refreshPriorOutlinesForResults).

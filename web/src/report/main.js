@@ -29,7 +29,7 @@ import { fetchRuralLayersAt, wellLine, aquiferText } from '../lib/ruralLayers.js
 import {
   STATE_WORD, zoningChangeCheck, specialAreaCheck, newPlanFindings, newerThan, floodChecks,
   capabilityText, soilNamesText, waterCheck, tileCheck, irrigationCheck, highwayCheck, contaminatedFindings,
-  wellFindings, drainCheck, wildlifeCheck, treatyCheck, WELL_NEAR_M,
+  wellFindings, drainCheck, WELL_NEAR_M,
 } from '../lib/ruralChecks.js';
 import { readLandfacts, landMix, croppedYears, observedYears, lastThree } from '../lib/landfacts.js';
 import { readMfnb, primaryEvent, mfnbDu } from '../lib/mfNewbuild.js';
@@ -280,11 +280,7 @@ async function main() {
     ...waterRows,
     cs.check,
     highwayCheck(subject, flow && joinFlowHistory(flow, traffic)),
-    wildlifeCheck(subject, ruralAt?.wildlife),
-    treatyCheck(subject, ruralAt?.treaty),
-  ]) + '<p class="rp-note">Bold means something applies or needs a look. "Not checked" and "No record" are not the same as clear. Not covered here: heritage, Crown land, conservation agreements, existing reserves, livestock operations and setbacks, municipal drains, pipelines and utility easements.</p>');
-  cite('Wildlife lands', 'Manitoba Wildlife Lands: management areas, refuges, special conservation areas (live). OpenMB Information and Data Use Licence.');
-  cite('Treaty land claims', 'Treaty Land Entitlement selections and acquisitions (live). OpenMB Information and Data Use Licence.');
+  ]) + '<p class="rp-note">Bold means something applies or needs a look. "Not checked" and "No record" are not the same as clear. Not covered here: heritage, Crown land, conservation agreements, wildlife lands, First Nation reserves and treaty land claims, livestock operations and setbacks, municipal drains, pipelines and utility easements.</p>');
   cite('Highways', 'MHTIS traffic flow segments (Manitoba Transportation and Infrastructure / University of Manitoba); counts from the annual reports where published.');
   cite('Special planning area', 'Inland Port Special Planning Area, Manitoba Regulation 48/2016.');
 
