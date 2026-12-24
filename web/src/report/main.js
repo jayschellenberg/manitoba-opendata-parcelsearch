@@ -38,6 +38,7 @@ import {
 } from '../lib/reportData.js';
 import { searchBox, zoningChangesNear } from '../lib/zoningChangesNear.js';
 import { renderAssessmentHistory } from './assessmentHistory.js';
+import { enableCopy } from './copyWord.js';
 
 const CENSUS_SUMMARY_URL = import.meta.env?.VITE_CENSUS_SUMMARY_URL
   || 'https://housing-economic-data.vercel.app/data/housing/census-summary.json';
@@ -278,6 +279,7 @@ async function main() {
   pageCss.textContent = pageFooterCss(`${$('rp-title').textContent} · ${$('rp-sub').textContent} · ${$('rp-date').textContent}`);
   document.head.append(pageCss);
   $('rp-print').disabled = false;
+  enableCopy();
 }
 
 function renderCensus(summary, muni) {
