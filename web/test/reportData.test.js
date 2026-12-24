@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { csdCodesFor, splitMuniName, isUnorganizedPlace, normName } from '../src/lib/censusCsd.js';
 import {
   distanceM, centreOf, nearby, clean, fmtDistance, zoningText, bylawText, censusColumns, nearbyTraffic, reportUrl,
+  settle, pageFooterCss,
 } from '../src/lib/reportData.js';
 
 const results = [];
@@ -111,6 +112,18 @@ test('ArcGIS "<Null>" never reaches the page; MultiPoint stations have a centre'
 
 test('report URL carries muni and roll', () => {
   assert.equal(reportUrl('PINEY (RM)', '123.000'), './report.html?muni=PINEY+%28RM%29&roll=123.000');
+});
+
+{
+  const warn = console.warn; console.warn = () => {};
+  const got = [await settle(Promise.resolve(5), 50), await settle(Promise.reject(new Error('x')), 50), await settle(new Promise(() => {}), 20)];
+  console.warn = warn;
+  test('a failed or hung source is undefined, never empty data', () => assert.deepEqual(got, [5, undefined, undefined]));
+}
+test('the print footer survives quotes and markup in an address', () => {
+  const css = pageFooterCss('12 "A" <b> \\ St');
+  assert.ok(css.includes('content: "12 \\"A\\"  b  \\\\ St"'), css);
+  assert.match(css, /counter\(page\) " of " counter\(pages\)/);
 });
 
 const failed = results.filter((r) => !r).length;

@@ -34,7 +34,7 @@ import { readMfnb, primaryEvent, mfnbDu } from '../lib/mfNewbuild.js';
 import { csdCodesFor, isUnorganizedPlace } from '../lib/censusCsd.js';
 import {
   bboxOf, centreOf, nearby, clean, fmtDistance, fmtMoney, fmtInt, zoningText, bylawText,
-  CENSUS_FIELDS, censusColumns, nearbyTraffic,
+  CENSUS_FIELDS, censusColumns, nearbyTraffic, settle, pageFooterCss, isBlankCanvas,
 } from '../lib/reportData.js';
 import { searchBox, zoningChangesNear } from '../lib/zoningChangesNear.js';
 import { renderAssessmentHistory } from './assessmentHistory.js';
@@ -65,10 +65,6 @@ const checkTable = (rows) => `<table class="rp-table"><thead><tr><th>Check</th><
 /** A zoning query that failed comes back empty and flagged; treat as not loaded. */
 const whole = (fc) => (fc && !fc._failed ? fc : undefined);
 const unavailable = (what) => `<p class="rp-muted">${esc(what)} could not be loaded.</p>`;
-
-async function settle(promise) {
-  try { return await promise; } catch (err) { console.warn(err); return undefined; }
-}
 
 async function main() {
   const params = new URLSearchParams(location.search);
@@ -278,6 +274,9 @@ async function main() {
 
   section('rp-sources', 'Sources and vintage', `<ul>${sources.map((s) => `<li><strong>${esc(s.what)}:</strong> ${esc(s.detail)}</li>`).join('')}</ul>`);
   $('rp-status').hidden = true;
+  const pageCss = document.createElement('style');
+  pageCss.textContent = pageFooterCss(`${$('rp-title').textContent} · ${$('rp-sub').textContent} · ${$('rp-date').textContent}`);
+  document.head.append(pageCss);
   $('rp-print').disabled = false;
 }
 
@@ -313,7 +312,7 @@ function renderMap(subject) {
     style: {
       version: 8,
       sources: {
-        imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 20,
+        imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 128, maxzoom: 18,
           attribution: 'Imagery: Esri, Maxar, Earthstar Geographics' },
         parcel: { type: 'geojson', data: subject },
       },
@@ -327,6 +326,8 @@ function renderMap(subject) {
     interactive: false,
     attributionControl: { compact: false },
     preserveDrawingBuffer: true,
+    // Twice the screen's detail (with the half-size tiles above), for paper.
+    pixelRatio: 2,
   });
   const bb = (() => {
     const pts = subject.geometry.type === 'Polygon' ? subject.geometry.coordinates.flat() : subject.geometry.coordinates.flat(2);
@@ -337,10 +338,19 @@ function renderMap(subject) {
   // Once everything has drawn, freeze the map into an <img>: a WebGL canvas
   // can print blank, an image always prints. Attribution stays as a caption.
   let frozen = false;
+  // A tab that is not in front draws nothing: try again each second, and as
+  // soon as the tab is shown, rather than keep an empty picture.
+  let timer = null;
+  const retry = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!frozen) { map.once('idle', freeze); map.triggerRepaint(); } }, 1000);
+  };
+  document.addEventListener('visibilitychange', () => { if (!frozen && !document.hidden) { map.once('idle', freeze); map.triggerRepaint(); } });
   const freeze = () => {
     if (frozen) return;
-    frozen = true;
     try {
+      if (isBlankCanvas(map.getCanvas())) { retry(); return; }
+      frozen = true;
       const img = new Image();
       img.alt = 'Aerial view of the parcel with its boundary outlined';
       img.className = 'rp-map-img';
@@ -355,7 +365,7 @@ function renderMap(subject) {
   };
   map.once('idle', freeze);
   // A background tab may never reach 'idle'; printing must still get an image.
-  window.addEventListener('beforeprint', () => { map.triggerRepaint(); freeze(); }, { once: true });
+  window.addEventListener('beforeprint', () => { if (!frozen) { map.redraw(); freeze(); } });
   cite('Imagery', 'Esri World Imagery (display only).');
 }
 
