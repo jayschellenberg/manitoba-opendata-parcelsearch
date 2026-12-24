@@ -67,6 +67,7 @@ import { polygonBboxMidpoint } from './lib/polygonCentroid.js';
 import { salePointFeatures } from './lib/salePoints.js';
 import { createReachableHover } from './lib/reachableHover.js';
 import { fitStickyPopup } from './lib/stickyPopupFit.js';
+import { createClickPopup } from './lib/clickPopup.js';
 import { approxFitMaxZoom, unmappedPlacementText, maoLinkTitle } from './lib/unmappedRolls.js';
 import { yieldToOverlay, duLabelFilter, duLabelTextField } from './lib/overlayHighlight.js';
 import { rollDisplay, civicAddressOrEmpty } from './lib/parcelLabelFields.js';
@@ -4137,7 +4138,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // it. Reuses parcelHtml so hover and click show identical content.
       // focusAfterOpen:false also prevents MapLibre from changing the page's
       // scroll position while it focuses the newly opened popup.
-      const parcelClickPopup = new maplibregl.Popup({ closeButton: true, focusAfterOpen: false, maxWidth: '760px' });
+      const parcelClickPopup = createClickPopup(maplibregl.Popup, map, { focusAfterOpen: false, maxWidth: '760px' });
       // Fits on open and on map resize (browser zoom): a tall popup scrolls
       // inside the map instead of losing its Assessment / MLS Area lines
       // past the bottom edge (lib/stickyPopupFit.js).
@@ -4341,7 +4342,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // Click on a muni-parcel polygon → sticky popup (so the user can
       // copy the roll number, click the assessment-report link, etc).
       // Same content as the hover popup but with a close button.
-      const muniClickPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '760px' });
+      const muniClickPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '760px' });
       // Refit after each render too: the record / zoning / soil lookups
       // landing make the popup taller after it has opened.
       const fitMuniClickPopup = fitStickyPopup(map, muniClickPopup);
@@ -4451,7 +4452,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // > dev-plan), so clicking a parcel shows the PARCEL — not the dev-plan
       // designation that happens to sit beneath it. Without this, the three
       // handlers raced on one shared popup and dev-plan (wired last) won.
-      const histClickPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
+      const histClickPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '320px' });
       const wireHist = (layerId, htmlFn, deferTo = []) => {
         onLayerClick(map, layerId, (e) => {
           if (map.getLayoutProperty(layerId, 'visibility') !== 'visible') return;
@@ -4471,7 +4472,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       };
       // Prior outlines (both sources): hover reads, click pins. Lines only,
       // so the parcel underneath keeps its own popup everywhere but the edge.
-      const priorClickPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
+      const priorClickPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '320px' });
       const priorHoverPopup = new maplibregl.Popup({ className: 'hover-popup',
         closeButton: false, closeOnClick: false, offset: 10, maxWidth: '320px' });
       for (const layerId of ['prior-outlines-hit', 'sale-prior-outlines-hit']) {
@@ -4603,7 +4604,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // / muni-parcels-fill / subject-fill the same way the hover
       // path does.
       const shouldDeferToParcelLayer = (point) => parcelLayerOwnsPoint(map, point);
-      const cliClickPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '340px' });
+      const cliClickPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '340px' });
       onLayerClick(map, 'cli-agr-fill', (e) => {
         if (map.getLayoutProperty('cli-agr-fill', 'visibility') !== 'visible') return;
         if (shouldDeferToParcelLayer(e.point)) return;
@@ -4619,7 +4620,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
 
       // Click a contaminated-site point → small popup with the registry
       // designation + a link out to the official page for that site.
-      const contamPopup = new maplibregl.Popup({ closeButton: true });
+      const contamPopup = createClickPopup(maplibregl.Popup, map);
       onLayerClick(map, 'contam-circle', (e) => {
         const p = e.features?.[0]?.properties;
         if (!p) return;
@@ -4639,7 +4640,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // whichever layer is on top, so the popup names the layer rather than
       // claiming to be the parcel's full flood picture. The Flood Zone
       // column is where the complete per-parcel answer lives.
-      const floodPopup = new maplibregl.Popup({ closeButton: true });
+      const floodPopup = createClickPopup(maplibregl.Popup, map);
       for (const group of FLOOD_GROUPS) {
         onLayerClick(map, group.fill, (e) => {
           const p = e.features?.[0]?.properties;
@@ -4656,7 +4657,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
 
       // Click an official MASC risk-area polygon → small popup with the
       // Risk_Area number from Manitoba Maps.
-      const riskAreaPopup = new maplibregl.Popup({ closeButton: true });
+      const riskAreaPopup = createClickPopup(maplibregl.Popup, map);
       onLayerClick(map, 'masc-risk-area-fill', (e) => {
         const p = e.features?.[0]?.properties;
         if (!p) return;
@@ -4673,7 +4674,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // overlap constantly (an outlet sits inside its own tile area,
       // which can sit inside an irrigation footprint) and stacking
       // popups would bury the map.
-      const wallasPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
+      const wallasPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '320px' });
       const wireWallas = (layerId, htmlFn) => {
         onLayerClick(map, layerId, (e) => {
           if (map.getLayoutProperty(layerId, 'visibility') !== 'visible') return;
@@ -4700,15 +4701,12 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
 
       // Rural layers (lib/ruralLayers.js). One popup: when areas overlap, the
       // handler added last wins, which is the smallest target (wells).
-      // A new popup each click: a reused one is closed by the same click that
-      // reopens it, because its close-on-click listener is still in the queue.
-      let ruralPopup = null;
+      const ruralPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '320px' });
       for (const id of RURAL_CLICK_IDS) {
         onLayerClick(map, id, (e) => {
           const hits = (e.features || []).map((f) => f.properties);
           if (!hits.length) return;
-          ruralPopup?.remove();
-          ruralPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' }).setLngLat(e.lngLat)
+          ruralPopup.setLngLat(e.lngLat)
             .setHTML(id === 'rural-wells-point' ? wellsPopupHtml(hits) : areaPopupHtml(hits[0])).addTo(map);
         });
         map.on('mouseenter', id, () => { setHoverCursor('pointer'); });
@@ -4716,7 +4714,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       }
 
       // Click an MLS area -> its code and board.
-      const mlsPopup = new maplibregl.Popup({ closeButton: true });
+      const mlsPopup = createClickPopup(maplibregl.Popup, map);
       onLayerClick(map, 'mls-area-fill', (e) => {
         if (map.getLayoutProperty('mls-area-fill', 'visibility') !== 'visible') return;
         const p = e.features?.[0]?.properties;
@@ -4729,7 +4727,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       map.on('mouseleave', 'mls-area-fill', () => { setHoverCursor(''); });
 
       // Click inside a Special Planning Area -> its name and regulation.
-      const spaPopup = new maplibregl.Popup({ closeButton: true });
+      const spaPopup = createClickPopup(maplibregl.Popup, map);
       onLayerClick(map, 'spa-fill', (e) => {
         if (map.getLayoutProperty('spa-fill', 'visibility') !== 'visible') return;
         const p = e.features?.[0]?.properties;
@@ -4742,7 +4740,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       });
 
       // Click a dwelling-unit count -> the total and how it was reached.
-      const duPopup = new maplibregl.Popup({ closeButton: true });
+      const duPopup = createClickPopup(maplibregl.Popup, map);
       for (const id of ['dwelling-units-multi-circle', 'dwelling-units-single-label']) {
         onLayerClick(map, id, (e) => {
           const p = e.features?.[0]?.properties;
@@ -4755,7 +4753,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       }
 
       // Click a new plan (outline or dot) -> plan number, rolls and window.
-      const newPlanPopup = new maplibregl.Popup({ closeButton: true });
+      const newPlanPopup = createClickPopup(maplibregl.Popup, map);
       for (const id of ['new-plans-fill', 'new-plans-point']) {
         onLayerClick(map, id, (e) => {
           if (map.getLayoutProperty(id, 'visibility') !== 'visible') return;
@@ -4790,7 +4788,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // texture. Closes with the map-unit symbol (MAPUNITNOM) and
       // the source-report citation so the user can trace the data
       // back to the printed soil survey.
-      const soilSurveyPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '340px' });
+      const soilSurveyPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '340px' });
       onLayerClick(map, 'soil-survey-fill', (e) => {
         const p = e.features?.[0]?.properties;
         if (!p) return;
@@ -4815,7 +4813,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // that disappears when the cursor leaves the dot — so the pinned
       // version carries it and the hover version leaves it off rather
       // than showing an affordance that cannot be used.
-      const trafficPopup = new maplibregl.Popup({ closeButton: true });
+      const trafficPopup = createClickPopup(maplibregl.Popup, map);
       const trafficHoverPopup = new maplibregl.Popup({ className: 'hover-popup',
         closeButton: false,
         closeOnClick: false,
@@ -4860,7 +4858,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
 
       // Click an AADT flow segment → popup with the road / highway, the
       // segment kilometre range, and the AADT estimate for that segment.
-      const flowPopup = new maplibregl.Popup({ closeButton: true });
+      const flowPopup = createClickPopup(maplibregl.Popup, map);
       onLayerClick(map, 'traffic-flow-line', (e) => {
         const p = e.features?.[0]?.properties;
         if (!p) return;
@@ -4881,7 +4879,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       // switched on. Resolution is async (main.js may have to fetch the flow
       // layer first), so the popup opens immediately with the road identity
       // and fills the count in when it arrives.
-      const highwaysPopup = new maplibregl.Popup({ closeButton: true });
+      const highwaysPopup = createClickPopup(maplibregl.Popup, map);
       let highwayPopupToken = 0;
       onLayerClick(map, 'mb-highways-line', (e) => {
         const p = e.features?.[0]?.properties;
