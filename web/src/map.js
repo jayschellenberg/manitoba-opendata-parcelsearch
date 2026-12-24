@@ -21,6 +21,7 @@
 import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
 import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addUnitLabelLayers } from './lib/unitLabels.js';
+import { addRuralLayers, RURAL_LAYER_IDS, RURAL_CLICK_IDS, wellsPopupHtml, areaPopupHtml } from './lib/ruralLayers.js';
 import { addSpaLayers, spaPopupHtml, wpgCentrePortPopupHtml, specialPlanningArea, spaBylawLine } from './lib/specialPlanningAreas.js';
 import { addNewPlanLayers, newPlanPopupHtml } from './lib/newPlans.js';
 import { addDwellingUnitLayers, dwellingUnitHtml } from './lib/dwellingUnits.js';
@@ -2061,6 +2062,10 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         },
       });
 
+      // Wells, provincial drains, wildlife lands, treaty land claims
+      // (lib/ruralLayers.js).
+      addRuralLayers(map, OPENMB_LINK);
+
       // Canada Land Inventory — Soil Capability for Agriculture.
       // Federal AAFC dataset rated 1 (best) to 7 (worst). Painted by
       // CLASS_A (the dominant class for the polygon). Subclass codes
@@ -3748,7 +3753,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         'wallas-irrigation-fill', 'wallas-irrigation-line',
         'wallas-tile-fill', 'wallas-tile-line',
         'wallas-tile-network-line', 'wallas-tile-outlet-point',
-        'wallas-tile-label',
+        'wallas-tile-label', ...RURAL_LAYER_IDS,
       ]) {
         if (map.getLayer(id) && map.getLayer('parcel-fill')) {
           map.moveLayer(id, 'parcel-fill');
@@ -4692,6 +4697,23 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       wireWallas('wallas-tile-network-line', tileNetworkHtml);
       wireWallas('wallas-tile-outlet-point', tileOutletHtml);
       map.on('mouseleave', 'masc-risk-area-fill', () => { setHoverCursor(''); });
+
+      // Rural layers (lib/ruralLayers.js). One popup: when areas overlap, the
+      // handler added last wins, which is the smallest target (wells).
+      // A new popup each click: a reused one is closed by the same click that
+      // reopens it, because its close-on-click listener is still in the queue.
+      let ruralPopup = null;
+      for (const id of RURAL_CLICK_IDS) {
+        onLayerClick(map, id, (e) => {
+          const hits = (e.features || []).map((f) => f.properties);
+          if (!hits.length) return;
+          ruralPopup?.remove();
+          ruralPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' }).setLngLat(e.lngLat)
+            .setHTML(id === 'rural-wells-point' ? wellsPopupHtml(hits) : areaPopupHtml(hits[0])).addTo(map);
+        });
+        map.on('mouseenter', id, () => { setHoverCursor('pointer'); });
+        map.on('mouseleave', id, () => { setHoverCursor(''); });
+      }
 
       // Click an MLS area -> its code and board.
       const mlsPopup = new maplibregl.Popup({ closeButton: true });

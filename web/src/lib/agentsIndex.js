@@ -216,6 +216,11 @@ export function buildAgentsIndex({ parcelData, history }, builtAt = new Date().t
       { id: 'soil-survey', url: `${ARCGIS_BASE}/Soil_Survey_MB/FeatureServer/0`, licence: OGL_MB },
       { id: 'traffic-flow', url: 'https://services6.arcgis.com/HQUud09zgy3Asw9X/arcgis/rest/services/E_MHTIS_LRS_20260923/FeatureServer/1', licence: 'MHTIS; terms not confirmed' },
       { id: 'contaminated-sites', url: 'https://manitoba.ca/sd/waste_management/contaminated_sites/registry/cs-data.csv', licence: 'Province of Manitoba; terms not confirmed' },
+      { id: 'water-wells', url: `${ARCGIS_BASE}/GWDRILL_DRILLER/FeatureServer/0`, licence: OGL_MB },
+      { id: 'provincial-waterways', url: `${ARCGIS_BASE}/Provincial_Waterways/FeatureServer`, licence: OGL_MB },
+      { id: 'wildlife-lands', url: `${ARCGIS_BASE}/Manitoba_Wildlife_Lands/FeatureServer`, licence: OGL_MB },
+      { id: 'treaty-land-selections', url: `${ARCGIS_BASE}/TLE_Sites_MB/FeatureServer/0`, licence: OGL_MB },
+      { id: 'treaty-land-purchases', url: `${ARCGIS_BASE}/TLE_Acquisitions_MB/FeatureServer/0`, licence: OGL_MB },
     ],
     not_served: [
       'MAO sales (subscriber data): never published; the app reads it only from a folder the user picks.',

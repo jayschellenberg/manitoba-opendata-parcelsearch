@@ -84,4 +84,28 @@ assert.equal(cs.near.length, 2);
 assert.match(cs.check.text, /^2 sites, nearest on this parcel/);
 assert.equal(C.contaminatedFindings(parcel, fc(point(9, 9))).check.state, 'clear');
 
+// Wells, drains, wildlife and treaty land: only a scoped answer may be empty
+const S = (...f) => ({ ...fc(...f), _scoped: true });
+for (const bad of [undefined, null, fc(), { ...fc(), _failed: true }]) {
+  for (const c of [C.wellFindings(parcel, bad).check, C.drainCheck(parcel, bad), C.wildlifeCheck(parcel, bad), C.treatyCheck(parcel, bad)]) assert.equal(c.state, 'unknown', c.label);
+}
+const well = (x, y, p) => point(x, y, { use: 'production', aquifer: 'sand and gravel', status: 'active', depth: 100, sealed: false, placed: true, ...p });
+assert.equal(C.wellFindings(parcel, S()).check.state, 'norecord', 'no well on file is never clear');
+assert.match(C.wellFindings(parcel, S(well(1.1, 0.5, { placed: false }))).check.text, /^None plotted here\..* 1 record within 800 m is only roughly located/);
+const w = C.wellFindings(parcel, S(well(0.5, 0.5), well(0.4, 0.5, { depth: 60, placed: false }), well(0.3, 0.5, { depth: null, sealed: true }), well(1.2, 0.5, { depth: 200, aquifer: 'dry well' }), well(1.3, 0.5, { depth: 120 }), well(40, 40)));
+assert.equal(w.check.text, '3 records, 60 to 100 ft deep, 1 sealed. 1 is only roughly located and may be on other land. See Nearby.');
+assert.equal(w.near.length, 5);
+assert.equal(w.stats, 'Production wells here run 60 to 120 ft deep, median 100 ft (3 records). 1 record is for a dry hole.');
+assert.match(C.wellFindings(parcel, S(well(0.5, 0.5, { placed: false }))).check.text, /It is only roughly located/);
+const drain = (x) => line([[x, -1], [x, 2]], { kind: 'drain', name: 'Codner Drain', type: 'Waterway' });
+assert.match(C.drainCheck(parcel, S(drain(1.03), drain(1.03))).text, /^Codner Drain \(waterway\)\. /);
+assert.match(C.drainCheck(parcel, S(drain(0.5))).text, /touches the parcel/);
+assert.equal(C.drainCheck(parcel, S(drain(3))).state, 'clear');
+const refuge = { kind: 'refuge', name: 'Goose Lake', type: 'Game Bird Refuge' };
+assert.match(C.wildlifeCheck(parcel, S(box(0, 0, 0.5, 1, refuge), box(5, 5, 6, 6, refuge))).text, /^Goose Lake \(game bird refuge\), on the parcel \(50% of the parcel\)\. /);
+assert.match(C.wildlifeCheck(parcel, S(box(1, 0, 2, 1, { kind: 'wma', name: 'Holmfield WMA' }))).text, /next to the parcel/, 'a shared edge is not an overlap');
+assert.equal(C.wildlifeCheck(parcel, S()).state, 'clear');
+assert.match(C.treatyCheck(parcel, S(box(1.5, 0, 2, 1, { kind: 'purchase', name: 'A First Nation' }))).text, /^A First Nation, purchased land, 3\d0 m away/);
+assert.match(C.treatyCheck(parcel, S()).text, /Existing reserves are not in this layer/);
+
 console.log('ruralChecks.test.js: all assertions passed');

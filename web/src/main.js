@@ -351,6 +351,9 @@ import {
   specialPlanningArea, bylawCellText, fetchSpecialPlanningAreas, fetchWinnipegCentrePort, setSpaData, setSpaVisible, spaInBounds,
 } from './lib/specialPlanningAreas.js';
 import {
+  fetchWellsInView, fetchRuralLayer, setRuralData, setRuralVisible, WELLS_MIN_ZOOM,
+} from './lib/ruralLayers.js';
+import {
   fetchNewPlans, setNewPlansData, setNewPlansVisible, withAgeBins, filterByLots,
   filterByCutoff, filterByKind, daysBefore, newPlanLegendRows, cleanLotBound,
 } from './lib/newPlans.js';
@@ -784,6 +787,10 @@ const $floodLegend = document.getElementById('flood-legend');
 const $tileToggle        = document.getElementById('tile-toggle');
 const $tileNetworkToggle = document.getElementById('tile-network-toggle');
 const $irrigationToggle  = document.getElementById('irrigation-toggle');
+const $wellsToggle       = document.getElementById('wells-toggle');
+const $drainsToggle      = document.getElementById('drains-toggle');
+const $wildlifeToggle    = document.getElementById('wildlife-toggle');
+const $treatyToggle      = document.getElementById('treaty-toggle');
 const $tileOnly          = document.getElementById('tile-only');
 const $irrigationOnly    = document.getElementById('irrigation-only');
 const $waterfrontOnly    = document.getElementById('waterfront-only');
@@ -3243,6 +3250,16 @@ $tileNetworkToggle?.addEventListener('click', async () => {
     ? tileNetworkViewportKey()
     : null;
 });
+$drainsToggle?.addEventListener('click', () => toggleAuxOverlay('drains'));
+$wildlifeToggle?.addEventListener('click', () => toggleAuxOverlay('wildlife'));
+$treatyToggle?.addEventListener('click', () => toggleAuxOverlay('treaty'));
+$wellsToggle?.addEventListener('click', async () => {
+  await toggleAuxOverlay('wells');
+  // Holds the current view only, like the tile network above.
+  auxLoaded.wells = false;
+  wellsLastKey = null;
+  refreshWellsForViewport();
+});
 $irrigationToggle?.addEventListener('click', async () => {
   await toggleAuxOverlay('irrigation');
   // Same contract as the tile toggle: switching the overlay on fills the
@@ -3254,6 +3271,7 @@ $irrigationToggle?.addEventListener('click', async () => {
 // zoom-driven case where a fetch was skipped below the zoom threshold.
 mapReady.then(() => {
   map.on('idle', refreshTileNetworkForViewport);
+  map.on('idle', refreshWellsForViewport);
   // No moveend handler for soil. The overlay renders from province-wide
   // tiles, so panning to a far-flung comp needs no load at all — the
   // scope-extension that used to live here existed only because the paint
@@ -12319,6 +12337,7 @@ async function refreshOverlayLayersForMuniChange() {
 const auxLoaded = { contam: false, stations: false, flow: false, highways: false, riskAreas: false, muniParcels: false, tileDrainage: false, tileNetwork: false, irrigation: false, priorOutlines: false };
 auxLoaded.newPlans = false;
 auxLoaded.dwellingUnits = false;
+for (const k of ['wells', 'drains', 'wildlife', 'treaty']) auxLoaded[k] = false;
 const auxData   = { contam: null, stations: null, flow: null, highways: null, riskAreas: null, muniParcels: null, tileDrainage: null, tileNetwork: null, irrigation: null, priorOutlines: null };
 auxData.newPlans = null;
 auxData.dwellingUnits = null;
@@ -12636,6 +12655,19 @@ const AUX_META = {
   irrigation:  { btn: () => $irrigationToggle, on: 'Irrigation Licences', off: 'Irrigation Licences', busy: 'Loading…',
                  fetch: () => fetchIrrigationLicences(),
                  setData: (m, fc) => setIrrigationData(m, fc), setVis: setIrrigationVisible },
+  // Rural layers (lib/ruralLayers.js). Wells hold the current view only
+  // (144,000 in the province); the click and map-idle handlers load them.
+  wells:       { btn: () => $wellsToggle, on: 'Water Wells', off: 'Water Wells', busy: 'Loading…',
+                 fetch: async () => null, setData: () => {}, setVis: (m, v) => setRuralVisible(m, 'wells', v) },
+  drains:      { btn: () => $drainsToggle, on: 'Provincial Drains', off: 'Provincial Drains', busy: 'Loading…',
+                 fetch: () => fetchRuralLayer('drains'),
+                 setData: (m, fc) => setRuralData(m, 'drains', fc), setVis: (m, v) => setRuralVisible(m, 'drains', v) },
+  wildlife:    { btn: () => $wildlifeToggle, on: 'Wildlife Lands', off: 'Wildlife Lands', busy: 'Loading…',
+                 fetch: () => fetchRuralLayer('wildlife'),
+                 setData: (m, fc) => setRuralData(m, 'wildlife', fc), setVis: (m, v) => setRuralVisible(m, 'wildlife', v) },
+  treaty:      { btn: () => $treatyToggle, on: 'Treaty Land Claims', off: 'Treaty Land Claims', busy: 'Loading…',
+                 fetch: () => fetchRuralLayer('treaty'),
+                 setData: (m, fc) => setRuralData(m, 'treaty', fc), setVis: (m, v) => setRuralVisible(m, 'treaty', v) },
   // Parcel change history: superseded outlines in the result municipalities.
   // Scoped to the results, so turning it on re-scopes if the search changed
   // since it last loaded (refreshPriorOutlinesForResults).
@@ -12824,6 +12856,38 @@ async function refreshTileNetworkForViewport() {
     // failed view as already fetched.
     tileNetworkLastKey = null;
   }
+}
+
+// ---------- Water wells (viewport-scoped, lib/ruralLayers.js) ----------
+let wellsSeq = 0;
+let wellsLastKey = null;
+/** Load the wells in view. The button says when the map must be closer in, or
+ *  when the wells did not load, so an empty map never reads as "no wells". */
+async function refreshWellsForViewport() {
+  if (!map || !auxOverlayOn('wells')) return;
+  const b = map.getBounds();
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  const far = map.getZoom() < WELLS_MIN_ZOOM;
+  const key = far ? 'far' : bbox.map((v) => v.toFixed(3)).join(',');
+  if (key === wellsLastKey) return;
+  wellsLastKey = key;
+  const seq = ++wellsSeq;
+  let note = far ? ' (zoom in)' : '';
+  if (!far) {
+    setOverlayBtnLabel($wellsToggle, 'Loading…');
+    try {
+      const fc = await fetchWellsInView(bbox);
+      if (seq !== wellsSeq) return;
+      setRuralData(map, 'wells', fc);
+      if (fc._more) note = ' (zoom in for all)';
+    } catch (err) {
+      if (seq !== wellsSeq) return;
+      console.warn('wells fetch failed', err);
+      setRuralData(map, 'wells', null);
+      note = ' (did not load)';
+    }
+  }
+  setOverlayBtnLabel($wellsToggle, `Water Wells${auxOverlayOn('wells') ? note : ''}`);
 }
 
 // ---------- Assessment Parcels popup resolver ----------

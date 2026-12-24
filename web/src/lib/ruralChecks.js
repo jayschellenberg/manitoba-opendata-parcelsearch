@@ -207,3 +207,79 @@ export function contaminatedFindings(parcel, fc) {
     near,
   };
 }
+
+const metres = (m) => `${Math.max(10, Math.round(m / 10) * 10)} m`;
+export const WELL_NEAR_M = 800;
+/**
+ * Well records: { check, near, stats }. Most are only roughly located, often
+ * at the centre of the quarter section, so "none plotted here" is never "none",
+ * and a rough record on the parcel may belong to a neighbour.
+ */
+export function wellFindings(parcel, fc) {
+  const label = 'Water well records on the parcel';
+  if (!fc?._scoped) return { check: unknown(label), near: [], stats: '' };
+  const near = nearParcel(parcel, fc.features, WELL_NEAR_M);
+  const on = near.filter((f) => f._m < 1);
+  const depths = near.filter((f) => /^production/.test(f.properties.use) && f.properties.aquifer !== 'dry well' && f.properties.depth)
+    .map((f) => f.properties.depth).sort((a, b) => a - b);
+  const mid = depths.length ? Math.round((depths[(depths.length - 1) >> 1] + depths[depths.length >> 1]) / 2) : 0;
+  const dry = near.filter((f) => f.properties.aquifer === 'dry well').length;
+  const stats = [
+    depths.length >= 3 ? `Production wells here run ${depths[0]} to ${depths[depths.length - 1]} ft deep, median ${mid} ft (${depths.length} records).` : '',
+    dry ? `${plural(dry, 'record')} ${dry === 1 ? 'is' : 'are'} for a dry hole.` : '',
+  ].filter(Boolean).join(' ');
+  if (!on.length) {
+    const rough = near.filter((f) => !f.properties.placed).length;
+    return {
+      check: noRecord(label, `None plotted here. Not every well is recorded${rough ? `, and ${plural(rough, 'record')} within ${WELL_NEAR_M} m ${rough === 1 ? 'is' : 'are'} only roughly located` : ''}. Ask the owner.`),
+      near, stats,
+    };
+  }
+  const ft = on.map((f) => f.properties.depth).filter(Boolean).sort((a, b) => a - b);
+  const sealed = on.filter((f) => f.properties.sealed).length;
+  const rough = on.filter((f) => !f.properties.placed).length;
+  return {
+    check: applies(label, `${plural(on.length, 'record')}${ft.length ? `, ${ft[0] === ft[ft.length - 1] ? ft[0] : `${ft[0]} to ${ft[ft.length - 1]}`} ft deep` : ''}${sealed ? `, ${sealed} sealed` : ''}.${
+      rough ? ` ${rough === on.length ? (rough === 1 ? 'It is' : 'All are') : `${rough} ${rough === 1 ? 'is' : 'are'}`} only roughly located and may be on other land.` : ''} See Nearby.`),
+    near, stats,
+  };
+}
+
+/** Provincial drains and waterways: drain centreline to parcel edge. */
+export const DRAIN_M = 60;
+export function drainCheck(parcel, fc) {
+  const label = 'Provincial drain or waterway alongside';
+  if (!fc?._scoped) return unknown(label);
+  // Nearest first, so a drain drawn in several pieces keeps its closest one.
+  const by = new Map();
+  for (const { properties: p, _m } of nearParcel(parcel, fc.features, DRAIN_M)) {
+    const key = `${p.name || 'Unnamed'} (${p.type.toLowerCase()}`;
+    if (!by.has(key)) by.set(key, `${key}${_m < 1 ? ', touches the parcel' : ''})`);
+  }
+  const names = [...by.values()];
+  return names.length
+    ? applies(label, `${names.join('; ')}. Work on or near it may need provincial approval.`)
+    : clear(label, `None within ${DRAIN_M} m. Municipal drains are not mapped, so ask the municipality.`);
+}
+
+/** Up to three named areas within 1 km, nearest first, with the overlap. */
+function areaFindings(label, parcel, fc, name, note, none) {
+  if (!fc?._scoped) return unknown(label);
+  const by = new Map();
+  for (const f of nearParcel(parcel, fc.features, 1000)) {
+    const pct = f._m < 1 ? coveragePct(parcel, [f]) : 0;
+    const where = pct >= MIN_PCT ? `on the parcel${part(pct)}` : f._m < NEAR_EDGE_M ? 'next to the parcel' : `${metres(f._m)} away`;
+    const key = name(f.properties);
+    const had = by.get(key);
+    if (!had || pct > had.pct) by.set(key, { pct, m: f._m, line: `${key}, ${where}` });
+  }
+  if (!by.size) return clear(label, none);
+  const list = [...by.values()].sort((a, b) => b.pct - a.pct || a.m - b.m);
+  return applies(label, `${list.slice(0, 3).map((h) => h.line).join('; ')}${list.length > 3 ? `; and ${list.length - 3} more` : ''}. ${note}`);
+}
+export const wildlifeCheck = (parcel, fc) => areaFindings('Wildlife lands within 1 km', parcel, fc,
+  (p) => (p.kind === 'refuge' ? `${p.name} (${p.type.toLowerCase()})` : p.name || p.type),
+  'Hunting and access rules can apply.', 'No wildlife management area, refuge or special conservation area.');
+export const treatyCheck = (parcel, fc) => areaFindings('Treaty land claims within 1 km', parcel, fc,
+  (p) => (p.kind === 'purchase' ? `${p.name}, purchased land` : `${p.name}, selected Crown land${p.status ? ` (${p.status})` : ''}`),
+  'Confirm the current status with the province.', 'No treaty land entitlement selection or purchase. Existing reserves are not in this layer.');

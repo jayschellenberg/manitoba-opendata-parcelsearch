@@ -25,9 +25,11 @@ import { soilMatchesFromShard, soilRollKey } from '../lib/soilfacts.js';
 import { cliClassRollup } from '../lib/cliRollup.js';
 import { fetchSpecialPlanningAreas } from '../lib/specialPlanningAreas.js';
 import { fetchNewPlans } from '../lib/newPlans.js';
+import { fetchRuralLayersAt, wellLine, aquiferText } from '../lib/ruralLayers.js';
 import {
   STATE_WORD, zoningChangeCheck, specialAreaCheck, newPlanFindings, newerThan, floodChecks,
   capabilityText, soilNamesText, waterCheck, tileCheck, irrigationCheck, highwayCheck, contaminatedFindings,
+  wellFindings, drainCheck, wildlifeCheck, treatyCheck, WELL_NEAR_M,
 } from '../lib/ruralChecks.js';
 import { readLandfacts, landMix, croppedYears, observedYears, lastThree } from '../lib/landfacts.js';
 import { readMfnb, primaryEvent, mfnbDu } from '../lib/mfNewbuild.js';
@@ -116,7 +118,7 @@ async function main() {
   ]));
 
   const [asmt, asmtMeta, zoningRaw, zoningNearRaw, devRaw, flood, water, masc, landfacts, mfnb, contam, stations, traffic, census,
-    waterIdx, waterRights, flow, spa, plans, dfa, f200, hist, sma, soilShard] = await Promise.all([
+    waterIdx, waterRights, flow, spa, plans, dfa, f200, hist, sma, soilShard, ruralAt] = await Promise.all([
     settle(lookupAssessment({ muni_no: muniNo, roll_no_txt: roll })),
     settle(fetch(`${MB_PARCEL_DATA_CDN}/assessment/_index.json`).then((r) => r.json()).then((j) => j.metadata)),
     settle(fetchZoningOverlap(subjectFc)),
@@ -140,6 +142,7 @@ async function main() {
     settle(fetchNewPlans()),
     ...['dfa', 'f200', 'hist', 'sma'].map((k) => settle(fetchFloodOverlay(k))),
     settle(fetchSoilfactsForMuni(muni)),
+    settle(fetchRuralLayersAt(bboxOf(subject.geometry))),
   ]);
   const zoningFc = whole(zoningRaw);
   const zoningNearFc = whole(zoningNearRaw);
@@ -177,15 +180,20 @@ async function main() {
   // Flood and water
   const waterBuilt = String(waterIdx?._meta?.generated_at || '').slice(0, 10);
   const floodRows = floodChecks(subject, roll, flood, { dfa, f200, hist, sma });
+  const wells = wellFindings(subject, ruralAt?.wells);
   const waterRows = [
     waterCheck(water, roll, { isNew: newerThan(subject, plans, waterBuilt) }),
     tileCheck(subject, waterRights?.tile),
     irrigationCheck(subject, waterRights?.irrigation),
+    wells.check,
+    drainCheck(subject, ruralAt?.drains),
   ];
   section('rp-flood', 'Flood and water', checkTable([...floodRows, ...waterRows])
     + '<p class="rp-note">Screening only. Designated Flood Area status, flood-proofing levels and permits are set by Manitoba Transportation and Infrastructure. Percentages are of the parcel.</p>');
   cite('Flood zones', 'MBFloodMapping layers (Designated Flood Areas, 1-in-200, 1997/2009/2011 extents, Special Management Area).');
   cite('Water frontage', `Mapped water within 50 m${waterBuilt ? `, table built ${waterBuilt}` : ''}.`);
+  cite('Water wells', "Manitoba GWDrill (live): drillers' and consultants' logs. The province says it is not a full list of wells and should not be the only source. OpenMB Information and Data Use Licence.");
+  cite('Drains and waterways', 'Provincial Waterways (live). OpenMB Information and Data Use Licence.');
   cite('Tile drainage, irrigation', 'Manitoba Water Licensing Portal (WALLAS), licensed works only (live).');
 
   // Land: rural parcels only. Land facts exist for 20 acres and up; a MASC
@@ -233,6 +241,12 @@ async function main() {
     ? `<table class="rp-table"><thead><tr><th>Site</th><th>Address</th><th>Group</th><th>Distance</th></tr></thead><tbody>${cs.near.slice(0, 8).map((h) => `<tr><td>${esc(h.properties?.NAME)}</td><td>${esc(h.properties?.ADDRESS)}</td><td>${esc(h.properties?.CSGROUP)}</td><td>${h._m < 1 ? 'On the parcel' : fmtDistance(h._m)}</td></tr>`).join('')}</tbody></table>${cs.near.length > 8 ? `<p class="rp-note">${cs.near.length - 8} more not shown.</p>` : ''}`
     : '<p>None listed in the provincial registry.</p>'}`);
   cite('Contaminated sites', 'Manitoba Contaminated Sites Registry (live CSV). Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use Licence.');
+  if (!ruralAt?.wells) nearHtml.push(`<h3>Water well records within ${WELL_NEAR_M} m of the parcel</h3>${NOT_LOADED}`);
+  else {
+    nearHtml.push(`<h3>Water well records within ${WELL_NEAR_M} m of the parcel</h3>${wells.near.length
+      ? `<table class="rp-table"><thead><tr><th>Record</th><th>Aquifer</th><th>Status</th><th>Distance</th></tr></thead><tbody>${wells.near.slice(0, 6).map((f) => { const w = f.properties; return `<tr><td>${esc(wellLine(w))}</td><td>${esc(aquiferText(w) || '—')}</td><td>${esc(w.sealed ? 'Sealed' : w.status && w.status !== 'unknown' ? w.status[0].toUpperCase() + w.status.slice(1) : '—')}</td><td>${f._m < 1 ? 'On the parcel' : fmtDistance(f._m)}${w.placed ? '' : ' (rough)'}</td></tr>`; }).join('')}</tbody></table>`
+      : '<p>None on record.</p>'}<p class="rp-note">${wells.near.length > 6 ? `${wells.near.length - 6} more not shown. ` : ''}${esc(wells.stats)} ${wells.near.length ? '"Rough" means plotted only to the quarter section or so.' : ''}</p>`);
+  }
   const np = newPlanFindings(subject, plans);
   if (np.near.length) {
     nearHtml.push(`<h3>New survey plans within 1 km of the parcel</h3><table class="rp-table"><thead><tr><th>Plan</th><th>Lots</th><th>First seen by</th><th>Distance</th></tr></thead><tbody>${np.near.slice(0, 8).map((f) => `<tr><td>${esc(f.properties.plan)}</td><td>${esc(f.properties.lots)}</td><td>${esc(f.properties.by)}</td><td>${f._m < 1 ? 'Touches the parcel' : fmtDistance(f._m)}</td></tr>`).join('')}</tbody></table>${np.near.length > 8 ? `<p class="rp-note">${np.near.length - 8} more not shown.</p>` : ''}`);
@@ -266,7 +280,11 @@ async function main() {
     ...waterRows,
     cs.check,
     highwayCheck(subject, flow && joinFlowHistory(flow, traffic)),
-  ]) + '<p class="rp-note">Bold means something applies or needs a look. "Not checked" and "No record" are not the same as clear. Not covered here: heritage, Crown land, conservation agreements, livestock operations and setbacks, wells, pipelines and utility easements.</p>');
+    wildlifeCheck(subject, ruralAt?.wildlife),
+    treatyCheck(subject, ruralAt?.treaty),
+  ]) + '<p class="rp-note">Bold means something applies or needs a look. "Not checked" and "No record" are not the same as clear. Not covered here: heritage, Crown land, conservation agreements, existing reserves, livestock operations and setbacks, municipal drains, pipelines and utility easements.</p>');
+  cite('Wildlife lands', 'Manitoba Wildlife Lands: management areas, refuges, special conservation areas (live). OpenMB Information and Data Use Licence.');
+  cite('Treaty land claims', 'Treaty Land Entitlement selections and acquisitions (live). OpenMB Information and Data Use Licence.');
   cite('Highways', 'MHTIS traffic flow segments (Manitoba Transportation and Infrastructure / University of Manitoba); counts from the annual reports where published.');
   cite('Special planning area', 'Inland Port Special Planning Area, Manitoba Regulation 48/2016.');
 

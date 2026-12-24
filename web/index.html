@@ -1518,6 +1518,12 @@
             <button id="grid-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Sec-Twp grid + river lots. Tri-state cycle: 1st click → Section/township grid (one box per 1-mile section); 2nd click → Quarter section grid (four boxes per section, requires a municipality); 3rd click → off. River lots ride along on both grid modes. Without a municipality, only the section grid is available (province-wide).">
               <span class="overlay-btn-label">Section/Township Grid</span>
             </button>
+            <button id="wildlife-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Wildlife Lands — wildlife management areas, refuges and special conservation areas. A refuge can include private land; it restricts hunting.">
+              <span class="overlay-btn-label">Wildlife Lands</span>
+            </button>
+            <button id="treaty-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Treaty Land Claims — land selected (orange, Crown land) or purchased (purple) by First Nations under treaty land entitlement. Existing reserves are not in this layer. The province updates it often.">
+              <span class="overlay-btn-label">Treaty Land Claims</span>
+            </button>
             </div>
           </details>
 
@@ -1556,6 +1562,12 @@
             </button>
             <button id="irrigation-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Irrigation Licences — licensed water-use points of diversion (blue, where water is taken) and points of use (violet, where it's applied), from WALLAS. Click for licensee, groundwater vs surface source, and works type.">
               <span class="overlay-btn-label">Irrigation Licences</span>
+            </button>
+            <button id="wells-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Water Wells — drillers' records from the province's GWDrill database: use, depth, aquifer and year. Solid marker = located to 50 m or better; hollow = only roughly located, often at the centre of the quarter section; grey = sealed. Loaded for the visible map area, from zoom 11 in. Not a full list of wells.">
+              <span class="overlay-btn-label">Water Wells</span>
+            </button>
+            <button id="drains-toggle" type="button" class="overlay-btn" aria-pressed="false" title="Provincial Drains — drains, waterways, dikes, dams and reservoirs that the province designates and maintains. Municipal drains are not in this layer.">
+              <span class="overlay-btn-label">Provincial Drains</span>
             </button>
             <!-- Search narrowing, at the foot of the group so it reads as
                  "these layers, and optionally only parcels that have
