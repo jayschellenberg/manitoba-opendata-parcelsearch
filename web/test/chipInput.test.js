@@ -22,6 +22,7 @@
 // Run: cd web && node test/chipInput.test.js
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const results = [];
 function test(name, fn) {
@@ -226,6 +227,32 @@ test('a single-token paste is left to the browser default', () => {
   h.textInput.dispatchEvent(ev);
   assert.equal(ev.defaultPrevented, false, 'single token should not be intercepted');
   assert.deepEqual(h.chips(), []);
+});
+
+console.log('\nSearch clicked straight after typing');
+
+// The blur commit waits 50 ms. A click landing sooner used to search without
+// the roll and return the whole municipality or city.
+test('chip-input:commit takes the half-typed roll at once', () => {
+  h.reset();
+  h.textInput.value = '65400';
+  h.hidden.dispatchEvent(new Event('chip-input:commit'));
+  assert.equal(h.hidden.value, '65400');
+  assert.deepEqual(h.chips(), ['65400']);
+  assert.equal(h.textInput.value, '');
+});
+
+test('chip-input:commit with nothing typed leaves the rolls alone', () => {
+  h.reset();
+  h.textInput.value = '65400';
+  h.hidden.dispatchEvent(new Event('chip-input:commit'));
+  h.hidden.dispatchEvent(new Event('chip-input:commit'));
+  assert.equal(h.hidden.value, '65400');
+});
+
+test('the Search button commits the typed roll before it searches', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /\$search\.addEventListener\('click', \(\) => \{\s*\$roll\??\.dispatchEvent\(new Event\('chip-input:commit'\)\);\s*runSearch\(\);\s*\}\);/);
 });
 
 const failed = results.filter((r) => r.status === 'fail');

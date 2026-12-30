@@ -2729,7 +2729,10 @@ if (initialUrlState.muni) {
 setExportEnabled(false);
 updateSortIndicators();
 
-$search.addEventListener('click', runSearch);
+$search.addEventListener('click', () => {
+  $roll.dispatchEvent(new Event('chip-input:commit'));
+  runSearch();
+});
 $clear.addEventListener('click', clearAll);
 // The button also empties Additional Searches; clearRollAddress() on its own
 // (Show all kept) leaves that group alone.
