@@ -252,7 +252,7 @@ export function buildOpenApi({ parcelData, history }) {
             { name: 'sha', in: 'path', required: true, schema: { type: 'string', pattern: '^[0-9a-f]{40}$' }, description: 'Use the pin in /agents.json' },
             { name: 'path', in: 'path', required: true, schema: { type: 'string' }, description: 'e.g. assessment/168.json, flood/_index.json' },
           ],
-          responses: { 200: json, 404: { description: 'No such file at that commit' } },
+          responses: { 200: json, 307: { description: 'Not the current pin; redirects to the same file at the current one' }, 404: { description: 'No such file at that commit' } },
         },
       },
       '/api/assessment-index': { get: { summary: 'Assessed values for every parcel, keyed "muni_no|Roll_No_Txt"', responses: { 200: json } } },
