@@ -14,11 +14,15 @@ export const ROLL_LABEL_SIZE_STOPS = [
   [19, [[0.1, 11], [1, 14], [10, 16], [80, 18], [640, 20]]],
 ];
 
-/** The layer's zoom-then-acreage interpolate expression. */
-export function rollLabelSizeExpression() {
+/**
+ * The layer's zoom-then-acreage interpolate expression, every size times
+ * `scale`. The sizes are scaled here because MapLibre rejects ['*', scale, expr]:
+ * a zoom interpolate must be the outermost expression.
+ */
+export function rollLabelSizeExpression(scale = 1) {
   const out = ['interpolate', ['linear'], ['zoom']];
   for (const [zoom, stops] of ROLL_LABEL_SIZE_STOPS) {
-    out.push(zoom, ['interpolate', ['linear'], ['to-number', ['get', '_acres'], 1], ...stops.flat()]);
+    out.push(zoom, ['interpolate', ['linear'], ['to-number', ['get', '_acres'], 1], ...stops.flatMap(([acres, px]) => [acres, px * scale])]);
   }
   return out;
 }
