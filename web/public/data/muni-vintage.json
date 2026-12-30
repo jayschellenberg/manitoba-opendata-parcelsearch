@@ -1,9 +1,9 @@
 {
  "version": 1,
  "metadata": {
-  "generated_at": "2026-12-23T15:38:47.364Z",
+  "generated_at": "2026-12-30T15:36:23.559Z",
   "source": "mao-scrape muni_refresh_ledger.csv (assessment cadence, month precision)",
-  "source_modified": "2026-12-23T10:57:26.068Z",
+  "source_modified": "2026-12-29T05:25:21.412Z",
   "precision": "month",
   "row_count": 186
  },
@@ -12,8 +12,8 @@
    "muni_no": "741",
    "name": "AGHAMING (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -68,16 +68,16 @@
    "muni_no": "781",
    "name": "BADEN (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "782",
    "name": "BARROWS (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -92,8 +92,8 @@
    "muni_no": "744",
    "name": "BERENS RIVER (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -108,8 +108,8 @@
    "muni_no": "746",
    "name": "BISSETT (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -140,8 +140,8 @@
    "muni_no": "734",
    "name": "BROCHET (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -156,8 +156,8 @@
    "muni_no": "783",
    "name": "CAMPERVILLE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -196,8 +196,8 @@
    "muni_no": "603",
    "name": "CHURCHILL (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 12
   },
   {
@@ -220,8 +220,8 @@
    "muni_no": "784",
    "name": "CORMORANT (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -236,32 +236,32 @@
    "muni_no": "727",
    "name": "CRANE RIVER (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "707",
    "name": "CROSS LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "747",
    "name": "DALLAS/RED ROSE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "411",
    "name": "DAUPHIN (CITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-27",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -276,16 +276,16 @@
    "muni_no": "748",
    "name": "DAUPHIN RIVER (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "785",
    "name": "DAWSON BAY (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -308,8 +308,8 @@
    "muni_no": "786",
    "name": "DUCK BAY (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -340,8 +340,8 @@
    "muni_no": "736",
    "name": "EASTERVILLE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -388,16 +388,16 @@
    "muni_no": "750",
    "name": "FISHER BAY (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "540",
    "name": "FLIN FLON (CITY)",
    "region": "North",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-26",
    "cadence_months": 12
   },
   {
@@ -412,8 +412,8 @@
    "muni_no": "619",
    "name": "GILLAM (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -444,8 +444,8 @@
    "muni_no": "704",
    "name": "GODS LAKE NARROWS (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -460,8 +460,8 @@
    "muni_no": "615",
    "name": "GRAND RAPIDS (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -516,8 +516,8 @@
    "muni_no": "752",
    "name": "HARWILL (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -532,16 +532,16 @@
    "muni_no": "738",
    "name": "HERB LAKE LANDING (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "754",
    "name": "HOMEBROOK-PEONAN POINT (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -549,31 +549,31 @@
    "name": "ILFORD (NORTHERN COMMUNITY)",
    "region": "North",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "755",
    "name": "ISLAND LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "604",
    "name": "KELSEY (RM)",
    "region": "North",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 12
   },
   {
    "muni_no": "196",
    "name": "KILLARNEY TURTLE MOUNTAIN (MUNICIPALITY)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -620,16 +620,16 @@
    "muni_no": "760",
    "name": "LITTLE GRAND RAPIDS (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "761",
    "name": "LOON STRAITS (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -644,16 +644,16 @@
    "muni_no": "145",
    "name": "LOUISE (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-23",
    "cadence_months": 6
   },
   {
    "muni_no": "614",
    "name": "LYNN LAKE (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -661,15 +661,15 @@
    "name": "MACDONALD (RM)",
    "region": "Winnipeg",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-24",
    "cadence_months": 6
   },
   {
    "muni_no": "728",
    "name": "MALLARD (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -677,15 +677,15 @@
    "name": "MANIGOTAGAN (NORTHERN COMMUNITY)",
    "region": "North",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "763",
    "name": "MATHESON ISLAND (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -700,8 +700,8 @@
    "muni_no": "729",
    "name": "MEADOW PORTAGE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -740,16 +740,16 @@
    "muni_no": "151",
    "name": "MONTCALM (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-24",
    "cadence_months": 6
   },
   {
    "muni_no": "787",
    "name": "MOOSE LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -757,15 +757,15 @@
    "name": "MORDEN (CITY)",
    "region": "South-Central / Central Plains",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-18",
+   "last_refreshed_date": "2026-12-26",
    "cadence_months": 6
   },
   {
    "muni_no": "152",
    "name": "MORRIS (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-24",
    "cadence_months": 6
   },
   {
@@ -788,8 +788,8 @@
    "muni_no": "617",
    "name": "MOUNTAIN (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 6
   },
   {
@@ -797,47 +797,47 @@
    "name": "MUNICIPAL AND NORTHERN RELATIONS (700)",
    "region": "North",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "701",
    "name": "MUNICIPAL AND NORTHERN RELATIONS (701)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "702",
    "name": "MUNICIPAL AND NORTHERN RELATIONS (702)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "703",
    "name": "MUNICIPAL AND NORTHERN RELATIONS (703)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "608",
    "name": "MYSTERY LAKE (LGD)",
    "region": "North",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 12
   },
   {
    "muni_no": "788",
    "name": "NATIONAL MILLS (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
@@ -852,8 +852,8 @@
    "muni_no": "706",
    "name": "NELSON HOUSE  (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -892,8 +892,8 @@
    "muni_no": "710",
    "name": "NORWAY HOUSE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -917,47 +917,47 @@
    "name": "PELICAN RAPIDS (NORTHERN COMMUNITY)",
    "region": "North",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
    "muni_no": "161",
    "name": "PEMBINA (MUNICIPALITY)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-01",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-24",
    "cadence_months": 6
   },
   {
    "muni_no": "712",
    "name": "PIKWITONEI (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "616",
    "name": "PINAWA (LGD)",
    "region": "Southeast",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 6
   },
   {
    "muni_no": "765",
    "name": "PINE DOCK (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "610",
    "name": "PINEY (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 6
   },
   {
@@ -973,7 +973,7 @@
    "name": "PORTAGE LA PRAIRIE (CITY)",
    "region": "South-Central / Central Plains",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 6
   },
   {
@@ -996,8 +996,8 @@
    "muni_no": "192",
    "name": "PRAIRIE LAKES (RM)",
    "region": "West & Parkland",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -1012,24 +1012,24 @@
    "muni_no": "766",
    "name": "PRINCESS HARBOUR (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "792",
    "name": "RED DEER LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-29",
    "cadence_months": 12
   },
   {
    "muni_no": "611",
    "name": "REYNOLDS (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-17",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 6
   },
   {
@@ -1076,8 +1076,8 @@
    "muni_no": "730",
    "name": "ROCK RIDGE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -1093,7 +1093,7 @@
    "name": "ROLAND (RM)",
    "region": "South-Central / Central Plains",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-24",
    "cadence_months": 6
   },
   {
@@ -1132,8 +1132,8 @@
    "muni_no": "731",
    "name": "SALT POINT (NORTHERN SETTLEMENT)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -1148,16 +1148,16 @@
    "muni_no": "708",
    "name": "SEYMOURVILLE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "713",
    "name": "SHERRIDON (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -1172,8 +1172,8 @@
    "muni_no": "448",
    "name": "SNOW LAKE (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-08",
-   "last_refreshed_date": "2026-08-26",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-26",
    "cadence_months": 12
   },
   {
@@ -1188,16 +1188,16 @@
    "muni_no": "714",
    "name": "SOUTH INDIAN LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "732",
    "name": "SPENCE LAKE (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -1220,8 +1220,8 @@
    "muni_no": "176",
    "name": "ST CLEMENTS (RM)",
    "region": "Interlake",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -1229,7 +1229,7 @@
    "name": "ST FRANCOIS XAVIER (RM)",
    "region": "South-Central / Central Plains",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-01",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -1252,8 +1252,8 @@
    "muni_no": "190",
    "name": "STANLEY (RM)",
    "region": "South-Central / Central Plains",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-25",
    "cadence_months": 6
   },
   {
@@ -1284,8 +1284,8 @@
    "muni_no": "451",
    "name": "STEINBACH (CITY)",
    "region": "Southeast",
-   "last_refreshed": "2026-11",
-   "last_refreshed_date": "2026-11-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-26",
    "cadence_months": 6
   },
   {
@@ -1300,8 +1300,8 @@
    "muni_no": "612",
    "name": "STUARTBURN (RM)",
    "region": "Southeast",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-02",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 6
   },
   {
@@ -1340,8 +1340,8 @@
    "muni_no": "457",
    "name": "THE PAS (TOWN)",
    "region": "North",
-   "last_refreshed": "2026-09",
-   "last_refreshed_date": "2026-09-24",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-26",
    "cadence_months": 12
   },
   {
@@ -1349,15 +1349,15 @@
    "name": "THICKET PORTAGE (NORTHERN COMMUNITY)",
    "region": "North",
    "last_refreshed": "2026-12",
-   "last_refreshed_date": "2026-12-02",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
    "muni_no": "560",
    "name": "THOMPSON (CITY)",
    "region": "North",
-   "last_refreshed": "2026-07",
-   "last_refreshed_date": null,
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-27",
    "cadence_months": 12
   },
   {
@@ -1404,8 +1404,8 @@
    "muni_no": "716",
    "name": "WABOWDEN (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
@@ -1420,8 +1420,8 @@
    "muni_no": "733",
    "name": "WATERHEN (NORTHERN COMMUNITY)",
    "region": "North",
-   "last_refreshed": "2026-10",
-   "last_refreshed_date": "2026-10-20",
+   "last_refreshed": "2026-12",
+   "last_refreshed_date": "2026-12-28",
    "cadence_months": 12
   },
   {
