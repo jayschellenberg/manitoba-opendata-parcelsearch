@@ -31,6 +31,7 @@ import {
   initMap,
   showResults,
   setMuniParcelsData,
+  setMuniParcelsScope,
   setMuniParcelsVisible,
   setSurveyGridData,
   setSurveyGridVisible,
@@ -54,6 +55,7 @@ import {
 } from './lib/imageOutput.js';
 import { groupParcelsForSnapshots, snapshotBaseName } from './lib/snapshotGroups.js';
 import { provenanceWithSkipped } from './lib/provenance.js';
+import { rollLabelSizeExpression } from './lib/rollLabelSize.js';
 
 const EXPORT_W = SNAPSHOT_W;
 const EXPORT_H = SNAPSHOT_H;
@@ -167,6 +169,9 @@ export async function generateParcelSnapshotsZip(parcelFc, opts = {}) {
       const muniKey = group.muniNames.join('|');
       if (muniKey !== loadedMuniKey) {
         loadedMuniKey = muniKey;
+        // The parcel lines and roll numbers draw from vector tiles, which show
+        // nothing until they are told which municipalities to draw.
+        setMuniParcelsScope(map, group.muniNames);
         setMuniParcelsData(map, await loadMuniFabric(group.muniNames, fetchMuniFabric));
         // Set empty when unavailable so a prior muni's lines don't bleed
         // into this one's frames.
@@ -299,17 +304,13 @@ async function loadSurveyGrid(muniNames, fetchSurveyGrid) {
 
 /**
  * Render the muni roll-number labels at `scale`× their normal size, on the
- * export map only. The base `muni-parcels-label` text-size is a zoom×acreage
- * `interpolate` expression (see map.js); wrapping it in a multiply leaves
- * that whole ramp intact and just scales the result, so it stays correct if
- * the base ramp is ever retuned. No-op when the layer or property is absent.
+ * export map only. Built from the same size table as the main map's layer,
+ * so it follows any retuning there. No-op when the layer is absent.
  */
 function scaleRollLabels(map, scale) {
   const LAYER = 'muni-parcels-label';
   if (scale === 1 || !map.getLayer(LAYER)) return;
-  const base = map.getLayoutProperty(LAYER, 'text-size');
-  if (base == null) return;
-  map.setLayoutProperty(LAYER, 'text-size', ['*', scale, base]);
+  map.setLayoutProperty(LAYER, 'text-size', rollLabelSizeExpression(scale));
 }
 
 // ---- framing -----------------------------------------------------------

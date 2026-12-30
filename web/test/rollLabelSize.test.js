@@ -5,6 +5,7 @@
 // Run: cd web && node test/rollLabelSize.test.js
 
 import assert from 'node:assert/strict';
+import { expression, latest } from '@maplibre/maplibre-gl-style-spec';
 import { rollLabelSize, rollLabelSizeExpression } from '../src/lib/rollLabelSize.js';
 
 // The expression the muni-parcels-label layer carried before the table
@@ -34,5 +35,17 @@ assert.equal(rollLabelSize(14, 5.5), 11);
 assert.equal(rollLabelSize(17, undefined), 9);
 assert.equal(rollLabelSize(17, null), 9);
 assert.equal(rollLabelSize(17, 'n/a'), 12);
+
+// The Aerial Pack's doubled labels: MapLibre must accept the expression (it
+// refused the old ['*', 2, expr], so the labels never grew), and it must
+// evaluate to exactly twice the normal size.
+const spec = latest.layout_symbol['text-size'];
+const doubled = expression.createPropertyExpression(rollLabelSizeExpression(2), spec);
+assert.equal(doubled.result, 'success', JSON.stringify(doubled.value));
+for (const [zoom, acres] of [[13, 0.1], [15.5, 1], [17, 160], [19, 640]]) {
+  const px = doubled.value.evaluate({ zoom }, { type: 1, properties: { _acres: acres } });
+  assert.ok(Math.abs(px - 2 * rollLabelSize(zoom, acres)) < 1e-9, `zoom ${zoom}, ${acres} ac: ${px}`);
+}
+assert.equal(expression.createPropertyExpression(['*', 2, rollLabelSizeExpression()], spec).result, 'error');
 
 console.log('rollLabelSize.test.js: all assertions passed');
