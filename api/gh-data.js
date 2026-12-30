@@ -22,12 +22,23 @@
 // Failures are returned with `no-store` so a transient upstream 429 or
 // 5xx can't get pinned into the edge cache for a year.
 
+import { MB_PARCEL_DATA_REVISION, MB_PARCEL_HISTORY_REVISION } from '../web/src/arcgis.js';
+
 export const config = {
   runtime: 'edge',
 };
 
 const OWNER = 'jayschellenberg';
-const REPOS = new Set(['mb-parcel-data', 'mb-parcel-history']);
+// Only the commit the app itself is pinned to is ever fetched, read from the
+// app's own source so a repin moves both at once and nothing here needs
+// editing. Repo name + any SHA is not enough: GitHub also serves commits from
+// strangers' forks under the parent repo's address. A request for another
+// commit (a tab left open across a repin, an old bookmark) is redirected to
+// the same file at the current one.
+const PINS = {
+  'mb-parcel-data': MB_PARCEL_DATA_REVISION,
+  'mb-parcel-history': MB_PARCEL_HISTORY_REVISION,
+};
 
 const PATH_RE = /^\/?gh-data\/([^/]+)\/([0-9a-f]{40})\/(.+)$/;
 
@@ -54,7 +65,7 @@ export default async function handler(request) {
   // whether a function sees the original or destination URL).
   const raw = url.searchParams.get('p') || url.pathname;
   const m = PATH_RE.exec(raw.startsWith('/') ? raw : `/${raw}`);
-  if (!m || !REPOS.has(m[1])
+  if (!m || !Object.hasOwn(PINS, m[1])
     || !m[3].split('/').every((segment) => SEGMENT_RE.test(segment))) {
     return fail(400, 'Bad gh-data path');
   }
@@ -62,6 +73,17 @@ export default async function handler(request) {
   const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
   if (!Object.hasOwn(CONTENT_TYPES, ext)) {
     return fail(400, 'Unsupported gh-data file type');
+  }
+
+  if (sha !== PINS[repo]) {
+    return new Response(null, {
+      status: 307,
+      headers: {
+        Location: `/gh-data/${repo}/${PINS[repo]}/${path}`,
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 
   let upstream;

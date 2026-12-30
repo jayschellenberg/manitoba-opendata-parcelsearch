@@ -5,11 +5,14 @@
 // Run: cd web && node test/ghData.test.js
 
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import handler from '../../api/gh-data.js';
-import { MB_PARCEL_DATA_CDN } from '../src/arcgis.js';
+import { MB_PARCEL_DATA_CDN, MB_PARCEL_DATA_REVISION, MB_PARCEL_HISTORY_REVISION } from '../src/arcgis.js';
 
 const REPO = 'mb-parcel-data';
-const SHA = 'a'.repeat(40);
+const SHA = MB_PARCEL_DATA_REVISION;
 const BASE = `/gh-data/${REPO}/${SHA}`;
 
 const BAD = {
@@ -60,7 +63,7 @@ assert.equal(calls.length, 0);
 // Real paths still work, both ways the platform can hand them over.
 for (const p of [
   `${MB_PARCEL_DATA_CDN}/data/index.json`,
-  `/gh-data/mb-parcel-history/${SHA}/data/rolls_101.json`,
+  `/gh-data/mb-parcel-history/${MB_PARCEL_HISTORY_REVISION}/data/rolls_101.json`,
   `${BASE}/data/R.M.-of_X/a-b_c.1.csv`,
 ]) {
   for (const res of [await viaParam(p), await handler(new Request(`https://site.test${p}`))]) {
@@ -73,6 +76,22 @@ for (const p of [
   assert.equal(init.redirect, 'manual');
 }
 
+// Any other commit, including one from a stranger's fork, never reaches GitHub:
+// it goes to the same file at the pinned commit.
+assert.match(MB_PARCEL_HISTORY_REVISION, /^[0-9a-f]{40}$/);
+for (const [repo, pin, other] of [
+  ['mb-parcel-data', MB_PARCEL_DATA_REVISION, 'a'.repeat(40)],
+  ['mb-parcel-history', MB_PARCEL_HISTORY_REVISION, MB_PARCEL_DATA_REVISION],
+]) {
+  calls = [];
+  const res = await viaParam(`/gh-data/${repo}/${other}/data/a.json`);
+  assert.equal(res.status, 307);
+  assert.equal(res.headers.get('location'), `/gh-data/${repo}/${pin}/data/a.json`);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(calls.length, 0);
+  assert.equal((await viaParam(res.headers.get('location'))).status, 200, 'one hop, no loop');
+}
+
 // A redirect or an upstream error is never served or cached as data.
 for (const [upstream, expected] of [[302, 502], [404, 404], [429, 429]]) {
   reply = () => new Response(null, { status: upstream, headers: { location: 'https://example.com/' } });
@@ -83,4 +102,21 @@ for (const [upstream, expected] of [[302, 502], [404, 404], [429, 429]]) {
 }
 
 globalThis.fetch = realFetch;
+
+// The function imports its pins from src/arcgis.js, so that module and all it
+// imports must load on Vercel's edge, which has no window, document or
+// location. Load the bundle with only web-standard globals; a browser-only
+// top-level statement added there fails here (and stops the deploy) instead
+// of taking down every /gh-data file.
+const { outputFiles } = await build({
+  entryPoints: [fileURLToPath(new URL('../../api/gh-data.js', import.meta.url))],
+  bundle: true, write: false, format: 'iife', globalName: 'edge', logLevel: 'error',
+  logOverride: { 'empty-import-meta': 'silent' },
+});
+const context = vm.createContext({
+  URL, Request, Response, Headers, TextEncoder, TextDecoder, AbortController, setTimeout, clearTimeout, console,
+  fetch: async () => new Response('{}'),
+});
+vm.runInContext(`${outputFiles[0].text};globalThis.edge = edge;`, context);
+assert.equal((await context.edge.default(new Request(`https://site.test${BASE}/a.json`))).status, 200);
 console.log('ghData.test.js: all assertions passed');

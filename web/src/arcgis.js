@@ -2605,6 +2605,9 @@ export function fetchFloodOverlayMeta() {
 // fix), update this SHA to the new commit — see MAINTENANCE.md.
 const HISTORICAL_CDN =
   `${GH_DATA_ORIGIN}/gh-data/mb-parcel-history/1f8c8db5638cdb8d95ebc206f211c673e21c6f31`;
+// The commit in that address, for api/gh-data.js. The repin scripts rewrite the
+// address (history-pin-lib.ps1), so it is read from there, not repeated.
+export const MB_PARCEL_HISTORY_REVISION = HISTORICAL_CDN.split('/').pop();
 const HISTORICAL_INDEX_TTL_MS = 24 * 60 * 60 * 1000;        // 1 day — so new years surface
 const HISTORICAL_MANIFEST_TTL_MS = 6 * 60 * 60 * 1000;     // 6 h — gates the shard version token, keep fresh
 const HISTORICAL_SHARD_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days — safe: the key is version-stamped, so a rebuild changes it
