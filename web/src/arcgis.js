@@ -4055,14 +4055,22 @@ export async function fetchCompleteFeatureSet(baseUrl, params, label = 'ArcGIS d
 }
 
 /**
+ * Whether the service says a response is not the full set. With f=geojson
+ * ArcGIS Online puts the flag under `properties`; f=json has it at the top.
+ */
+function exceededTransferLimit(fc) {
+  return fc?.exceededTransferLimit === true || fc?.properties?.exceededTransferLimit === true;
+}
+
+/**
  * Walk through `resultOffset`-paginated query results and concatenate. The
  * service caps each page at 2000 (we ask for the page size verbatim). We
  * stop early when the cumulative count hits `cap` or when a page returns
- * fewer features than requested (i.e. the last page).
+ * fewer features than requested without the service flagging more.
  *
  * Sets `_truncated: true` on the returned collection if `cap` was reached
- * before the service ran out of features — UI surfaces this so the user
- * can refine.
+ * (or the service stopped sending) before it ran out of features — UI
+ * surfaces this so the user can refine.
  */
 async function fetchAllPages(baseUrl, params, cap) {
   const all = [];
@@ -4077,31 +4085,32 @@ async function fetchAllPages(baseUrl, params, cap) {
   const pagedParams = params.orderByFields
     ? params
     : { ...params, orderByFields: 'OBJECTID ASC' };
-  for (let offset = 0; offset < cap; offset += PAGE_SIZE) {
-    const remaining = cap - offset;
-    const page = Math.min(PAGE_SIZE, remaining);
+  let offset = 0;
+  while (offset < cap) {
+    const page = Math.min(PAGE_SIZE, cap - offset);
     const fc = await fetchPage(baseUrl, {
       ...pagedParams,
       resultOffset: String(offset),
       resultRecordCount: String(page),
     });
     const feats = fc.features || [];
+    const serviceHasMore = exceededTransferLimit(fc);
     all.push(...feats);
-    // Two end conditions:
-    //   - The service told us this isn't the full set: exceededTransferLimit
-    //   - The page returned fewer rows than we asked for: last page
-    const hasMore = fc.exceededTransferLimit === true || feats.length === page;
-    if (feats.length < page) break;
-    if (!hasMore) break;
-    if (all.length >= cap) {
-      // If the service set exceededTransferLimit, we know there's more
-      // data left. But the flag is inconsistent across hosted services —
-      // a full page at the app-level cap also implies "probably more,"
-      // since the alternative (the dataset ending exactly at the cap)
-      // is rare. Treat both as truncated so the UI surfaces it.
-      truncated = fc.exceededTransferLimit === true || feats.length === page;
+    // Advance by what arrived, not by what was asked for: a layer whose
+    // maxRecordCount is below PAGE_SIZE answers with a short page.
+    offset += feats.length;
+    if (feats.length === 0) {
+      // Nothing more is coming. If the service still says there is more,
+      // the result is incomplete and must say so.
+      truncated = serviceHasMore;
       break;
     }
+    // A short page is the last one, unless the service says otherwise.
+    if (feats.length < page && !serviceHasMore) break;
+    // At the cap, a full page also implies "probably more": the flag is
+    // inconsistent across hosted services, and a dataset ending exactly at
+    // the cap is rare. Mark it so the UI surfaces it.
+    if (offset >= cap) truncated = true;
   }
   return {
     type: 'FeatureCollection',

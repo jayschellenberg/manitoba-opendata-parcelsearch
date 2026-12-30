@@ -54,7 +54,7 @@ export function buildAgentsIndex({ parcelData, history }, builtAt = new Date().t
     usage: [
       'Screening and research only. Not an appraisal, survey, legal or planning opinion; confirm zoning with the municipality and assessment with MAO before relying on either.',
       'Prefer the pinned /gh-data URLs: they are immutable per commit and edge-cached, so repeat fetches are cheap. Do not crawl the live ArcGIS services province-wide.',
-      'The live provincial ROLL_ENTRY service has required a token since 2026-11-17. Use rollentry-snapshot below for parcel records and geometry.',
+      'Parcel records: try the live provincial ROLL_ENTRY layer first and use rollentry-snapshot below when it refuses, fails or looks incomplete. The province has locked the layer before (from 2026-11-17, open again by 2026-12-30), so expect either. Say which one a figure came from.',
       'Rolls repeat across municipalities. Always key a parcel on municipality number or name PLUS Roll_No_Txt.',
       'Cite the source and vintage of each figure (the vintage pointer on every dataset).',
     ],
@@ -68,8 +68,10 @@ export function buildAgentsIndex({ parcelData, history }, builtAt = new Date().t
       {
         task: 'Address to parcel (roll, municipality, value, geometry)',
         steps: [
-          `GET ${pd}/rollentry-snapshot/_index.json; pick munis[<Muni_Name_With_Typ>].file (also gives muni_no).`,
-          `GET ${pd}/rollentry-snapshot/{file}; filter features where properties.Property_Address contains the street name, then match the civic number.`,
+          `GET ${pd}/rollentry-snapshot/_index.json; find the exact municipality name in munis (gives file and muni_no). A city or town and an RM can share a name: check the type in brackets.`,
+          `Live: POST ${ARCGIS_BASE}/ROLL_ENTRY/FeatureServer/0/query with where=Muni_Name_With_Typ='<name>' AND UPPER(Property_Address) LIKE '%<STREET NAME>%', outFields=Roll_No_Txt,Property_Address,Municipality,Total_Value,Frontage_or_Area,Dwelling_Units,Asmt_Rpt_Url, returnGeometry=false (true, with outSR=4326, for the polygon), orderByFields=OBJECTID, f=geojson. If properties.exceededTransferLimit is true, page with resultOffset.`,
+          `Snapshot, if the live query returns an error (498 or 499 means a token is required) or fails: GET ${pd}/rollentry-snapshot/{file}, filter on Property_Address the same way, and report the snapshot_date from _index.json.`,
+          'Check the civic number and the whole street name on every returned row: the street filter is a substring match, addresses can be ranges ("205 - 207 MAIN ST") or start with a unit ("Unit 1 - 197 MAIN ST"), and one address can have several rolls. No row that passes means no match, not the nearest one.',
           'Read Roll_No_Txt, Municipality, Total_Value, Frontage_or_Area, Dwelling_Units, Asmt_Rpt_Url (the MAO report link) and the polygon.',
         ],
       },
