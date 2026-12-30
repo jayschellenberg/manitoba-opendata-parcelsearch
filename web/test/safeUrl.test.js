@@ -10,6 +10,7 @@
 // Run: cd web && node test/safeUrl.test.js
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 globalThis.window = { location: { origin: 'https://app.example.com' } };
 
@@ -68,6 +69,14 @@ test('coerces a non-string and resolves it as a relative path', () => {
 
 test('truly unparseable junk returns null, never throws', () => {
   assert.equal(safeExternalUrl('http://['), null);  // malformed → URL throws → null
+});
+
+test('no link is given a report URL without this check', () => {
+  // Asmt_Rpt_Url comes from the provincial service, not from this site.
+  for (const f of ['main.js', 'map.js']) {
+    const src = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /\.href\s*=\s*[\w.?]*Asmt_Rpt_Url/, f);
+  }
 });
 
 const failed = results.filter((r) => r.status === 'fail');
