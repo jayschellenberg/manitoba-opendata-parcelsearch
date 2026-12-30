@@ -1,3 +1,7 @@
+/* First, so the overrides below win. Bundled, not from a CDN: the version always
+   matches the library, and the CSP allows no outside stylesheet but the fonts. */
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
 * {
   box-sizing: border-box;
 }

@@ -75,7 +75,7 @@ export async function renderPrintMap({ line, markers }) {
   const map = new maplibregl.Map({
     container: box,
     style: streetsStyle(),
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
     interactive: false,
     attributionControl: false,
     pixelRatio: RATIO,

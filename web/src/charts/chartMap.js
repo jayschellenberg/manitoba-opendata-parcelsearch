@@ -178,7 +178,7 @@ export function createSalesMap({ onPick, popupRows, popupActions = () => [], pin
     style: streetsStyle(),
     // Keeps the last frame readable, so the PNG export can copy the canvas
     // without waiting for (or racing) the next render.
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
     center: [-97.14, 49.9],
     zoom: 7,
     attributionControl: { compact: true },
