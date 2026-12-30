@@ -16389,8 +16389,9 @@ function populateSelectedParcel(row) {
 
   // Action targets.
   if ($psOpenMao) {
-    if (p.Asmt_Rpt_Url) {
-      $psOpenMao.href = p.Asmt_Rpt_Url;
+    const maoUrl = safeExternalUrl(p.Asmt_Rpt_Url);
+    if (maoUrl) {
+      $psOpenMao.href = maoUrl;
       $psOpenMao.hidden = false;
     } else {
       $psOpenMao.hidden = true;
