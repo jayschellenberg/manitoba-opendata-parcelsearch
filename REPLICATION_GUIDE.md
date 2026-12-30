@@ -1037,7 +1037,7 @@ The map uses `aspect-ratio: 16 / 9` with `min-height: 420px` so its height track
 
 The **Generate Static Map** button below the table reads MapLibre's WebGL canvas and saves it as a PNG the user can right-click → Save Image As. Two implementation details that aren't obvious:
 
-1. **`preserveDrawingBuffer: true`** is set on `new maplibregl.Map(...)`. Without it, the WebGL framebuffer is cleared after each frame and `canvas.toDataURL()` returns blank bytes. There's a small per-frame perf cost on continuous interaction; acceptable for our workload.
+1. **`canvasContextAttributes: { preserveDrawingBuffer: true }`** (its place since MapLibre 5; at the top level it is silently ignored) is set on `new maplibregl.Map(...)`. Without it, the WebGL framebuffer is cleared after each frame and `canvas.toDataURL()` returns blank bytes. There's a small per-frame perf cost on continuous interaction; acceptable for our workload.
 2. **Attribution is composited into the saved image.** The MapLibre `AttributionControl` is a DOM overlay, not part of the canvas, so a naive `toDataURL()` drops the basemap credit. The capture function reads `.maplibregl-ctrl-attrib-inner.innerText` directly (so whatever's on screen — CARTO + OSM, or Esri Imagery, plus any source-specific credits — lands verbatim), draws the WebGL canvas onto a 2D canvas, then renders the attribution as wrapped text in a white-pill bottom-right corner before exporting.
 
 The button waits on `map.once('idle')` after `triggerRepaint()` so mid-animation frames or still-loading tiles don't end up in the snapshot.
