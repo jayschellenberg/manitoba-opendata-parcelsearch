@@ -51,6 +51,21 @@ test('every dataset carries the fields an agent needs', () => {
   }
 });
 
+test('parcel lookups go to the live layer first, then the dated snapshot', () => {
+  // The province locked ROLL_ENTRY on 2026-11-17 and later reopened it, while
+  // the index went on saying it needed a token. Access can change without a
+  // build, so the index must say what to do either way, not state one as fact.
+  const ix = buildAgentsIndex(pins);
+  assert.ok(!/has required a token/i.test(JSON.stringify(ix)), 'states the token lock as a standing fact');
+  const steps = ix.recipes.find((r) => r.task.startsWith('Address to parcel')).steps;
+  const live = steps.findIndex((s) => s.includes('/ROLL_ENTRY/FeatureServer/0/query'));
+  const snapshot = steps.findIndex((s) => s.includes('/rollentry-snapshot/{file}'));
+  assert.ok(live >= 0 && snapshot > live, 'live layer must come before the snapshot');
+  assert.match(steps[snapshot], /498 or 499/, 'must say what a refusal looks like');
+  assert.match(steps[snapshot], /snapshot_date/, 'must say to report the snapshot date');
+  assert.ok(steps.some((s) => /every returned row/i.test(s)), 'must say to check number and street on each row');
+});
+
 test('a missing pin fails loudly instead of publishing a broken index', () => {
   assert.throws(() => buildAgentsIndex({ parcelData: null, history: pins.history }));
 });
