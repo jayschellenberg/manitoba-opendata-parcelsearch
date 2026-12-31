@@ -57,7 +57,8 @@ function restoreSettings() {
   if (s.finish) setRadio('finish', s.finish);
   if (typeof s.country === 'string') $('country').value = s.country;
   if (typeof s.suffix === 'string') $('suffix').value = s.suffix;
-  $('remember-key').checked = s.remember !== false;
+  // Off unless ticked: a saved key can be read by anyone using this browser.
+  $('remember-key').checked = s.remember === true;
   if (s.googleKey) $('google-key').value = s.googleKey;
   const d = loadJson(DRAFT_KEY);
   if (d.stops) $('stops').value = d.stops;
