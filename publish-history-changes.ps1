@@ -7,6 +7,7 @@
 #   3. commit + push mb-parcel-history   ONLY the changes/ path; other work in
 #                                         that clone (du-snapshots, a snapshot in
 #                                         progress) is left alone
+#   3a. sync the app repo with origin, before anything in it is edited
 #   3b. rebuild web/public/new-plans.geojson (New Plans overlay; non-fatal)
 #   4. re-pin HISTORICAL_CDN in web/src/arcgis.js to the new commit
 #      (history-pin-lib.ps1), commit + push the app with the new-plans file
@@ -118,6 +119,15 @@ try {
   # Read AFTER the push: a retry rebases, which changes the commit's sha.
   $sha = (& git -C $HistRepo rev-parse HEAD).Trim()
   Log "mb-parcel-history pushed at $sha"
+
+  # Sync the app repo BEFORE editing it. Push-WithRetry also rebases, but by
+  # then the pin is committed, and lines added beside it on GitHub conflict
+  # (the semiannual job's 2027-01-01 failure).
+  Log '== sync app repo with origin =='
+  $sync = Sync-GitBeforePush $AppRepo
+  $sync.Output | ForEach-Object { Add-Content -Path $log -Value $_ }
+  if (-not $sync.Ok) { Die 'app sync' $sync.Reason }
+  Log "app: $($sync.Reason)"
 
   # 3b. New Plans overlay data (web/scripts/build-new-plans.mjs): new rolls
   #     from the shards just built, plan numbers from the local legal index,
