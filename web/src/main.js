@@ -12324,7 +12324,7 @@ async function refreshOverlayLayersForMuniChange() {
  * Toggle one of the province-wide auxiliary overlays:
  *   contam  — Manitoba Contaminated Sites Registry (CSV → coloured points)
  *   flow    — MHTIS Traffic Flow 2025 (FeatureServer polylines, AADT-coloured)
- *   highways — Manitoba Road Network 2023 (FeatureServer polylines)
+ *   highways — Manitoba Road Network 2024 + 2023 winter roads (FeatureServer polylines)
  *   riskAreas — official MASC crop-insurance risk-area polygons
  *
  * These are lazily fetched on first activation and cached through the
@@ -12349,7 +12349,7 @@ let muniParcelsLoadedFor = null;
 // Clicking a highway should answer "how busy is this road?", not just name
 // it. The counts live on a separate layer under a separate toggle (Traffic
 // Flow), which is easy to miss — a road popup that says only "Government of
-// Manitoba road network, current to 2023" reads like a statement ABOUT
+// Manitoba road network, current to 2024" reads like a statement ABOUT
 // traffic and sends people looking for counts that aren't there.
 //
 // So the highways popup resolves the count itself, whether or not Traffic
@@ -12417,7 +12417,7 @@ const HIGHWAY_AADT_MAX_KM = 3;
  */
 function findHighwayAadt(fc, props, lngLat) {
   const roadIdent = RTE_TYPE_TO_ROAD_IDENT[props?.RteType];
-  const roadNo = Number(String(props?.CommonRoadName_004 ?? '').trim());
+  const roadNo = Number(String(props?.RoadNumber ?? '').trim());
   if (!roadIdent || !Number.isFinite(roadNo)) return null;
 
   const pt = { lng: lngLat.lng, lat: lngLat.lat };

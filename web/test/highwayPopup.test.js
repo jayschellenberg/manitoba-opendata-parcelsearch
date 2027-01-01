@@ -1,7 +1,7 @@
 // The Manitoba Highways popup's four traffic states.
 //
 // This popup is the one that started the whole traffic thread: it used to say
-// only "Government of Manitoba road network, current to 2023", which reads as
+// only "Government of Manitoba road network, current to <year>", which reads as
 // a statement ABOUT traffic and sent someone looking for counts that were one
 // toggle away under a differently-named layer.
 //
@@ -50,7 +50,7 @@ const aadtYearSuffix = (y) =>
 const mbHighwayHtml = new Function('escapeHtml', 'aadtYearSuffix',
   `${grabFn('mbHighwayHtml')}; return mbHighwayHtml;`)(escapeHtml, aadtYearSuffix);
 
-const PTH68 = { RteType: '-PTH', CommonRoadName_004: '68', CommonRoadName_003: '' };
+const PTH68 = { RteType: '-PTH', RoadNumber: '68', SourceYear: 2024 };
 const strip = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 console.log('map.js — Manitoba Highways popup');
@@ -92,6 +92,14 @@ test('an in-flight click shows a distinct pending line', () => {
   const html = strip(mbHighwayHtml(PTH68, { traffic: 'pending' }));
   assert.match(html, /Traffic count…/);
   assert.doesNotMatch(html, /No published traffic count/);
+});
+
+test('each road states its own vintage', () => {
+  assert.match(strip(mbHighwayHtml(PTH68, {})), /current to 2024/);
+  const winter = strip(mbHighwayHtml({ RteType: '-WR', RoadNumber: '', SourceYear: 2023 }, {}));
+  assert.match(winter, /Winter Road/);
+  assert.match(winter, /winter roads, 2023/);
+  assert.doesNotMatch(winter, /current to 2024/);
 });
 
 console.log('\nmap.js — Manitoba Highways hover wiring');

@@ -50,6 +50,7 @@ import bbox from '@turf/bbox';
 // touching every call site. readCache + writeCache are async — every
 // caller in this file already runs inside an async function.
 import { readCache, readCacheEntry, writeCache } from './cache.js';
+import { WINTER_ROADS_WHERE, mergeRoadNetworks } from './lib/roadNetwork.js';
 // Owns the "MAO splits the rural grid number at the thousands mark"
 // convention — see lib/civicRange.js. The street clause below and the
 // snapshot filter both expand the search term through it so they agree.
@@ -1437,7 +1438,10 @@ export function currentAadtYear(props) {
   const year = Number(props.AADT_YEAR);
   return Number.isFinite(year) && year > 1900 ? year : null;
 }
-const MB_ROAD_NETWORK_URL   = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/Manitoba_Road_Network_2023/FeatureServer/0';
+// "Manioba" is the province's own spelling of the 2024 service, not a typo here.
+const MB_ROAD_NETWORK_URL   = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/Manioba_Road_Network_2024/FeatureServer/0';
+// Kept for winter roads only: the 2024 release has none.
+const MB_WINTER_ROADS_URL   = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/Manitoba_Road_Network_2023/FeatureServer/0';
 const MUNICIPALITY_URL      = 'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/MUNICIPALITY/FeatureServer/0';
 
 /**
@@ -3248,24 +3252,33 @@ export async function fetchTrafficFlow() {
 }
 
 /**
- * Fetch the complete Manitoba Road Network 2023. The provincial service has
- * fewer than 2,000 features, but this still uses the shared paginator so a
- * future republish can grow without silently truncating the overlay.
+ * Fetch the Manitoba Road Network 2024 plus the 2023 winter roads, which the
+ * 2024 release dropped. Each has fewer than 2,000 features, but this still
+ * uses the shared paginator so a future republish can grow without silently
+ * truncating the overlay. Either fetch failing fails the overlay, rather than
+ * caching a map with one of the two missing.
  */
 export async function fetchManitobaHighways() {
-  const cacheKey = 'mb_road_network_2023_v1';
+  const cacheKey = 'mb_road_network_2024_wr2023_v1';
   const cached = await readCache(cacheKey, MUNI_BOUNDARIES_TTL_MS);
   if (cached) return cached;
-  const fc = await fetchAllPages(MB_ROAD_NETWORK_URL, {
-    where: '1=1',
-    outFields: 'RteType,RteName,RteDesignation,CommonRoadName_003,CommonRoadName_004',
+  const params = {
     returnGeometry: 'true',
     outSR: '4326',
     geometryPrecision: '5',
     returnZ: 'false',
     returnM: 'false',
     f: 'geojson',
-  }, 10000);
+  };
+  const [highways, winterRoads] = await Promise.all([
+    fetchAllPages(MB_ROAD_NETWORK_URL, {
+      ...params, where: '1=1', outFields: 'RteType,RteName,Road_Number_Signed',
+    }, 10000),
+    fetchAllPages(MB_WINTER_ROADS_URL, {
+      ...params, where: WINTER_ROADS_WHERE, outFields: 'RteType,RteName',
+    }, 10000),
+  ]);
+  const fc = mergeRoadNetworks(highways, winterRoads);
   await writeCache(cacheKey, fc);
   return fc;
 }

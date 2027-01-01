@@ -20,8 +20,9 @@
 #   1. REACHABLE  -- the endpoint still answers and isn't returning an ArcGIS
 #                    error (catches a retired or renamed service).
 #   2. SUPERSEDED -- for year-stamped names (..._2019, ..._2023), whether the host
-#                    org publishes a sibling with the same base name and a
-#                    LATER year.
+#                    org publishes a sibling with the same base name, give or
+#                    take a small misspelling, and a LATER year than any
+#                    vintage the app uses.
 #   3. AGE        -- how long since the layer's own dataLastEditDate. Reported
 #                    for context, and alerted on only past a generous
 #                    threshold, since a stable reference layer legitimately
@@ -34,7 +35,7 @@
 #
 # Sibling detection uses the org's own service directory. That listing has been
 # observed to omit some services that nonetheless resolve (Manitoba_Road_Network_2023
-# is absent from its org listing but answers fine), so a missed newer sibling is
+# was absent from it in 2026, listed by 2027-01), so a missed newer sibling is
 # possible. It fails toward silence rather than false alarms, which is the right
 # way round for a monthly nag.
 #
@@ -126,6 +127,57 @@ function Get-OrgServices([string]$orgRoot) {
   return $names
 }
 
+# Split a stamped service name into base, stamp and stamp shape; $null when it
+# carries no stamp. Two shapes: a full yyyyMMdd date (E_MHTIS_LRS_20260923, the
+# MHTIS traffic layer since 2026-09-23) is tried first, because the year-only
+# pattern would read its leading "2026" as the year and miss a 20261015 sibling
+# that shares it. Stamps compare as integers within one shape only.
+function Split-Stamp([string]$name) {
+  foreach ($shape in @(@{ n = 'date'; rx = '(19|20)\d{6}' }, @{ n = 'year'; rx = '(19|20)\d{2}' })) {
+    if ($name -match ('^(?<base>.*?)(?<stamp>' + $shape.rx + ')(?!\d)')) {
+      return [pscustomobject]@{
+        Base  = ($Matches['base'].ToLowerInvariant() -replace '[^a-z0-9]', '')
+        Stamp = [int64]$Matches['stamp']
+        Shape = $shape.n
+      }
+    }
+  }
+  return $null
+}
+
+function Get-EditDistance([string]$a, [string]$b) {
+  $prev = @(0..$b.Length)
+  for ($i = 1; $i -le $a.Length; $i++) {
+    $cur = @($i) + @(0) * $b.Length
+    for ($j = 1; $j -le $b.Length; $j++) {
+      $cost = if ($a[$i - 1] -ceq $b[$j - 1]) { 0 } else { 1 }
+      $cur[$j] = [Math]::Min([Math]::Min($prev[$j] + 1, $cur[$j - 1] + 1), $prev[$j - 1] + $cost)
+    }
+    $prev = $cur
+  }
+  return $prev[$b.Length]
+}
+
+# Same layer, different vintage? Case and punctuation are ignored, and a long
+# name may be up to two letters off: the province published the 2024 roads as
+# "Manioba_Road_Network_2024", and the exact match used until 2027-01-01 missed
+# it for months. Short names must match exactly, where two letters can be a
+# different layer.
+function Test-SameSeries($a, $b) {
+  if ($a.Shape -ne $b.Shape) { return $false }
+  if ($a.Base -eq $b.Base) { return $true }
+  if ([Math]::Min($a.Base.Length, $b.Base.Length) -lt 12) { return $false }
+  if ([Math]::Abs($a.Base.Length - $b.Base.Length) -gt 2) { return $false }
+  return (Get-EditDistance $a.Base $b.Base) -le 2
+}
+
+# Every stamped service the app itself uses. An older vintage kept on purpose
+# beside a newer one (2023 roads, for the winter roads 2024 dropped) is not
+# superseded until something newer than the app's NEWEST vintage appears.
+$usedStamps = @($serviceUrls | ForEach-Object {
+  if ($_ -match '/rest/services/(.+?)/(?:Feature|Map)Server') { Split-Stamp ($Matches[1] -replace '^.*/', '') }
+} | Where-Object { $_ })
+
 foreach ($url in $serviceUrls) {
   $svcName = if ($url -match '/rest/services/(.+?)/(?:Feature|Map)Server') { $Matches[1] } else { $url }
   $orgRoot = if ($url -match '^(.*?/rest/services)/') { $Matches[1] } else { $null }
@@ -144,25 +196,15 @@ foreach ($url in $serviceUrls) {
     }
   } catch { $err = $_.Exception.Message }
 
-  # Stamped name? Look for a later sibling sharing the base name. Two stamp
-  # shapes: a full yyyyMMdd date (E_MHTIS_LRS_20260923, the MHTIS traffic
-  # layer since 2026-09-23) is tried first, because the year-only pattern
-  # would read its leading "2026" as the year and miss a 20261015 sibling
-  # that shares it. Stamps compare as integers within one shape only.
+  # Stamped name? Look for a later vintage of the same layer.
   $newer = @()
   $leaf = ($svcName -replace '^.*/', '')
-  $stampRx = $null
-  if ($leaf -match '^(?<base>.*?)(?<stamp>(19|20)\d{6})(?!\d)') {
-    $stampRx = '(19|20)\d{6}(?!\d)'
-  } elseif ($leaf -match '^(?<base>.*?)(?<stamp>(19|20)\d{2})(?!\d)') {
-    $stampRx = '(19|20)\d{2}(?!\d)'
-  }
-  if ($stampRx) {
-    $base = $Matches['base']; $stamp = [int64]$Matches['stamp']
+  $own = Split-Stamp $leaf
+  if ($own) {
+    $newest = ($usedStamps | Where-Object { Test-SameSeries $own $_ } | Measure-Object -Property Stamp -Maximum).Maximum
     foreach ($cand in (Get-OrgServices $orgRoot)) {
-      if ($cand -match ('^' + [regex]::Escape($base) + '(?<y>' + $stampRx + ')')) {
-        if ([int64]$Matches['y'] -gt $stamp) { $newer += $cand }
-      }
+      $c = Split-Stamp $cand
+      if ($c -and $c.Stamp -gt $newest -and (Test-SameSeries $own $c)) { $newer += $cand }
     }
   }
 

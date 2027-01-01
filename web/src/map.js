@@ -1578,13 +1578,14 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
         },
       });
 
-      // Complete provincial road network, current to 2023. This remains a
+      // Provincial road network, current to 2024, plus 2023 winter roads
+      // (lib/roadNetwork.js). This remains a
       // separate overlay so Manitoba route geometry can be combined with
       // Satellite or MLI imagery as well as any other basemap.
       map.addSource('mb-highways', {
         type: 'geojson',
         data: emptyFc(),
-        attribution: 'Road network &copy; Government of Manitoba (2023)',
+        attribution: 'Road network &copy; Government of Manitoba (2024; winter roads 2023)',
       });
       map.addLayer({
         id: 'mb-highways-casing',
@@ -1642,7 +1643,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
           'text-field': [
             'concat',
             ['match', ['get', 'RteType'], '-PTH', 'PTH ', '-PR', 'PR ', ''],
-            ['to-string', ['coalesce', ['get', 'CommonRoadName_004'], '']],
+            ['to-string', ['coalesce', ['get', 'RoadNumber'], '']],
           ],
           'text-font': ['Open Sans Semibold'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 12, 15, 14],
@@ -4881,7 +4882,7 @@ export function initMap(container, { onFeatureClick, onPlacePick, getMunis, onLo
       map.on('mouseleave', 'traffic-flow-line', () => { setHoverCursor(''); });
 
       // Clicking a highway used to answer only "what road is this?" — road
-      // name, class, "current to 2023" — which reads as an answer about
+      // name, class, "current to 2024" — which reads as an answer about
       // traffic when it is nothing of the kind, and sent people looking for
       // counts that were one toggle away on a differently-named layer.
       // It now resolves the road's AADT too, whether or not Traffic Flow is
@@ -8256,11 +8257,9 @@ function mbHighwayHtml(p, { traffic } = {}) {
     '-RTCO': 'Route Connector',
   };
   const type = typeNames[p.RteType] || 'Manitoba Road';
-  const number = String(p.CommonRoadName_004 ?? '').trim();
-  const commonName = String(p.CommonRoadName_003 ?? '').trim();
-  const title = number ? `${type} ${number}` : (commonName || type);
+  const number = String(p.RoadNumber ?? '').trim();
+  const title = number ? `${type} ${number}` : type;
   const lines = [`<strong>${escapeHtml(title)}</strong>`];
-  if (commonName && commonName !== title) lines.push(escapeHtml(commonName));
   if (traffic === 'pending') {
     lines.push('<em style="color:#666">Traffic count…</em>');
   } else if (traffic && traffic.aadt != null) {
@@ -8277,7 +8276,9 @@ function mbHighwayHtml(p, { traffic } = {}) {
     // silence there reads like the old no-traffic-info popup.
     lines.push('<em style="color:#666">No published traffic count</em>');
   }
-  lines.push('<em>Government of Manitoba road network, current to 2023</em>');
+  lines.push(p.RteType === '-WR'
+    ? '<em>Government of Manitoba winter roads, 2023 (not included in the 2024 road network)</em>'
+    : '<em>Government of Manitoba road network, current to 2024</em>');
   return `<div style="max-width:280px;line-height:1.4">${lines.join('<br>')}</div>`;
 }
 

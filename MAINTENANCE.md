@@ -82,7 +82,10 @@ layer had been published beside it.
 now watches for this. It reads the service URLs **out of `web/src/*.js`** rather
 than keeping its own copy — a hardcoded list would rot exactly the way the
 traffic URL did — and reports, per service: reachable, last upstream edit, and
-whether a later year-stamped sibling exists. See the table any time with:
+whether a later year-stamped sibling exists. Since 2027-01-01 the name match
+tolerates up to two wrong letters in a long name (the province published the
+2024 roads as `Manioba_Road_Network_2024`, which the exact match missed), and an
+older vintage the app keeps beside a newer one is not reported. See the table any time with:
 ```
 powershell -ExecutionPolicy Bypass -File upstream-vintage-check.ps1 -Report
 ```
@@ -90,7 +93,10 @@ powershell -ExecutionPolicy Bypass -File upstream-vintage-check.ps1 -Report
 carried-forward `AADT` column and put the current count in `AADT_2023`, so
 swapping the URL alone would have changed nothing on screen. Diff the field
 list, then bump the fetch cache key so browsers don't keep serving the old
-shape.
+shape. The 2024 road network is the other example: it renamed the road-number
+field and dropped every winter road, so the Manitoba Highways overlay draws 2024
+highways plus the 2023 winter roads (`web/src/lib/roadNetwork.js`). When a later
+release arrives, check whether winter roads are back before dropping 2023.
 
 ## Recurring tasks
 

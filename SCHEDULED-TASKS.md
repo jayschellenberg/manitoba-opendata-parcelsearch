@@ -97,7 +97,7 @@ both buckets, North America cut on mb-ortho); alerts if any OSM data is older th
 sidecar is unreadable, or the two Manitoba copies disagree. No credentials needed.
 
 **upstream-vintage.** Weekly reachability and vintage check of every provincial ArcGIS
-service referenced in `web\src\*.js`. Superseded or unreachable services alert at most
+service referenced in `web\src\*.js`. Names match despite small misspellings. Superseded or unreachable services alert at most
 once a month; a QUIET layer (no upstream edit in 730+ days) at most once a year per layer,
 tracked in `logs\vintage-quiet-stamp.txt`.
 
