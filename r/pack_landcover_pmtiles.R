@@ -122,7 +122,13 @@ pack <- function() {
 
   exe <- pmtiles_exe()
   if (file.exists(OUT_FILE)) file.remove(OUT_FILE)
-  status <- system2(exe, c("convert", MBTILES, OUT_FILE))
+  # On Windows go-pmtiles leaves its temp copy of the tiles behind in %TEMP%.
+  # Give it a folder of its own (not OUT_DIR, which Dropbox syncs) and remove it.
+  pm_tmp <- tempfile("pmtiles-tmp-")
+  dir.create(pm_tmp)
+  on.exit(unlink(pm_tmp, recursive = TRUE, force = TRUE), add = TRUE)
+  status <- system2(exe, c("convert", MBTILES, OUT_FILE, shQuote(paste0("--tmpdir=", pm_tmp))))
+  unlink(pm_tmp, recursive = TRUE, force = TRUE)
   if (status != 0 || !file.exists(OUT_FILE)) stop("pmtiles convert failed (exit ", status, ")")
   status <- system2(exe, c("verify", OUT_FILE))
   if (status != 0) stop("pmtiles verify failed (exit ", status, ")")

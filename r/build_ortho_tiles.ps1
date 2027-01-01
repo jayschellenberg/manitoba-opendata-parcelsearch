@@ -166,8 +166,16 @@ Write-Host "  MBTiles: $([math]::Round((Get-Item $mbt).Length/1GB,2)) GB"
 Step "Convert -> PMTiles"
 $pm = Join-Path $WorkDir ("$Name.pmtiles")
 if (Test-Path $pm) { Remove-Item $pm -Force }
-& $PmtilesExe convert $mbt $pm
-if ($LASTEXITCODE -ne 0) { throw "pmtiles convert failed ($LASTEXITCODE)" }
+# On Windows go-pmtiles leaves its temp copy of the tiles (as big as the
+# archive) behind in %TEMP%. Give it a folder of its own here and remove that,
+# whether or not the convert worked.
+$pmTmp = Join-Path $WorkDir 'pmtiles-tmp'
+Remove-Item $pmTmp -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $pmTmp | Out-Null
+try {
+  & $PmtilesExe convert $mbt $pm "--tmpdir=$pmTmp"
+  if ($LASTEXITCODE -ne 0) { throw "pmtiles convert failed ($LASTEXITCODE)" }
+} finally { Remove-Item $pmTmp -Recurse -Force -ErrorAction SilentlyContinue }
 Write-Host "  PMTiles: $([math]::Round((Get-Item $pm).Length/1GB,2)) GB  -> $pm"
 # Same guard: this is a cosmetic summary of the archive just built, and pmtiles
 # writes some of it to stderr. Without the drop it can throw AFTER an hours-long
