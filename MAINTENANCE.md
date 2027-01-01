@@ -1353,7 +1353,8 @@ fresh machine cannot turn the job into a silent no-op.
 **Dead-man watchdog:** `basemap-staleness-check.ps1`, scheduled daily as
 `mb-parcelsearch-basemap-staleness` (09:15). Reads both public sidecars and
 nags (once a month) when the OSM data is > 400 days old, a sidecar is
-unreadable, or the two buckets serve different builds. Both jobs share the
+unreadable after 4 tries a minute apart, or the two buckets serve different
+builds. Each run appends to `logs\watch-basemap-staleness.log`. Both jobs share the
 ntfy topic `mbps-basemap-jks`; `task-health-check.ps1` picks the two tasks
 up automatically from their registrars.
 
