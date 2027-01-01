@@ -2604,7 +2604,7 @@ export function fetchFloodOverlayMeta() {
 // MAINTENANCE: when you republish mb-parcel-history (new snapshot or a data
 // fix), update this SHA to the new commit — see MAINTENANCE.md.
 const HISTORICAL_CDN =
-  `${GH_DATA_ORIGIN}/gh-data/mb-parcel-history/1f8c8db5638cdb8d95ebc206f211c673e21c6f31`;
+  `${GH_DATA_ORIGIN}/gh-data/mb-parcel-history/2537321746d8c99247250d6159329c2dfa1a18e6`;
 // The commit in that address, for api/gh-data.js. The repin scripts rewrite the
 // address (history-pin-lib.ps1), so it is read from there, not repeated.
 export const MB_PARCEL_HISTORY_REVISION = HISTORICAL_CDN.split('/').pop();
