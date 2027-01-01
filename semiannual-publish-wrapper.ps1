@@ -111,6 +111,40 @@ function Invoke-R([string]$scriptRel, [string[]]$argv, [hashtable]$envMap, [stri
 }
 
 if (-not $rscript) { Die 'no Rscript' 'Rscript.exe not found on PATH or under C:\Program Files\R.' }
+
+# 0. Already published this half-year? Then exit 0 without touching anything.
+#    A rerun (manual, to clear a red last-result, or a StartWhenAvailable
+#    catch-up) must not download, build or push a second snapshot. "Published"
+#    means: origin/main of mb-parcel-history has a snapshot dir in this
+#    half-year with a manifest, AND the app's pin on origin/main points at a
+#    commit containing it (the weekly job may have moved both on since -- fine).
+#    On 2027-01-01 the publish finished except the app push, which was fixed by
+#    hand; this is what lets the task be rerun green. If the published state
+#    can't be confirmed, stop instead of risking a second publish.
+$half = if ((Get-Date).Month -le 6) { '0[1-6]' } else { '(0[7-9]|1[0-2])' }
+foreach ($repo in @($HistRepo, $AppRepo)) {
+  $fetchOut = @(& git -C $repo fetch --quiet origin 2>&1 | ForEach-Object { "$_" })
+  if ($LASTEXITCODE -ne 0) {
+    Die 'publish check fetch' ("Could not confirm published state: git fetch origin failed in $repo. Not publishing." + [Environment]::NewLine + ($fetchOut -join [Environment]::NewLine))
+  }
+}
+$halfDirs = @(& git -C $HistRepo ls-tree --name-only origin/main 2>$null |
+  Where-Object { $_ -match "^$year-$half-\d{2}$" } | Sort-Object -Descending)
+if ($LASTEXITCODE -ne 0) { Die 'publish check' 'Could not confirm published state: could not read mb-parcel-history origin/main. Not publishing.' }
+$appJs = (& git -C $AppRepo show origin/main:web/src/arcgis.js 2>$null) -join "`n"
+if ($LASTEXITCODE -ne 0) { Die 'publish check' 'Could not confirm published state: could not read the app pin on origin/main. Not publishing.' }
+$pinM  = [regex]::Match($appJs, 'mb-parcel-history[@/]([0-9a-f]{40})')
+if ($halfDirs.Count -gt 0 -and $pinM.Success) {
+  $livePin = $pinM.Groups[1].Value
+  foreach ($d in $halfDirs) {
+    & git -C $HistRepo cat-file -e "${livePin}:$d/manifest.json" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+      Log "Already published: snapshot $d is on mb-parcel-history origin/main and the app pin ($($livePin.Substring(0,7))) includes it -- nothing to do"
+      exit 0
+    }
+  }
+}
+
 Log "Publish pipeline start -- snapshot $stamp, year $year"
 
 # 1. fresh download into a clean staging dir
