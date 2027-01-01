@@ -91,6 +91,17 @@ for (const name of SCHEDULED) {
   });
 }
 
+// 2027-01-01: the semiannual job edited the pin in a copy 14 commits behind, so
+// the rebase at push time conflicted with lines added right under it.
+test('semiannual-publish-wrapper.ps1 syncs the app repo before editing it', () => {
+  const src = stripPsComments(fs.readFileSync(path.join(repo, 'semiannual-publish-wrapper.ps1'), 'utf8'));
+  const sync = src.search(/Sync-GitBeforePush\s+\$AppRepo/);
+  assert.ok(sync >= 0, 'must call Sync-GitBeforePush $AppRepo');
+  for (const edit of ['& $node.Source $WaybackScript', 'Set-HistoryPin $ArcgisJs']) {
+    assert.ok(src.indexOf(edit) > sync, `the sync must come before: ${edit}`);
+  }
+});
+
 test('the lib checks for conflicted autostash (git exits 0 there)', () => {
   const lib = stripPsComments(fs.readFileSync(path.join(repo, 'git-sync-lib.ps1'), 'utf8'));
   assert.match(lib, /--diff-filter=U/,

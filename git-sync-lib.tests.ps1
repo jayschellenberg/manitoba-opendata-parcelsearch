@@ -91,6 +91,19 @@ Test-Case 'committed change conflicts with origin: aborted, commit kept, not Ok'
   Assert ((& git -C $fx.Job branch --show-current) -eq 'main') 'not on main'
 }
 
+Test-Case 'origin added lines beside the pin (2027-01-01): conflicts after the edit, clean if synced before it' {
+  foreach ($syncFirst in $false, $true) {
+    $fx = New-Fixture "adjacent-$syncFirst"; Merge-OnGitHub $fx 'pin.txt' "pin=old`nadded below the pin"
+    if ($syncFirst) { $s = Sync-GitBeforePush $fx.Job; Assert $s.Ok "first sync: $($s.Reason)" }
+    $pin = Join-Path $fx.Job 'pin.txt'
+    Set-Content $pin (@(Get-Content $pin) -replace 'pin=old', 'pin=new'); G $fx.Job commit -q -am 're-pin'
+    $r = Push-GitWithRetry $fx.Job -DelaySeconds 0
+    Assert ($r.Ok -eq $syncFirst) "syncFirst=$syncFirst gave Ok=$($r.Ok): $($r.Reason)"
+  }
+  $got = (& git -C $fx.Origin show main:pin.txt) -join '|'
+  Assert ($got -eq 'pin=new|added below the pin') "origin pin.txt: $got"
+}
+
 Test-Case 'uncommitted edits clash with origin change: not Ok, edits in stash' {
   $fx = New-Fixture 'stashclash'; Merge-OnGitHub $fx 'other.txt' 'merged on GitHub'; Commit-Job $fx
   Set-Content (Join-Path $fx.Job 'other.txt') 'my local edit'

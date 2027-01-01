@@ -160,6 +160,16 @@ Log "mb-parcel-history HEAD = $sha"
 #    (a) refresh the Esri Wayback historical-imagery date list, (b) repoint
 #    the historical CDN pin, then (c) push whichever of the two changed.
 
+# Sync the app repo BEFORE editing it. Push-WithRetry also rebases, but by then
+# the pin is committed: on 2027-01-01 this copy was 14 commits behind, one of
+# them had added lines right under the pin, and the rebase conflicted. Editing
+# an up-to-date file leaves nothing to conflict.
+Log '== sync app repo with origin =='
+$sync = Sync-GitBeforePush $AppRepo
+$sync.Output | ForEach-Object { Add-Content -Path $log -Value $_ }
+if (-not $sync.Ok) { Die 'app sync' $sync.Reason }
+Log "app: $($sync.Reason)"
+
 # 6a. Refresh the Manitoba Wayback list, one release per year (web/src/lib/wayback.js).
 #     Best-effort: it hits Esri's live service, so a Wayback/service outage
 #     must NOT abort the parcel-history publish (the critical path). A

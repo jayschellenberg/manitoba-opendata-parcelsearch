@@ -494,8 +494,8 @@ development plan), published through to the app. **Scheduled** twice a year
 3. **Shards + publish**: builds the per-muni historical shards with
    `--require zoning,devplan` (a snapshot missing either layer hard-fails
    instead of publishing parcels-only), asserts the new snapshot dir exists,
-   pushes `mb-parcel-history`, repins `HISTORICAL_CDN` in
-   the app, pushes → Vercel redeploys.
+   pushes `mb-parcel-history`, syncs the app repo with origin, repins
+   `HISTORICAL_CDN` in the app, pushes → Vercel redeploys.
 
 Any failed step sends a push/email alert and stops. Register the schedule once:
 ```
